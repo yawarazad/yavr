@@ -1,4 +1,4 @@
-import { execute, compare, regression } from "./yavr.mjs";
+import { execute, compare, regression } from "./yavr.mjs?v=alpha2";
 const examples = [
   'fn passes(score: Int) -> Bool {\n    return score >= 40\n}\n\ntest "40 passes" {\n    assert passes(40)\n}\ntest "39 fails" {\n    assert not passes(39)\n}\n',
   'fn main() -> Unit uses {ConsoleWrite} {\n    print("Hello, YAVR!")\n}\n',
