@@ -1,12 +1,86 @@
 #!/usr/bin/env node
-import {readFileSync} from 'node:fs'
-import {execute} from './docs/yavr.mjs'
-const [mode,file,format]=process.argv.slice(2)
-if(!['run','test'].includes(mode)||!file){console.error('Usage: yavr run|test program.yavr [--json]');process.exit(2)}
-try{
- const output=execute(readFileSync(file,'utf8'),mode)
- process.stdout.write(format==='--json'?JSON.stringify({output})+'\n':output)
-}catch({code='E001',message,line}){
- console.error(format==='--json'?JSON.stringify({file,line,code,message}):file+':'+(line||1)+' '+code+' '+message)
- process.exitCode=code==='T001'?1:code.startsWith('R')?3:2
+import { readFileSync } from "node:fs";
+import { execute, compare, prepare } from "./docs/yavr.mjs";
+const args = process.argv.slice(2);
+const json = args.at(-1) === "--json";
+if (json) args.pop();
+const [mode, file, ...rest] = args;
+const usage = `YAVR 0.1.0-alpha.2
+  yavr run|check|test FILE [--json]
+  yavr call FILE FUNCTION INTEGER [--json]
+  yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
+  yavr build FILE [--entry FUNCTION] -o OUTPUT`;
+if (!mode || mode === "--help") {
+  console.log(usage);
+  process.exit(0);
+}
+if (mode === "--version") {
+  console.log("0.1.0-alpha.2");
+  process.exit(0);
+}
+function invalid() {
+  throw Object.assign(new Error(usage), { code: "E000" });
+}
+function integer(x) {
+  if (!/^-?[0-9]+$/.test(x)) invalid();
+  return BigInt(x);
+}
+try {
+  if (!file) invalid();
+  const source = readFileSync(file, "utf8");
+  let result, output;
+  if (mode === "compare" && rest.length === 4) {
+    const [after, name, lo, hi] = rest;
+    result = compare(
+      source,
+      readFileSync(after, "utf8"),
+      name,
+      Number(integer(lo)),
+      Number(integer(hi)),
+    );
+    output =
+      result.changes.length +
+      " of " +
+      result.checked +
+      " inputs changed\n" +
+      result.changes
+        .map(
+          (x) =>
+            name + "(" + x.input + "): " + x.before + " -> " + x.after + "\n",
+        )
+        .join("");
+  } else if (mode === "build") {
+    let entry = "main";
+    if (rest[0] === "--entry") {
+      rest.shift();
+      entry = rest.shift();
+    }
+    if (!entry || rest[0] !== "-o" || rest.length !== 2) invalid();
+    const { build } = await import("./native.mjs");
+    build(source, entry, rest[1]);
+    output = "Built " + rest[1] + "\n";
+  } else if (mode === "call" && rest.length === 2)
+    output = String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";
+  else if (["run", "test", "check"].includes(mode) && !rest.length)
+    output = execute(source, mode);
+  else invalid();
+  process.stdout.write(
+    json ? JSON.stringify(result || { output }) + "\n" : output,
+  );
+} catch ({ code = "E001", message, line, column, side }) {
+  const path = side === "after" ? rest[0] : file;
+  console.error(
+    json
+      ? JSON.stringify({ file: path, line, column, code, message })
+      : path +
+          ":" +
+          (line || 1) +
+          ":" +
+          (column || 1) +
+          " " +
+          code +
+          " " +
+          message,
+  );
+  process.exitCode = code === "T001" ? 1 : code.startsWith("R") ? 3 : 2;
 }

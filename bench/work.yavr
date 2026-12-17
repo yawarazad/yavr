@@ -1,0 +1,25 @@
+fn fib(n: Int) -> Int {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn gcd(a: Int, b: Int) -> Int {
+    if b == 0 { return a }
+    return gcd(b, a % b)
+}
+
+pub fn work(n: Int) -> Int {
+    if n < 40 { return fib(n) }
+    var total = 0
+    if n < 100000 {
+        for i in range(n) {
+            total = total + gcd(i + 1, 65535)
+        }
+    } else {
+        for i in range(n) {
+            let x = (i * 73 + 19) % 101
+            if x >= 40 { total = total + x }
+        }
+    }
+    return total
+}

@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+/hello
+/passes
+/results.json
+*.o
+*.exe
+.DS_Store

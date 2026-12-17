@@ -1,25 +1,25 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>YAVR docs — Get started with the interpreter</title>
+<title>YAVR docs — Compare, test and compile</title>
 <meta name="description" content="Learn YAVR with runnable programs, CLI examples, effect declarations and built-in tests.">
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
-<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="./#play">Playground</a><a href="#preview">Limits</a><a class="outline" href="yavr.zip" download>Source ↓</a></nav></header>
-<main class="wrap guide"><small>YAVR &nbsp; / &nbsp; 0.1 ALPHA 1</small>
+<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="./#play">Playground</a><a href="docs.html" aria-current="page">Docs</a><a href="benchmarks.html">Benchmarks</a><a class="outline" href="https://github.com/yawarazad/yavr">GitHub ↗</a></nav></header>
+<main class="wrap guide"><small>YAVR &nbsp; / &nbsp; 0.1 ALPHA 2</small>
 <h1>Start with a rule.</h1>
-<p>Open the <a href="./#play">playground</a> and press Run tests. You’ll see two passing examples. Replace the comparison with <code>score &gt; 40</code>. Now the first test fails, because the new rule excludes exactly 40.</p>
-<p><a href="#local">Local setup</a> · <a href="#code">Functions</a> · <a href="#tests">Tests</a> · <a href="#preview">Limits</a> · <a href="#help">Contribute</a></p>
+<p>Open the <a href="./#play">playground</a> and choose <code>boundary.yavr</code>. Press Run tests. You’ll see two passing examples. Replace the comparison with <code>score &gt; 40</code>. Now the first test fails, because the new rule excludes exactly 40.</p>
+<p><a href="#local">Local setup</a> · <a href="#code">Functions</a> · <a href="#tests">Tests</a> · <a href="#review">Review</a> · <a href="#native">Compile</a> · <a href="#preview">Limits</a> · <a href="#help">Contribute</a></p>
 <h2 id="local">Run locally</h2>
-<p><a href="yavr.zip" download>Download the source</a>, unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. No package installation is required.</p>
+<p><a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a>, unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. The interpreter has no npm dependencies. Native builds and the full test suite also need a C compiler such as GCC or Clang on Linux.</p>
 <pre>node yavr run examples/hello.yavr
 node yavr test examples/boundary.yavr
 node yavr test examples/total.yavr --json
-node --test</pre>
+node yavr check examples/boundary.yavr --json</pre>
 <p>The first command prints <code>Hello, YAVR!</code>. Save your own program in a UTF-8 file ending in <code>.yavr</code> and substitute its path in the first command.</p>
 <h2 id="code">Make output explicit</h2>
 <pre>fn main() -&gt; Unit uses {ConsoleWrite} {
     print("Hello, YAVR!")
 }</pre>
-<p><code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing requires <code>ConsoleWrite</code>. Remove that declaration and the interpreter reports E105 when it reaches the call. Functions that call an output function must also declare the effect.</p>
+<p><code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing requires <code>ConsoleWrite</code>. Remove that declaration and the checker reports E105 even if you hide the call in an uncalled function. Functions that call an output function must also declare the effect.</p>
 <h2>Work with values</h2>
 <pre>fn total(values: List&lt;Int&gt;) -&gt; Int {
     var n = 0
@@ -42,10 +42,33 @@ test "40 passes" {
     assert passes(40)
 }</pre>
 <p>Run this file with <code>node yavr test</code> followed by the filename. Test mode runs every named test in order. Run mode calls main. A test cannot print. Add <code>--json</code> to get an output object on success or a diagnostic on standard error.</p>
+<h2 id="review">Review an edit</h2>
+<p>The original function accepts 40. The edit rejects it. Compare their answers across the entire score range without writing a loop.</p>
+<pre>node yavr compare examples/review/before.yavr examples/review/after.yavr passes 0 100 --json</pre>
+<pre>{
+  "name": "passes", "lo": 0, "hi": 100,
+  "checked": 101,
+  "changes": [
+    {"input": 40, "before": "true", "after": "false"}
+  ]
+}</pre>
+<p>For an editor or AI tool, check the process exit code first. A completed comparison returns 0 even if answers differ. Read <code>changes</code> and ask the author which answer is right. Values are strings in YAVR literal form, preserving large integers. A failed comparison is inconclusive. Keep it separate from a successful comparison with an empty list.</p>
+<p>Use a function with one Int parameter, no declared effects and an Int, Bool or Text result. Both programs must agree on the result type. Bounds are inclusive safe integers, up to 1,001 values. Each version has a shared 50,000-step budget across its inputs. Agreement says nothing about values outside the selected range.</p>
+<p>In the <a href="./#compare">interactive comparison</a>, choose an answer to generate a regression test. Run it against the proposed edit. Selecting the original rule should fail the proposal at 40.</p>
+<h2 id="native">Compile a small program</h2>
+<pre>node yavr build examples/hello.yavr -o hello
+./hello
+node yavr build examples/boundary.yavr --entry passes -o passes
+./passes 40</pre>
+<p>Expect <code>Hello, YAVR!</code> and <code>true</code>. Choose a new output path each time. Use <code>node yavr call examples/boundary.yavr passes 40</code> to get the same result without a C compiler.</p>
+<p>The compiler emits C11 and invokes <code>cc -O3</code>. Set <code>CC</code> to a GCC or Clang executable. Native functions support Int, Bool, Text, Unit, conditionals, recursion, checked arithmetic and <code>for i in range(n)</code> from zero up to but excluding n. Lists are interpreter-only. Test bodies run with the interpreter.</p>
+<h2>Read a diagnostic</h2>
+<pre>node yavr check examples/hello.yavr --json</pre>
+<p>Success returns an output field. Rejected source exits with 2 and a diagnostic on stderr. Examples include E102 for a type mismatch, E103 for reassignment of an immutable binding, E105 for a missing effect and E106 for a missing return. Test failures exit with 1. Program faults such as division by zero exit with 3.</p>
 <h2 id="preview">Where the preview stops</h2>
-<p>This JavaScript interpreter checks executed paths at runtime. It accepts a subset of the draft and does not enforce every lexical or type rule. Enums, match, Result, Option, file access, native builds and static checking are future work. The grade and read examples in spec/ describe that future language.</p>
-<p>Each run or test has a 50,000-step budget and a 100-call depth limit. Input and output limits are 50,000 and 20,000 UTF-16 code units. Run trusted examples only. This research preview is not a security sandbox.</p>
+<p>The checker validates the supported subset before execution. Enums, match, Result, Option and file access are design proposals. The draft PDFs describe the longer-term plan. This guide describes the released subset. The grade and read examples in spec/ describe that future language.</p>
+<p>Each interpreted run or test has a 50,000-step budget and a 100-call depth limit. Interpreter source and printed output limits are 50,000 and 20,000 UTF-16 code units. Native binaries have a 100-call depth limit without the interpreter’s step or output limits. Run trusted examples only. This research preview is not a security sandbox.</p>
 <p><a href="YAVR-Core-0.1.pdf">Core specification</a> · <a href="core.ebnf" download>Grammar</a> · <a href="YAVR-Blueprint.pdf">Project blueprint</a></p>
 <h2 id="help">Contribute a failing example</h2>
-<p>Reduce the behavior to a single file. Include the command, Node version, expected output and actual output. Run <code>node --test</code> before proposing a patch. The release includes CONTRIBUTING.md and a regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project background.</p>
+<p>Reduce the behavior to a single file. Include the command, Node version, expected output and actual output. Run <code>node --test</code> before proposing a patch. <a href="https://github.com/yawarazad/yavr/issues/new">Report an issue ↗</a>. The release includes CONTRIBUTING.md and a regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project background.</p>
 <p><a href="./#play">← Back to the playground</a></p></main><footer class="wrap">YAVR · <a href="license.txt">Apache 2.0</a></footer></body></html>

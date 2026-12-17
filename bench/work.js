@@ -1,0 +1,20 @@
+function fib(n) {
+  return n < 2 ? n : fib(n - 1) + fib(n - 2);
+}
+function gcd(a, b) {
+  return b === 0 ? a : gcd(b, a % b);
+}
+function work(n) {
+  if (n < 40) return fib(n);
+  let t = 0;
+  if (n < 100000) {
+    for (let i = 0; i < n; i++) t += gcd(i + 1, 65535);
+  } else {
+    for (let i = 0; i < n; i++) {
+      const x = (i * 73 + 19) % 101;
+      if (x >= 40) t += x;
+    }
+  }
+  return t;
+}
+console.log(work(Number(process.argv[2])));

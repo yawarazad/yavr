@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YAVR benchmarks · Four tasks, 20 languages</title>
+<meta name="description" content="Explore median and p95 command-line timings, verified output, source files and all 2,400 raw measurements from YAVR's first benchmark run.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><link rel="canonical" href="https://yawarazad.github.io/yavr/benchmarks.html"></head>
+<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="./#play">Playground</a><a href="docs.html">Docs</a><a href="benchmarks.html" aria-current="page">Benchmarks</a><a class="outline" href="https://github.com/yawarazad/yavr">GitHub ↗</a></nav></header>
+<main class="wrap guide bench"><small>BENCHMARKS &nbsp; / &nbsp; ALPHA 2</small>
+<h1>Four tasks.<br><em>Twenty languages.</em></h1>
+<p>How long does a small command take from launch to answer? We ran four programs 30 times each in 20 language implementations and checked every result.</p>
+<p>YAVR had the lowest median on recursive Fibonacci. Zig led the scoring loop, and Pascal led the short startup task and greatest common divisor sum. Startup costs dominate several comparisons. Small differences can reverse on another run.</p>
+<div class="row filters"><label>Workload <select id="task"><option value="scores">Score 1 million values</option><option value="recursion">Recursive Fibonacci</option><option value="gcd">GCD sum</option><option value="startup">Startup + tiny calculation</option></select></label>
+<label>Statistic <select id="metric"><option value="median_ms">Median</option><option value="p95_ms">95th percentile</option></select></label></div>
+<p id="description"></p>
+<section class="summary" aria-live="polite"><strong id="highlight">Loading measurements…</strong><span>Elapsed time in milliseconds · lower is faster</span></section>
+<table><caption>Fresh process on Linux x86-64. Select a language for build details.</caption>
+<thead><tr><th scope="col">Implementation</th><th scope="col">Time (ms)</th><th scope="col" class="bars">Elapsed time · linear scale</th></tr></thead><tbody></tbody></table>
+<h2>What the numbers mean</h2>
+<p>These are single-machine measurements from 17 December 2026 UTC on a shared AMD EPYC 7763 Linux host. Native YAVR emitted C11 and used GCC 14.2 at <code>-O3</code>. The playground uses a separate interpreter. Its speed is outside this comparison.</p>
+<p>Each timed sample includes launching a new process, parsing one argument, computing and printing one answer, and exiting. Compilation is excluded. That favors precompiled programs when the work is small. A running web service or a long-lived VM could behave very differently.</p>
+<p>We used two warmups per workload and randomized the 80 items within each of 30 rounds. The median averages samples 15 and 16 after sorting. The 95th percentile uses sample 29. The timing includes operating-system noise. There are no confidence intervals or claims of statistical wins.</p>
+<p>C and C++ share one implementation. TypeScript compiles to JavaScript. Both scripts run on Node.js. C# uses Mono. Each implementation uses the same algorithms and inputs, with its own runtime and integer representation.</p>
+<h2>Repeat the experiment</h2>
+<pre>git clone https://github.com/yawarazad/yavr.git
+cd yavr
+python3 bench/run.py --only YAVR C Python --trials 30</pre>
+<p>Install Python 3.10+, Node.js 22+ and GCC for that subset. Omit <code>--only</code> to include every available toolchain. Results go to <code>results.json</code> in your current directory.</p>
+<p><a href="results.json" download>Raw timings and build commands ↓</a> · <a href="https://github.com/yawarazad/yavr/tree/main/bench">Sources and methodology ↗</a></p>
+</main><footer class="wrap">YAVR · <a href="./">Home</a> · <a href="./#compare">Compare functions</a></footer><script type="module" src="bench.js"></script></body></html>
