@@ -1,0 +1,12 @@
+fn total(values: List<Int>) -> Int {
+    var n = 0
+    for value in values {
+        n = n + value
+    }
+    return n
+}
+
+test "sum" {
+    assert total([]) == 0
+    assert total([1, 2, 3]) == 6
+}

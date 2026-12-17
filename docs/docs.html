@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YAVR docs — Get started with the interpreter</title>
+<meta name="description" content="Learn YAVR with runnable programs, CLI examples, effect declarations and built-in tests.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
+<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="./#play">Playground</a><a href="#preview">Limits</a><a class="outline" href="yavr.zip" download>Source ↓</a></nav></header>
+<main class="wrap guide"><small>YAVR &nbsp; / &nbsp; 0.1 ALPHA 1</small>
+<h1>Start with a rule.</h1>
+<p>Open the <a href="./#play">playground</a> and press Run tests. You’ll see two passing examples. Replace the comparison with <code>score &gt; 40</code>. Now the first test fails, because the new rule excludes exactly 40.</p>
+<p><a href="#local">Local setup</a> · <a href="#code">Functions</a> · <a href="#tests">Tests</a> · <a href="#preview">Limits</a> · <a href="#help">Contribute</a></p>
+<h2 id="local">Run locally</h2>
+<p><a href="yavr.zip" download>Download the source</a>, unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. No package installation is required.</p>
+<pre>node yavr run examples/hello.yavr
+node yavr test examples/boundary.yavr
+node yavr test examples/total.yavr --json
+node --test</pre>
+<p>The first command prints <code>Hello, YAVR!</code>. Save your own program in a UTF-8 file ending in <code>.yavr</code> and substitute its path in the first command.</p>
+<h2 id="code">Make output explicit</h2>
+<pre>fn main() -&gt; Unit uses {ConsoleWrite} {
+    print("Hello, YAVR!")
+}</pre>
+<p><code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing requires <code>ConsoleWrite</code>. Remove that declaration and the interpreter reports E105 when it reaches the call. Functions that call an output function must also declare the effect.</p>
+<h2>Work with values</h2>
+<pre>fn total(values: List&lt;Int&gt;) -&gt; Int {
+    var n = 0
+    for value in values {
+        n = n + value
+    }
+    return n
+}
+
+test "sum" {
+    assert total([2, 3]) == 5
+}</pre>
+<p>Use <code>let</code> for a fixed binding and <code>var</code> for a value that changes. Integers are signed 64-bit values with checked arithmetic. Text goes in double quotes. Combine Boolean expressions with <code>and</code>, <code>or</code> and <code>not</code>. Put one statement on each line.</p>
+<h2 id="tests">Write the boundary down</h2>
+<pre>fn passes(score: Int) -&gt; Bool {
+    return score &gt;= 40
+}
+
+test "40 passes" {
+    assert passes(40)
+}</pre>
+<p>Run this file with <code>node yavr test</code> followed by the filename. Test mode runs every named test in order. Run mode calls main. A test cannot print. Add <code>--json</code> to get an output object on success or a diagnostic on standard error.</p>
+<h2 id="preview">Where the preview stops</h2>
+<p>This JavaScript interpreter checks executed paths at runtime. It accepts a subset of the draft and does not enforce every lexical or type rule. Enums, match, Result, Option, file access, native builds and static checking are future work. The grade and read examples in spec/ describe that future language.</p>
+<p>Each run or test has a 50,000-step budget and a 100-call depth limit. Input and output limits are 50,000 and 20,000 UTF-16 code units. Run trusted examples only. This research preview is not a security sandbox.</p>
+<p><a href="YAVR-Core-0.1.pdf">Core specification</a> · <a href="core.ebnf" download>Grammar</a> · <a href="YAVR-Blueprint.pdf">Project blueprint</a></p>
+<h2 id="help">Contribute a failing example</h2>
+<p>Reduce the behavior to a single file. Include the command, Node version, expected output and actual output. Run <code>node --test</code> before proposing a patch. The release includes CONTRIBUTING.md and a regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project background.</p>
+<p><a href="./#play">← Back to the playground</a></p></main><footer class="wrap">YAVR · <a href="license.txt">Apache 2.0</a></footer></body></html>

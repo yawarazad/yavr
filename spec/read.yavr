@@ -1,0 +1,4 @@
+pub fn load(dir: ReadDir, name: Text) -> Result<Text, IoError>
+    uses {FileRead} {
+    return dir.read_text(name)
+}

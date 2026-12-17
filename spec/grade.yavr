@@ -1,0 +1,37 @@
+pub enum Grade { Pass, Fail }
+pub enum ScoreError { OutOfRange }
+
+pub fn grade(score: Int) -> Result<Grade, ScoreError> {
+    if score < 0 or score > 100 {
+        return Err(ScoreError.OutOfRange)
+    }
+    if score >= 40 {
+        return Ok(Grade.Pass)
+    }
+    return Ok(Grade.Fail)
+}
+
+fn describe(score: Int) -> Text {
+    match grade(score) {
+        Ok(g) => {
+            match g {
+                Grade.Pass => { return "Pass" },
+                Grade.Fail => { return "Fail" }
+            }
+        },
+        Err(e) => { return "Invalid" }
+    }
+}
+
+test "boundary" {
+    assert describe(-1) == "Invalid"
+    assert describe(0) == "Fail"
+    assert describe(39) == "Fail"
+    assert describe(40) == "Pass"
+    assert describe(100) == "Pass"
+    assert describe(101) == "Invalid"
+}
+
+fn main() -> Unit uses {ConsoleWrite} {
+    print(describe(40))
+}

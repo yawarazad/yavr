@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YAVR — Code you can question</title>
+<meta name="description" content="Try YAVR, an open-source programming language for reviewing code written by people and AI. Run the preview in your browser.">
+<meta property="og:title" content="YAVR · Code you can question"><meta property="og:description" content="Change one character. Watch a test catch it. Try YAVR in your browser.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
+<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="#play">Playground</a><a href="docs.html">Docs</a><a class="wide" href="#vision">Roadmap</a><a class="outline" href="yavr.zip" download>Source ↓</a></nav></header>
+<main><section class="hero"><canvas aria-hidden="true"></canvas><div class="wrap">
+<small><i></i> OPEN SOURCE &nbsp; / &nbsp; 0.1 PREVIEW</small>
+<h1>Code you can<br><em>question.</em></h1>
+<p>YAVR is a programming language for people who review what AI writes. See what a function can do. Test what it should do.</p>
+<div class="actions"><a class="button" href="#play">Try YAVR <b>↓</b></a><a href="docs.html">Read the docs ↗</a></div>
+</div></section>
+<section id="play" class="wrap"><small>01 &nbsp; / &nbsp; PLAYGROUND</small><h2>One character changes the answer.</h2>
+<p>Should a score of 40 pass? Change <code>&gt;=</code> to <code>&gt;</code> and run the tests. See exactly which rule breaks.</p>
+<div class="editor"><div class="bar"><select aria-label="Example"><option>boundary.yavr</option><option>hello.yavr</option><option>total.yavr</option></select><button id="reset">Reset</button><button id="run">▶ Run tests</button></div>
+<textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit YAVR code"></textarea>
+<div class="out"><small>OUTPUT</small><pre aria-live="polite">Ready to run.</pre></div></div>
+<p class="meta">Runs locally in this browser. &nbsp; <a href="docs.html#preview">Preview limits ↗</a></p></section>
+<section class="wrap" id="vision"><small>02 &nbsp; / &nbsp; LANGUAGE ROADMAP</small><h2>What can a reviewer see?</h2>
+<article><strong>In the preview</strong><div><h3>Permission to print.</h3><p>Remove <code>uses {ConsoleWrite}</code> from the greeting and run it. YAVR stops at the print call. The preview checks permissions as code runs.</p></div></article>
+<article><strong>In the specification</strong><div><h3>Every outcome gets a branch.</h3><p>When a new outcome appears, an exhaustive match should point to every decision that needs updating. <a href="YAVR-Core-0.1.pdf">Read the core draft ↗</a></p></div></article>
+<article><strong>Research question</strong><div><h3>Where do two edits disagree?</h3><p>Imagine comparing two AI suggestions and seeing one input that makes their answers differ. Our first experiment asks whether this helps people spot mistakes. <a href="YAVR-Blueprint.pdf">Explore the research plan ↗</a></p></div></article>
+</section>
+<section class="wrap join"><small>03 &nbsp; / &nbsp; CONTRIBUTE</small><h2>Bring a tricky example.</h2><p>Find a confusing error or a rule the interpreter misses. Send a small program, the result you expected and the output you saw.</p><a class="button" href="yavr.zip" download>Download source ↓</a> <a href="docs.html#help">Contributor guide ↗</a></section></main>
+<footer class="wrap">YAVR by <a href="https://www.yawar.in/">Yawar Azad</a> &nbsp; · &nbsp; <a href="license.txt">Apache 2.0</a></footer>
+<script src="art.js"></script><script type="module" src="play.mjs"></script></body></html>

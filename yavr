@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+import {readFileSync} from 'node:fs'
+import {execute} from './docs/yavr.mjs'
+const [mode,file,format]=process.argv.slice(2)
+if(!['run','test'].includes(mode)||!file){console.error('Usage: yavr run|test program.yavr [--json]');process.exit(2)}
+try{
+ const output=execute(readFileSync(file,'utf8'),mode)
+ process.stdout.write(format==='--json'?JSON.stringify({output})+'\n':output)
+}catch({code='E001',message,line}){
+ console.error(format==='--json'?JSON.stringify({file,line,code,message}):file+':'+(line||1)+' '+code+' '+message)
+ process.exitCode=code==='T001'?1:code.startsWith('R')?3:2
+}

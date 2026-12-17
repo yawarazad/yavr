@@ -1,0 +1,10 @@
+fn passes(score: Int) -> Bool {
+    return score >= 40
+}
+
+test "40 passes" {
+    assert passes(40)
+}
+test "39 fails" {
+    assert not passes(39)
+}

@@ -1,0 +1,28 @@
+program = declaration { declaration }
+declaration = [ "pub" ] ( function | enumeration ) | "test" TEXT block
+enumeration = "enum" ID "{" ID { "," ID } "}"
+function = "fn" ID "(" [ param { "," param } ] ")" "->" type [ effects ] block
+param = ID ":" type
+type = ID [ "<" type { "," type } ">" ]
+effects = "uses" "{" ID { "," ID } "}"
+block = "{" [ statement { NL statement } ] "}"
+statement = binding | assignment | branch | loop | selection | exit | assertion | call
+binding = ( "let" | "var" ) ID [ ":" type ] "=" expr
+assignment = ID "=" expr
+branch = "if" expr block [ "else" block ]
+loop = "for" ID "in" expr block
+selection = "match" expr "{" arm { "," arm } "}"
+arm = pattern "=>" block
+pattern = ID ( "." ID | "(" ID ")" ) | "None"
+exit = "return" [ expr ]
+assertion = "assert" expr
+expr = conjunction { "or" conjunction }
+conjunction = comparison { "and" comparison }
+comparison = sum [ ( "==" | "!=" | "<=" | ">=" | "<" | ">" ) sum ]
+sum = product { ( "+" | "-" ) product }
+product = unary { ( "*" | "/" | "%" ) unary }
+unary = ( "-" | "not" ) unary | atom
+atom = call | variant | ID | INT | TEXT | "true" | "false" | "None" | list | "(" expr ")"
+variant = ID "." ID
+call = ID [ "." ID ] "(" [ expr { "," expr } ] ")"
+list = "[" [ expr { "," expr } ] "]"
