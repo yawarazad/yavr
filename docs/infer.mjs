@@ -1,4 +1,4 @@
-import { textFunctions } from "./standard.mjs?v=alpha6";
+import { textFunctions } from "./standard.mjs?v=alpha7";
 // Infer missing parts of a function signature from its body and call sites.
 // Each function has one signature. validate() checks the full tree afterwards.
 export function inferSignatures(functions, tests, fail, parameters) {

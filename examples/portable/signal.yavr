@@ -1,0 +1,42 @@
+# Nine lamps. A tap flips a lamp and its direct neighbours.
+fn weight(tile):
+    n = 1
+    for i in range(tile):
+        n *= 2
+    return n
+
+pub fn lit(board, tile) = board / weight(tile) % 2 == 1
+
+fn flip(board, tile):
+    if lit(board, tile):
+        return board - weight(tile)
+    return board + weight(tile)
+
+pub fn tap(board, tile):
+    next = flip(board, tile)
+    if tile >= 3:
+        next = flip(next, tile - 3)
+    if tile < 6:
+        next = flip(next, tile + 3)
+    if tile % 3 > 0:
+        next = flip(next, tile - 1)
+    if tile % 3 < 2:
+        next = flip(next, tile + 1)
+    return next
+
+pub fn won(board) = board == 511
+
+pub fn start(level):
+    board = 511
+    for i in range(level):
+        board = tap(board, (4 + i * 5) % 9)
+    return board
+
+test "corners flip three lamps":
+    assert tap(0, 0) == 11
+
+test "a second tap undoes the first":
+    assert tap(tap(42, 4), 4) == 42
+
+test "one move solves level one":
+    assert won(tap(start(1), 4))

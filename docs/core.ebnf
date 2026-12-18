@@ -1,5 +1,6 @@
 program = item { item }
-item = import | declaration | statement
+item = import | declaration | input | statement
+input = "input" ID [ "=" ( TEXT | [ "-" ] INT | "false" ) ]
 import = "from" ID "import" imported { "," imported }
 imported = ID [ "as" ID ]
 declaration = [ "pub" ] ( function | enumeration ) | "test" TEXT block

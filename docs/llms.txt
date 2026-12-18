@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.6 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.7 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -24,9 +24,16 @@ test "extra spaces":
 - Use from greetings import greet to import pub fn greet(name) = "Hello, " + name from greetings.yavr in the same directory. Modules have declarations, imports and tests.
 - Tests use assert and cannot print. Avoid unimplemented features such as general file and network access, records, floating point or external packages.
 
+## Portable functions and command inputs
+
+- To export functions, use a module with pub fn declarations and no main or top-level script. Use Int parameters, Int or Bool results, scalar expressions, if, while and for in range. Private helpers are allowed. No recursion, lists, text or I/O in exported code. Tests may use the full language.
+- Build with yavr build math.yavr --target wasm -o math.wasm or --target lib -o math.so on Linux. A WebAssembly caller passes signed 64-bit arguments as BigInt. Check E202 for unsupported code.
+- For commands, put input name on its own line before script statements for a required text argument. Use input times = 1 or input loud = false for --times and --loud. Put required inputs first. Use inspect FILE --json to read the optional inputs schema without running code.
+- Desktop UI, game libraries, networking and native mobile packaging remain planned. A browser example uses host JavaScript for its controls.
+
 ## Local tools
 
-Run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
+Use the standalone Linux command (replace node yavr below with yavr) or run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
 
 - node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, tests and source locations without executing code.
 - node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers.
@@ -36,6 +43,9 @@ Run from the repository root with Node.js 22 or 24. Replace main.yavr with your 
 
 ## References
 
+- [Current language specification](https://github.com/yawarazad/yavr/blob/main/SPEC.md)
+- [Development phases](https://yawarazad.github.io/yavr/roadmap.html)
+- [Standalone and web builds](https://yawarazad.github.io/yavr/platforms.html)
 - [Learn YAVR](https://yawarazad.github.io/yavr/docs.html)
 - [Text and loops](https://yawarazad.github.io/yavr/text.html)
 - [Modules and input](https://yawarazad.github.io/yavr/projects.html)

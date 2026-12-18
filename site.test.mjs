@@ -69,6 +69,11 @@ test("every internal link, section, playground hash and page asset exists", () =
 
 test("playground uses the CLI examples verbatim and they run in their default modes", () => {
   const expected = {
+    signal:
+      "PASS corners flip three lamps\nPASS a second tap undoes the first\nPASS one move solves level one",
+    split:
+      "PASS three people share ten dollars\nPASS tip rounds half a cent up",
+    repeat: "ADA\nADA",
     hello: "Hello, world!",
     double: "1 doubled is 2\n2 doubled is 4\n3 doubled is 6",
     greet: "Hello, Ada!\nHello, Sam!",
@@ -93,7 +98,15 @@ test("playground uses the CLI examples verbatim and they run in their default mo
     assert.equal(
       source,
       readFileSync(
-        "examples/" + (name === "welcome" ? "hello_app/main" : name) + ".yavr",
+        "examples/" +
+          (name === "welcome"
+            ? "hello_app/main"
+            : name === "repeat"
+              ? "commands/repeat"
+              : ["split", "signal"].includes(name)
+                ? "portable/" + name
+                : name) +
+          ".yavr",
         "utf8",
       ).trimEnd(),
     );

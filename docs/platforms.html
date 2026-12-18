@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Install YAVR on Linux and Build WebAssembly Modules</title>
+    <meta
+      name="description"
+      content="Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/platforms.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="Install YAVR on Linux and Build WebAssembly Modules" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/platforms.html" />
+    <meta
+      property="og:description"
+      content="Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha7" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Install YAVR on Linux and Build WebAssembly Modules",
+        "url": "https://yawarazad.github.io/yavr/platforms.html",
+        "description": "Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C.",
+        "inLanguage": "en",
+        "author": {
+          "@type": "Person",
+          "name": "Yawar Azad",
+          "url": "https://www.yawar.in/"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "YAVR",
+          "url": "https://yawarazad.github.io/yavr/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html">Roadmap</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#install">Linux x86-64</a><a href="#inputs">Command inputs</a
+          ><a href="#web">Build WebAssembly</a><a href="#native">Build for Linux</a
+          ><a href="#limits">Portable functions</a><a href="#source">Build from source</a>
+          <hr />
+          <a href="lab.html">Try the demos ↗</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Specification ↗</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">Phase checklist ↗</a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / Tools</div>
+          <h1>Install YAVR</h1>
+          <p>
+            Try the <a href="playground.html#split">browser editor</a> without installing anything, or run the
+            same code from a Linux terminal. The standalone tool includes the compiler frontend and QuickJS.
+            It needs no separate Node.js installation.
+          </p>
+          <h2 id="install">Linux x86-64</h2>
+          <p>
+            Alpha 7 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
+            later and libstdc++ with GLIBCXX_3.4.32 or later. On older systems,
+            <a href="#source">build locally</a>.
+          </p>
+          <div class="binary-links">
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz"
+              >Download Linux x86-64 ↓</a
+            ><a download href="downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+          </div>
+          <p>
+            Save both downloads in a fresh directory. In that directory, check the archive before extracting
+            it. Continue if the check prints <code>OK</code>.
+          </p>
+          <pre>sha256sum -c yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256</pre>
+          <pre>
+tar -xf yavr-0.1.0-alpha.7-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.7-linux-x86_64
+./yavr doctor
+./yavr hello.yavr
+./yavr test signal.yavr</pre
+          >
+          <p>
+            These commands use the extracted folder. To use <code>yavr</code> in other directories in this
+            shell, run <code>export PATH="$PWD:$PATH"</code> here. Removing the folder removes the
+            installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
+          </p>
+          <h2 id="inputs">Command inputs</h2>
+          <p>
+            Open <code>repeat.yavr</code> from the download. Its first three lines define a required name, a
+            number and a switch. Try <a href="playground.html#repeat">editing the command</a> in the browser.
+          </p>
+          <pre>
+input name
+input times = 1
+input loud = false
+
+for i in range(times):
+    if loud:
+        print upper(name)
+    else:
+        print name</pre
+          >
+          <pre>
+./yavr repeat.yavr Ada --times 2 --loud
+./yavr repeat.yavr --help
+./yavr repeat.yavr --schema
+./yavr inspect repeat.yavr --json</pre
+          >
+          <p>
+            The first command prints ADA twice. A default string creates a text option. Underscores in option
+            names become hyphens. <code>--schema</code> returns JSON Schema for tools.
+            <code>inspect</code> includes it without executing the program.
+          </p>
+          <h2 id="web">Build WebAssembly</h2>
+          <p>
+            The bill splitter keeps money in integer cents. Both targets compile this function from
+            <code>split.yavr</code>.
+          </p>
+          <pre>pub fn tip(bill, percent) = (bill * percent + 50) / 100</pre>
+          <pre>
+./yavr test split.yavr
+./yavr build split.yavr --target wasm -o split.wasm</pre
+          >
+          <p>
+            Or open <a href="playground.html#split">Split in the editor</a> and choose
+            <strong>Wasm ↓</strong>. Serve the resulting file beside your web page. Inside an asynchronous
+            JavaScript function or module, call the export by its YAVR name.
+          </p>
+          <pre>
+const file = await fetch("./split.wasm")
+const { instance } = await WebAssembly.instantiate(
+  await file.arrayBuffer()
+)
+const { tip, share } = instance.exports
+console.log(tip(4250n, 15n))        // 638n
+console.log(share(1000n, 0n, 3n, 0n)) // 334n</pre
+          >
+          <p>
+            The module has no host imports. JavaScript passes <code>BigInt</code> values because the interface
+            uses signed 64-bit integers. Boolean results are <code>0n</code> or <code>1n</code>. Read the
+            <a href="#limits">limits</a> before using untrusted inputs.
+          </p>
+          <h2 id="native">Build for Linux</h2>
+          <p>
+            Compile a full program with the default target or a shared library with <code>--target lib</code>.
+            Choose new output paths each time.
+          </p>
+          <pre>
+./yavr build hello.yavr -o hello
+./hello
+./yavr build split.yavr --target lib -o split.so</pre
+          >
+          <p>
+            The experimental C entry point for <code>tip</code> is <code>yavr_tip</code>. Save this example as
+            <code>client.c</code>.
+          </p>
+          <pre>
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;inttypes.h&gt;
+int32_t yavr_tip(int64_t, int64_t, int64_t *);
+
+int main(void) {
+    int64_t cents;
+    if (yavr_tip(4250, 15, &amp;cents) != 0) return 1;
+    printf("%" PRId64 "\n", cents);
+}</pre
+          >
+          <pre>
+cc client.c ./split.so -o client
+./client</pre
+          >
+          <p>
+            Run in the same directory. The client prints <code>638</code>. A zero status writes a result.
+            Status 1 reports an arithmetic fault and leaves the output unchanged. Status 2 means a null output
+            pointer.
+          </p>
+          <h2 id="limits">Portable functions</h2>
+          <p>
+            Export <code>pub fn</code> functions in a module without a main program. Give them integer
+            arguments and an integer or boolean result. Use local variables, arithmetic, comparisons, boolean
+            logic, branches, <code>while</code> and <code>for</code> over <code>range</code>. Imported and
+            private helpers follow the same rules. Tests stay outside the library.
+          </p>
+          <p>
+            Text, lists, recursion, input and output are outside this subset. Unsupported code produces
+            <code>E202</code>. Arithmetic errors trap in WebAssembly. The library interfaces have no step
+            budget. Validate inputs, keep loops bounded and use trusted source. These targets share logic.
+            Interfaces and event handling still need host code.
+          </p>
+          <h2 id="source">Build from source</h2>
+          <p>
+            On Linux, use Git, Python 3.9 or later with XZ support, GCC or Clang and a C++17 compiler. The
+            script downloads a pinned <a href="https://bellard.org/quickjs/">QuickJS</a> archive and verifies
+            its hash. Use <code>--archive PATH</code> for an offline copy.
+          </p>
+          <pre>
+git clone https://github.com/yawarazad/yavr.git
+cd yavr
+python3 toolchain/build.py
+python3 toolchain/check.py
+.build/yavr examples/hello.yavr</pre
+          >
+          <p>
+            The <a href="docs.html#local">Node.js source launcher</a> remains available for contributors. See
+            the <a href="roadmap.html">platform roadmap</a> and
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">current specification</a>.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha7"></script>
+  </body>
+</html>

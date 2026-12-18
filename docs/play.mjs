@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha6";
-import { textFunctions } from "./standard.mjs?v=alpha6";
-import { examples } from "./examples.mjs?v=alpha6";
+import { execute, prepare } from "./yavr.mjs?v=alpha7";
+import { textFunctions } from "./standard.mjs?v=alpha7";
+import { examples } from "./examples.mjs?v=alpha7";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -15,7 +15,7 @@ let current = names.includes(location.hash.slice(1))
   ? location.hash.slice(1)
   : select.value;
 const keywords = new Set(
-  "from import as fn pub enum match let var if else while break continue uses return test assert for in and or not true false".split(
+  "input from import as fn pub enum match let var if else while break continue uses return test assert for in and or not true false".split(
     " ",
   ),
 );
@@ -233,13 +233,45 @@ newFile.onsubmit = (e) => {
   editor.focus();
   ready();
 };
+if (lab)
+  el("#wasm").onclick = async () => {
+    const { files } = project;
+    const name = current;
+    const modules = Object.fromEntries(files);
+    delete modules[entry];
+    const source = files.get(entry);
+    try {
+      const { emitWasm } = await import("./wasm.mjs?v=alpha7");
+      const bytes = emitWasm({ source, file: entry, modules });
+      if (!WebAssembly.validate(bytes))
+        throw Error("This browser could not validate the module.");
+      const blob = new Blob([bytes], { type: "application/wasm" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name + ".wasm";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      show("Built " + a.download + " · " + bytes.byteLength + " bytes", "pass");
+    } catch (e) {
+      show(
+        (e.code || "Error") +
+          " · " +
+          (e.file || entry) +
+          " · line " +
+          (e.line || 1) +
+          " · " +
+          e.message,
+        "error",
+      );
+    }
+  };
 el("#saveProject").onclick = async () => {
   try {
     const { files } = project,
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha6")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha7")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
@@ -254,7 +286,8 @@ argsField.oninput = inputField.oninput = ready;
 editor.onscroll = scroll;
 editor.oninput = () => {
   project.files.set(project.active, editor.value);
-  if (/\b(arg|args|lines)\s*\(/.test(editor.value)) inputs.hidden = false;
+  if (/\b(arg|args|lines)\s*\(|^input\s+/m.test(editor.value))
+    inputs.hidden = false;
   paint();
   ready();
 };

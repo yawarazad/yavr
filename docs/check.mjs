@@ -1,5 +1,5 @@
-import { textFunctions } from "./standard.mjs?v=alpha6";
-import { inferSignatures } from "./infer.mjs?v=alpha6";
+import { textFunctions } from "./standard.mjs?v=alpha7";
+import { inferSignatures } from "./infer.mjs?v=alpha7";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");

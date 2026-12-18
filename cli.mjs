@@ -1,0 +1,232 @@
+import { execute, compare, prepare } from "./docs/yavr.mjs";
+import { emitC } from "./compiler.mjs";
+import { emitWasm } from "./docs/wasm.mjs?v=alpha7";
+export function main(argv, host) {
+  const slash = host.windows ? "\\" : "/";
+  const end = (path) =>
+    1 +
+    Math.max(path.lastIndexOf("/"), host.windows ? path.lastIndexOf("\\") : -1);
+  const basename = (path) => path.slice(end(path));
+  const sibling = (path, name) => path.slice(0, end(path)) + name;
+  const join = (path, name) => path + slash + name;
+  const ok = (text) => ({ code: 0, text });
+  const separator = argv.indexOf("--");
+  const forwarded = separator < 0 ? [] : argv.splice(separator).slice(1);
+  const json = argv.at(-1) === "--json";
+  if (json) argv.pop();
+  if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
+  if (
+    ["run", "test", "check", "inspect", "build"].includes(argv[0]) &&
+    (!argv[1] || ["--entry", "-o", "--target"].includes(argv[1]))
+  )
+    argv.splice(1, 0, "main.yavr");
+  const [mode, file, ...rest] = argv;
+  const usage = `YAVR 0.1.0-alpha.7
+  yavr FILE.yavr [arguments...]
+  yavr new DIRECTORY
+  yavr run FILE [--json] [-- arguments...]
+  yavr check|test|inspect FILE [--json]
+  yavr call FILE FUNCTION INTEGER [--json]
+  yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
+  yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
+  yavr build [FILE] --target wasm|lib [-o OUTPUT]
+  yavr doctor [--json]
+
+Omit FILE for main.yavr in run, test, check, inspect or build.`;
+  if (!mode || mode === "--help") return ok(usage + "\n");
+  if (mode === "--version") return ok("0.1.0-alpha.7\n");
+  if (mode === "doctor" && !file) {
+    const report = {
+      version: "0.1.0-alpha.7",
+      platform: host.platform,
+      compiler: host.cc,
+      found: host.hasCompiler(),
+    };
+    return ok(
+      json
+        ? JSON.stringify(report) + "\n"
+        : "YAVR " +
+            report.version +
+            " · " +
+            report.platform +
+            "\nNative compiler " +
+            host.cc +
+            (report.found
+              ? " found"
+              : " missing. Install GCC or Clang to use build.") +
+            "\n",
+    );
+  }
+  function invalid() {
+    throw Object.assign(new Error(usage), { code: "E000" });
+  }
+  function integer(x) {
+    if (!/^-?[0-9]+$/.test(x)) invalid();
+    return BigInt(x);
+  }
+  function standardInput() {
+    const data = host.stdin(65536);
+    if (data === null)
+      throw Object.assign(Error("Input limit is 65,536 bytes"), {
+        code: "R003",
+      });
+    return data;
+  }
+  function project(path, args = []) {
+    const stdin = path === "-";
+    const source = stdin ? host.stdin(200000) : host.read(path, false);
+    if (source === null) throw Error("Source limit is 50,000 characters");
+    const resolve = (filename) => {
+      if (stdin) throw Error("Save the entry script in a file to use imports.");
+      return host.read(sibling(path, filename), true);
+    };
+    return {
+      source,
+      file: basename(path),
+      resolve,
+      args,
+      input: stdin ? "" : standardInput,
+    };
+  }
+  function createProject(dir) {
+    if (!host.mkdir(dir))
+      throw Object.assign(
+        Error("Choose a new folder. The existing path was left untouched."),
+        { code: "E000" },
+      );
+    const files = {
+      "main.yavr":
+        'from greetings import greet\n\nprint greet(arg(0, "world"))\n',
+      "greetings.yavr":
+        'pub fn greet(name) = "Hello, " + name + "!"\n\ntest "greeting":\n    assert greet("Ada") == "Hello, Ada!"\n',
+    };
+    for (const [name, body] of Object.entries(files))
+      host.create(join(dir, name), body);
+    return (
+      "Created " +
+      join(dir, "main.yavr") +
+      " and " +
+      join(dir, "greetings.yavr") +
+      "\n"
+    );
+  }
+  try {
+    if (!file || (separator >= 0 && mode !== "run")) invalid();
+    let result, output;
+    if (mode === "new" && !rest.length) output = createProject(file);
+    else {
+      const source = project(
+        file,
+        mode === "run" ? [...rest, ...forwarded] : [],
+      );
+      if (mode === "compare" && rest.length === 4) {
+        const [after, name, lo, hi] = rest;
+        result = compare(
+          source,
+          project(after),
+          name,
+          Number(integer(lo)),
+          Number(integer(hi)),
+        );
+        output =
+          result.changes.length +
+          " of " +
+          result.checked +
+          " inputs changed\n" +
+          result.changes
+            .map(
+              (x) =>
+                name +
+                "(" +
+                x.input +
+                "): " +
+                x.before +
+                " -> " +
+                x.after +
+                "\n",
+            )
+            .join("");
+      } else if (mode === "inspect" && !rest.length && json) {
+        result = prepare(source).inspect();
+      } else if (mode === "test" && !rest.length && json) {
+        result = execute(source, "test-json");
+      } else if (mode === "build") {
+        const options = new Map();
+        for (let i = 0; i < rest.length; i += 2) {
+          const key = rest[i],
+            value = rest[i + 1];
+          if (
+            !["--entry", "-o", "--target"].includes(key) ||
+            !value ||
+            value.startsWith("-") ||
+            options.has(key)
+          )
+            invalid();
+          options.set(key, value);
+        }
+        const target = options.get("--target") ?? "native";
+        if (
+          !["native", "wasm", "lib"].includes(target) ||
+          (target !== "native" && options.has("--entry"))
+        )
+          invalid();
+        if (target === "lib" && !host.platform.startsWith("linux"))
+          throw Object.assign(
+            Error("Shared libraries currently require Linux."),
+            { code: "E201" },
+          );
+        const ext =
+          target === "wasm"
+            ? ".wasm"
+            : target === "lib"
+              ? ".so"
+              : host.windows
+                ? ".exe"
+                : "";
+        const dest =
+          options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
+        if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
+          invalid();
+        const code =
+          target === "wasm"
+            ? emitWasm(source)
+            : emitC(source, options.get("--entry") ?? "main", target === "lib");
+        try {
+          if (target === "wasm") host.bytes(dest, code.buffer);
+          else host.compile(code, dest, target === "lib");
+        } catch (e) {
+          throw Object.assign(Error(e.message), { code: "E201" });
+        }
+        output = "Built " + dest + "\n";
+      } else if (mode === "call" && rest.length === 2)
+        output =
+          String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";
+      else if (
+        mode === "run" ||
+        (["test", "check", "inspect"].includes(mode) && !rest.length)
+      )
+        output = execute(source, mode);
+      else invalid();
+    }
+    return ok(json ? JSON.stringify(result || { output }) + "\n" : output);
+  } catch ({ code = "E001", message, line, column, side, tests, file: unit }) {
+    const path = side === "after" ? rest[0] : file;
+    const origin =
+      unit && path && unit !== basename(path) ? sibling(path, unit) : path;
+    const text = json
+      ? JSON.stringify({ file: origin, line, column, code, message, tests })
+      : origin +
+        ":" +
+        (line || 1) +
+        ":" +
+        (column || 1) +
+        " " +
+        code +
+        " " +
+        message;
+    return {
+      text: text + "\n",
+      code: code === "T001" ? 1 : code.startsWith("R") ? 3 : 2,
+    };
+  }
+}

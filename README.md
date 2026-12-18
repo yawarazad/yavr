@@ -1,100 +1,109 @@
-[![YAVR, a general-purpose language that starts with one line](docs/preview.jpg)](https://yawarazad.github.io/yavr/)
+<p align="center"><a href="https://yawarazad.github.io/yavr/"><img width="68" alt="" src="docs/mark.svg"></a></p>
+<h1 align="center">YAVR</h1>
+<p align="center"><strong>One language. Every platform.</strong></p>
+<p align="center"><a href="https://yawarazad.github.io/yavr/playground.html">Try YAVR</a> · <a href="https://yawarazad.github.io/yavr/platforms.html">Install</a> · <a href="https://yawarazad.github.io/yavr/docs.html">Docs</a> · <a href="SPEC.md">Specification</a> · <a href="ROADMAP.md">Development phases</a> · <a href="https://yawarazad.github.io/yavr/benchmarks.html">Benchmarks</a></p>
 
-# YAVR
+YAVR is an open-source, general-purpose programming language for people and AI coding tools. Start with a single line. Add functions, tests and modules as your program grows. The compiler infers types and reports errors in plain text or JSON.
 
-**An open-source, general-purpose programming language for people and AI coding tools.** Created by [Yawar Azad](https://www.yawar.in/).
+Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-[Try YAVR online](https://yawarazad.github.io/yavr/playground.html) · [Learn the language](https://yawarazad.github.io/yavr/docs.html) · [AI tools](https://yawarazad.github.io/yavr/tools.html) · [Benchmarks](https://yawarazad.github.io/yavr/benchmarks.html) · [Releases](https://yawarazad.github.io/yavr/releases.html)
+**Alpha 7 is available.** Run scripts in a browser or on Linux. Compile programs into native Linux executables. Export a subset of functions to WebAssembly and Linux shared libraries. Graphics, desktop and mobile app frameworks, networking and cross-target test commands are on the [roadmap](ROADMAP.md).
 
-Start with one line.
+## See it working
+
+[Play Signal](https://yawarazad.github.io/yavr/lab.html) · [Split a bill](https://yawarazad.github.io/yavr/lab.html#split) · [Read the source](examples/portable) · [Edit and download WebAssembly](https://yawarazad.github.io/yavr/playground.html#split)
+
+Here is the tip calculation from the bill splitter. It works in cents and rounds a half cent up.
+
+```yavr
+pub fn tip(bill, percent) = (bill * percent + 50) / 100
+
+test "half a cent rounds up":
+    assert tip(105, 10) == 11
+```
+
+Both demos compile their YAVR functions in your browser. A native Linux program can call the same functions. Our [tests](targets.test.mjs) check all 4,608 one-tap puzzle moves and 13,130 sample bill combinations against independent calculations on the two targets. HTML and JavaScript handle the browser controls.
+
+## Your first program
 
 ```yavr
 print "Hello, world!"
 ```
 
-When the program grows, add functions, modules and tests. YAVR infers types from your code. The same scripts run in the browser, on the command line and as native Linux executables.
+[Run it now](https://yawarazad.github.io/yavr/playground.html#hello). No account or install required.
 
-## Try a real example
+### Install on Linux x86-64
 
-Turn a title into a short name for a web address. The result is `a-walk-by-the-sea`.
+[Download 0.1.0-alpha.7](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-```yavr
-fn slug(title) = join(words(lower(title)), "-")
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
-print slug("  A Walk   by the Sea  ")
-
-test "extra spaces":
-    assert slug("Hello   World") == "hello-world"
+```sh
+tar -xf yavr-0.1.0-alpha.7-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.7-linux-x86_64
+./yavr doctor
+./yavr hello.yavr
+./yavr test signal.yavr
+./yavr build split.yavr --target wasm
 ```
 
-[Edit this program](https://yawarazad.github.io/yavr/playground.html#slug) · [See the inferred types](https://yawarazad.github.io/yavr/playground.html?mode=inspect#slug) · [Run the test](https://yawarazad.github.io/yavr/playground.html?mode=test#slug)
+The CLI embeds QuickJS and the YAVR compiler frontend. It runs without Node.js. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32+. Native compilation requires GCC or Clang. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
 
-## Run locally
+### Build something of your own
 
-Use Node.js 22 or 24. The interpreter has no npm dependencies.
+In the extracted directory, create a two-file program. Build a native executable with a C compiler installed as `cc`.
+
+```sh
+./yavr new welcome
+./yavr welcome/main.yavr Ada
+./yavr test welcome/main.yavr
+./yavr build welcome/main.yavr -o hello
+./hello Ada
+```
+
+| Build or learn | Start here |
+| --- | --- |
+| A quick script | [Lists, functions and loops](https://yawarazad.github.io/yavr/docs.html) · [Text processing](https://yawarazad.github.io/yavr/text.html) |
+| A command-line tool | [Typed inputs, generated help and JSON Schema](https://yawarazad.github.io/yavr/platforms.html#inputs) |
+| A multi-file project | [Public functions, imports and tests](https://yawarazad.github.io/yavr/projects.html) |
+| A web or native module | [WebAssembly and C examples](https://yawarazad.github.io/yavr/platforms.html#web) |
+| Handling missing data | [Pattern matching, Option and Result](https://yawarazad.github.io/yavr/match.html) |
+
+## For editors and AI assistants
+
+Use compiler facts to guide edits. Inspect a project for imports, inferred types, inputs, tests and source locations without running the program. Then check the change and run its tests. No model, account or hosted service is required.
+
+```sh
+./yavr inspect welcome/main.yavr --json
+./yavr check welcome/main.yavr --json
+./yavr test welcome/main.yavr --json
+```
+
+[Tooling guide](https://yawarazad.github.io/yavr/tools.html) · [Short language guide for AI](docs/llms.txt) · [Grammar](docs/core.ebnf)
+
+## Status and next steps
+
+| Area | What works today | Next milestone |
+| --- | --- | --- |
+| Language | Inferred types, functions, modules, lists, matching, loops and tests | Records, maps, more numeric types and packages |
+| Toolchain | Standalone Linux x86-64 CLI, browser playground and source launcher | Broader installation coverage and editor support |
+| Web and native | Public integer functions with integer or boolean results | One test command across both targets with replayable failures |
+| Apps and games | Working examples with host-provided controls | Graphics, audio, networking, native UI and mobile builds |
+
+Use trusted code. Native programs retain temporary allocations until exit with a 64 MiB cap. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
+
+The [benchmark report](https://yawarazad.github.io/yavr/benchmarks.html) covers **Alpha 6** across 20 implementations and four short workloads. It includes startup and excludes compilation. See the [methodology](bench/README.md) and [raw timings](docs/alpha6.json).
+
+## Work from source
 
 ```sh
 git clone https://github.com/yawarazad/yavr.git
 cd yavr
-node yavr examples/slug.yavr
-node yavr test examples/slug.yavr
+python3 toolchain/build.py
+python3 toolchain/check.py
+.build/yavr examples/hello.yavr
 ```
 
-To start a new project, choose an unused directory name.
+On Linux the standalone build needs Python 3.9+, XZ support, C and C++17 compilers and a pinned QuickJS source archive. As a contributor you can also run `node yavr examples/hello.yavr` with Node.js 22 or 24. The full suite uses `node --test`, a C compiler, Python and tar.
 
-```sh
-node yavr new welcome
-node yavr welcome/main.yavr Ada
-```
-
-The program prints `Hello, Ada!`. Open [the same two files in the playground](https://yawarazad.github.io/yavr/playground.html#welcome).
-
-## Explore the language
-
-| What you want to do | What to use | Example |
-| --- | --- | --- |
-| Calculate a total | Integers, lists, `sum` and `len` | [Add prices](examples/cart.yavr) |
-| Repeat a task | `for`, `while`, `break` and `continue` | [Filter lines](examples/filter.yavr) |
-| Clean up text | `trim`, `split`, `join`, `replace`, `words` and more | [Split a playlist](examples/playlist.yavr) |
-| Handle a missing value | `Option` and exhaustive matching | [Parse numbers](examples/parse.yavr) |
-| Describe possible outcomes | Enums and `Result` | [Choose a direction](examples/compass.yavr) |
-| Build a command-line tool | Arguments, standard input and sibling modules | [Share a function](examples/hello_app) |
-| Check a change | Named tests, type checking and structured diagnostics | [Test a function](examples/pages.yavr) |
-
-[Text and loops](https://yawarazad.github.io/yavr/text.html) · [Projects and input](https://yawarazad.github.io/yavr/projects.html) · [Pattern matching](https://yawarazad.github.io/yavr/match.html)
-
-## Work with editors and AI assistants
-
-Ask YAVR for a project's imports, functions, inferred types, enums, tests and source locations. Inspection checks the code without executing it. The output comes from the compiler and requires no account or model.
-
-```sh
-node yavr inspect welcome/main.yavr
-node yavr inspect welcome/main.yavr --json
-node yavr check welcome/main.yavr --json
-node yavr test welcome/main.yavr --json
-```
-
-[Read the tooling guide](https://yawarazad.github.io/yavr/tools.html) · [Language reference for coding assistants](docs/llms.txt) · [Grammar](docs/core.ebnf)
-
-## Build a native executable
-
-On Linux, install GCC or Clang as `cc`. YAVR generates C11 and invokes the compiler. The finished program runs without Node.js.
-
-```sh
-node yavr build welcome/main.yavr -o hello
-./hello Ada
-```
-
-## Release status
-
-**0.1.0-alpha.6** adds text processing, loop control, project inspection and test results in JSON. The three new keywords `while`, `break` and `continue` are now reserved.
-
-YAVR is experimental. Run trusted programs. Each function has one signature. Text case conversion and whitespace classification use ASCII rules. Native allocations use a 64 MiB arena released at exit. Imports are local. General file access, networking and external packages are future work. [Read the limits](https://yawarazad.github.io/yavr/docs.html#preview).
-
-## Performance and development
-
-[Explore 20 implementations across four workloads](https://yawarazad.github.io/yavr/benchmarks.html). All 2,400 timed outputs matched the reference. These measurements include process startup and exclude builds. See the [methodology](bench/README.md) and [raw data](docs/alpha6.json).
-
-Run `node --test` with Node.js and a C compiler. GitHub Pages publishes the docs directory from main.
-
-[Contribute](CONTRIBUTING.md) · [Language guide](docs/YAVR-Core-0.1.pdf) · [Roadmap](docs/YAVR-Blueprint.pdf) · [Apache 2.0](LICENSE)
+Created by [Yawar Azad](https://www.yawar.in/) · [Contribute](CONTRIBUTING.md) · [Releases](https://yawarazad.github.io/yavr/releases.html) · [Apache 2.0](LICENSE) · [QuickJS notice](toolchain/QuickJS-LICENSE.txt)

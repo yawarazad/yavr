@@ -1,0 +1,16 @@
+# Work in cents so the shares always add up.
+pub fn tip(bill, percent) = (bill * percent + 50) / 100
+
+pub fn share(bill, percent, people, seat):
+    total = bill + tip(bill, percent)
+    each = total / people
+    if seat < total % people:
+        return each + 1
+    return each
+
+test "three people share ten dollars":
+    assert share(1000, 0, 3, 0) == 334
+    assert share(1000, 0, 3, 2) == 333
+
+test "tip rounds half a cent up":
+    assert tip(105, 10) == 11

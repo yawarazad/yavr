@@ -6,172 +6,70 @@ import {
   mkdirSync,
   lstatSync,
 } from "node:fs";
-import { dirname, basename, join } from "node:path";
-import { execute, compare, prepare } from "./docs/yavr.mjs";
-const argv = process.argv.slice(2);
-const separator = argv.indexOf("--");
-const forwarded = separator < 0 ? [] : argv.splice(separator).slice(1);
-const json = argv.at(-1) === "--json";
-if (json) argv.pop();
-if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
-const [mode, file, ...rest] = argv;
-const usage = `YAVR 0.1.0-alpha.6
-  yavr FILE.yavr [arguments...]
-  yavr new DIRECTORY
-  yavr run FILE [--json] [-- arguments...]
-  yavr check|test|inspect FILE [--json]
-  yavr call FILE FUNCTION INTEGER [--json]
-  yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
-  yavr build FILE [--entry FUNCTION] -o OUTPUT`;
-if (!mode || mode === "--help") {
-  console.log(usage);
-  process.exit(0);
-}
-if (mode === "--version") {
-  console.log("0.1.0-alpha.6");
-  process.exit(0);
-}
-function invalid() {
-  throw Object.assign(new Error(usage), { code: "E000" });
-}
-function integer(x) {
-  if (!/^-?[0-9]+$/.test(x)) invalid();
-  return BigInt(x);
-}
-function standardInput() {
-  const data = Buffer.alloc(65537);
-  let count = 0;
-  while (count < data.length) {
-    const n = readSync(0, data, count, data.length - count, null);
-    if (!n) break;
-    count += n;
-  }
-  if (count > 65536)
-    throw Object.assign(new Error("Input limit is 65,536 bytes"), {
-      code: "R003",
+import { constants, accessSync } from "node:fs";
+import { join, delimiter } from "node:path";
+import { main } from "./cli.mjs";
+import { compileC } from "./native.mjs";
+const windows = process.platform === "win32";
+const cc = process.env.CC || (windows ? "gcc" : "cc");
+const result = main(process.argv.slice(2), {
+  windows,
+  platform: process.platform + " " + process.arch,
+  cc,
+  hasCompiler() {
+    return (process.env.PATH || "").split(delimiter).some((dir) => {
+      try {
+        const cmd = windows && !cc.endsWith(".exe") ? cc + ".exe" : cc;
+        accessSync(/[\\/]/.test(cmd) ? cmd : join(dir, cmd), constants.X_OK);
+        return true;
+      } catch {
+        return false;
+      }
     });
-  return data.toString("utf8", 0, count);
-}
-function project(path, args = []) {
-  const stdin = path === "-";
-  const source = readFileSync(stdin ? 0 : path, "utf8");
-  const resolve = (filename) => {
-    if (stdin) throw Error("Save the entry script in a file to use imports.");
-    const sibling = join(dirname(path), filename);
-    let info;
+  },
+  stdin(limit) {
+    const data = Buffer.alloc(limit + 1);
+    let count = 0;
+    while (count < data.length) {
+      const n = readSync(0, data, count, data.length - count, null);
+      if (!n) break;
+      count += n;
+    }
+    if (count > limit) return null;
+    return data.toString("utf8", 0, count);
+  },
+  read(path, sibling) {
+    if (sibling) {
+      let info;
+      try {
+        info = lstatSync(path);
+      } catch (e) {
+        if (e.code === "ENOENT") return;
+        throw e;
+      }
+      if (!info.isFile() || info.size > 200000)
+        throw Error(
+          "Use a regular sibling .yavr file up to 50,000 characters.",
+        );
+    }
+    return readFileSync(path, "utf8");
+  },
+  mkdir(dir) {
     try {
-      info = lstatSync(sibling);
+      mkdirSync(dir);
+      return true;
     } catch (e) {
-      if (e.code === "ENOENT") return undefined;
+      if (e.code === "EEXIST") return false;
       throw e;
     }
-    if (!info.isFile() || info.size > 200000)
-      throw Error("Use a regular sibling .yavr file up to 50,000 characters.");
-    return readFileSync(sibling, "utf8");
-  };
-  return {
-    source,
-    file: basename(path),
-    resolve,
-    args,
-    input: stdin ? "" : standardInput,
-  };
-}
-function createProject(dir) {
-  try {
-    mkdirSync(dir);
-  } catch (e) {
-    if (e.code === "EEXIST")
-      throw Object.assign(
-        new Error("Choose a new folder. The existing path was left untouched."),
-        { code: "E000" },
-      );
-    throw e;
-  }
-  const files = {
-    "main.yavr":
-      'from greetings import greet\n\nprint greet(arg(0, "world"))\n',
-    "greetings.yavr":
-      'pub fn greet(name) = "Hello, " + name + "!"\n\ntest "greeting":\n    assert greet("Ada") == "Hello, Ada!"\n',
-  };
-  for (const [name, body] of Object.entries(files))
-    writeFileSync(join(dir, name), body, { flag: "wx" });
-  return (
-    "Created " +
-    join(dir, "main.yavr") +
-    " and " +
-    join(dir, "greetings.yavr") +
-    "\n"
-  );
-}
-try {
-  if (!file || (separator >= 0 && mode !== "run")) invalid();
-  let result, output;
-  if (mode === "new" && !rest.length) output = createProject(file);
-  else {
-    const source = project(file, mode === "run" ? [...rest, ...forwarded] : []);
-    if (mode === "compare" && rest.length === 4) {
-      const [after, name, lo, hi] = rest;
-      result = compare(
-        source,
-        project(after),
-        name,
-        Number(integer(lo)),
-        Number(integer(hi)),
-      );
-      output =
-        result.changes.length +
-        " of " +
-        result.checked +
-        " inputs changed\n" +
-        result.changes
-          .map(
-            (x) =>
-              name + "(" + x.input + "): " + x.before + " -> " + x.after + "\n",
-          )
-          .join("");
-    } else if (mode === "inspect" && !rest.length && json) {
-      result = prepare(source).inspect();
-    } else if (mode === "test" && !rest.length && json) {
-      result = execute(source, "test-json");
-    } else if (mode === "build") {
-      let entry = "main";
-      if (rest[0] === "--entry") {
-        rest.shift();
-        entry = rest.shift();
-      }
-      if (!entry || rest[0] !== "-o" || rest.length !== 2) invalid();
-      const { build } = await import("./native.mjs");
-      build(source, entry, rest[1]);
-      output = "Built " + rest[1] + "\n";
-    } else if (mode === "call" && rest.length === 2)
-      output = String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";
-    else if (
-      mode === "run" ||
-      (["test", "check", "inspect"].includes(mode) && !rest.length)
-    )
-      output = execute(source, mode);
-    else invalid();
-  }
-  process.stdout.write(
-    json ? JSON.stringify(result || { output }) + "\n" : output,
-  );
-} catch ({ code = "E001", message, line, column, side, tests, file: unit }) {
-  const path = side === "after" ? rest[0] : file;
-  const origin =
-    unit && path && unit !== basename(path) ? join(dirname(path), unit) : path;
-  console.error(
-    json
-      ? JSON.stringify({ file: origin, line, column, code, message, tests })
-      : origin +
-          ":" +
-          (line || 1) +
-          ":" +
-          (column || 1) +
-          " " +
-          code +
-          " " +
-          message,
-  );
-  process.exitCode = code === "T001" ? 1 : code.startsWith("R") ? 3 : 2;
-}
+  },
+  create(path, body) {
+    writeFileSync(path, body, { flag: "wx" });
+  },
+  bytes(path, buffer) {
+    writeFileSync(path, new Uint8Array(buffer), { flag: "wx" });
+  },
+  compile: compileC,
+});
+(result.code ? process.stderr : process.stdout).write(result.text);
+process.exitCode = result.code;

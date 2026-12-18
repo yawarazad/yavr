@@ -1,6 +1,7 @@
-import { textFunctions, textOperation } from "./standard.mjs?v=alpha6";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha6";
-import { validate } from "./check.mjs?v=alpha6";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha7";
+import { textFunctions, textOperation } from "./standard.mjs?v=alpha7";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha7";
+import { validate } from "./check.mjs?v=alpha7";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -279,7 +280,8 @@ function parse(source, file) {
     if (!/^[a-zA-Z_]\w*$/.test(t)) fail("Expected a type", tokens[at - 1]);
     return t;
   }
-  const script = [];
+  const script = [],
+    inputs = [];
   while (peek()) {
     const loc = tokens[at];
     if (
@@ -304,6 +306,56 @@ function parse(source, file) {
       } while (eat(","));
       if (!nextLine()) fail("Put each import on its own line", loc, "E107");
       imports.push({ module, names, loc });
+      continue;
+    }
+    // Contextual keyword so existing variables and functions named input still work.
+    if (
+      peek() === "input" &&
+      tokens[at + 1]?.line === loc.line &&
+      /^[a-zA-Z_]\w*$/.test(tokens[at + 1].s)
+    ) {
+      if (indent(loc) > 0 || script.length !== inputs.length)
+        fail("Put input declarations above the script", loc);
+      if (inputs.length >= 64) fail("Use at most 64 inputs", loc);
+      pop();
+      const name = id(),
+        index = inputs.length;
+      if (!/^[A-Za-z]/.test(name))
+        fail("Start an input name with a letter", loc);
+      if (inputs.some((i) => i.name === name))
+        fail("Duplicate input " + name, loc, "E101");
+      let flag,
+        value = "";
+      if (eat("=")) {
+        flag = "--" + name.replaceAll("_", "-");
+        if (["--help", "--schema", "--json", "--entry"].includes(flag))
+          fail("Choose a different name for " + flag, loc);
+        if (nextLine()) fail("Give this input a default value", loc);
+        if (/^["']/.test(peek())) value = readText();
+        else if (eat("false")) value = false;
+        else {
+          const sign = eat("-") ? -1 : 1;
+          if (!/^(0|[1-9]\d*)$/.test(peek()))
+            fail("Use text, a whole number or false as the default", loc);
+          value = sign * Number(pop());
+          if (!Number.isSafeInteger(value))
+            fail("Choose a smaller default for the command schema", loc);
+        }
+      } else if (inputs.some((i) => i.flag))
+        fail("Put required inputs before options with defaults", loc);
+      if (!nextLine()) fail("Put each input on a separate line", loc);
+      const type = typeof value === "number" ? "integer" : typeof value;
+      inputs.push({ name, flag, value, index, type, loc });
+      script.push({
+        kind: "let",
+        name,
+        loc,
+        x: {
+          value: type === "integer" ? BigInt(value) : value,
+          inputIndex: index,
+          loc,
+        },
+      });
       continue;
     }
     if (eat("test")) {
@@ -388,6 +440,7 @@ function parse(source, file) {
       body: script,
       loc: script[0].loc,
       script: true,
+      inputs,
     });
   }
   return {
@@ -410,6 +463,8 @@ export function prepare(project) {
     output = "",
     depth = 0;
   validate(functions, tests, fail, enums, scopes);
+  const command = commandInterface(functions.get("main")?.inputs);
+  let inputValues;
   const argv = options.args ?? [];
   if (
     !Array.isArray(argv) ||
@@ -536,6 +591,7 @@ export function prepare(project) {
     function value(n) {
       const { loc, op } = n;
       step(loc);
+      if (n.inputIndex !== undefined) return inputValues[n.inputIndex];
       if ("value" in n)
         return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
       if (n.tag)
@@ -734,7 +790,10 @@ export function prepare(project) {
       );
     return call(name, [range(BigInt(input), f.loc)], false, f.loc);
   }
-  const inspect = () => describeProject(units);
+  const inspect = () => ({
+    ...describeProject(units),
+    ...(command ? { inputs: command.schema } : {}),
+  });
   function executeMode(mode) {
     if (mode === "inspect") return formatProject(inspect());
     if (mode === "check") return "OK\n";
@@ -789,11 +848,16 @@ export function prepare(project) {
         fail(
           "No program to run. Call your function on a new line, or choose test mode.",
         );
+      if (command) {
+        const parsed = readInputs(command, argv, fail);
+        if (parsed.output) return parsed.output;
+        inputValues = parsed.values;
+      }
       call("main", [], true, functions.get("main").loc);
     }
     return output;
   }
-  return { functions, enums, invoke, executeMode, entry, inspect };
+  return { functions, enums, invoke, executeMode, entry, inspect, command };
 }
 export function execute(source, mode = "run") {
   return prepare(source).executeMode(mode);

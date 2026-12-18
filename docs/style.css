@@ -1944,3 +1944,51 @@ td.bars {
     max-width: 125px;
   }
 }
+
+/* Platform overview and the live Signal game */
+.intro .lead span { color:var(--deep); white-space:nowrap; }
+.hero-links {display:flex;gap:12px;align-items:center;margin-top:21px;font-size:14px;font-weight:560}
+.hero-links a{color:var(--soft);text-decoration:underline;text-decoration-color:#c3ccd4;text-underline-offset:4px}
+.hero-links a:hover,.proof-link:hover{color:var(--deep)}
+.showcase{display:grid;grid-template-columns:.89fr 1.11fr;align-items:center;gap:6.4%;padding-block:76px}
+.proof-text h2,.platforms h2{font-size:clamp(31px,3.2vw,45px);font-weight:680;line-height:1.13;letter-spacing:-.05em;margin:14px 0 17px}
+.proof-text p,.platforms p{font-size:17px;line-height:1.64;max-width:46em}
+.proof-text p{margin-bottom:17px}
+.proof-link{display:block;width:fit-content;font-size:15px;font-weight:620;margin-top:6px}
+.sample-game{display:grid;grid-template-columns:minmax(150px,1fr) minmax(175px,1fr);align-items:center;gap:clamp(18px,3vw,44px);background:var(--light);border:1px solid var(--line);border-radius:20px;padding:clamp(19px,3vw,45px)}
+.mini-board{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%;max-width:260px}
+.mini-board button{position:relative;aspect-ratio:1;border-radius:16%;background:#e1e8f1;transition:background .12s}
+.mini-board button:before{content:"";display:block;width:19%;aspect-ratio:1;position:absolute;inset:0;margin:auto;border-radius:50%;border:2px solid #90a0b4}
+.mini-board button[aria-pressed=true]{background:#eb4f10}
+.mini-board button[aria-pressed=true]:before{background:white;box-shadow:0 0 16px 6px #fff7;border-color:#fff}
+.mini-board button:hover{filter:brightness(.94)}
+.game-tag{color:var(--soft);font:540 12px/1.4 var(--mono);letter-spacing:.04em}
+.game-tag i{display:inline-block;background:#13845d;border-radius:50%;width:7px;height:7px;margin-right:4px}
+.game-info h3{font-size:clamp(21px,2vw,28px);margin:12px 0 8px;letter-spacing:-.04em}
+.game-info p{font-size:15px;line-height:1.5;min-height:4.5em}
+.game-buttons{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.game-buttons button{font-size:14px;font-weight:600;color:var(--deep);padding-block:6px}
+#redo{color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.platforms{padding-block:70px;border-block:1px solid var(--line);background:var(--light)}
+.stage-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;margin-top:35px}
+.stage-grid a{padding:25px;background:white;display:flex;align-items:flex-start;flex-direction:column;color:inherit;border:1px solid var(--line);border-radius:15px}
+.stage-grid a:hover{border-color:#efa689;text-decoration:none}
+.stage-grid small,.progress-label{font:560 12px var(--mono);color:#12624b}
+.stage-grid a:nth-child(2) small{color:var(--deep)}
+.stage-grid a:last-child small{color:var(--soft)}
+.stage-grid h3{margin:12px 0 8px;font-size:21px;letter-spacing:-.035em}
+.stage-grid p{font-size:15px;margin-bottom:18px}
+.stage-grid b{margin-top:auto;font-size:14px;font-weight:600;color:var(--deep)}
+#wasm{color:var(--deep)}
+@media(max-width:1030px){#navlinks{gap:17px}.stage-grid{gap:13px}.stage-grid a{padding:19px}}
+@media(max-width:840px){.showcase,.stage-grid{grid-template-columns:1fr;gap:22px}.showcase,.platforms{padding-block:46px}.sample-game{grid-template-columns:minmax(140px,.9fr) 1.1fr}.mini-board{justify-self:center}.stage-grid{gap:14px}.stage-grid a{padding:22px}.game-info p{min-height:0}}
+@media(max-width:550px){.sample-game{grid-template-columns:1fr;padding:24px;gap:23px}.game-info{text-align:center}.game-buttons{justify-content:center}.game-info h3{margin:8px 0}.hero-links{font-size:13px;gap:9px}.mini-board button{min-height:44px}.mini-board{gap:6px}#files{flex-wrap:wrap}#tabs{width:100%}#wasm{margin-left:6px}}
+@media(prefers-reduced-motion:reduce){.mini-board button{transition:none}}
+.prose .phase{font:550 12px var(--mono);letter-spacing:.018em;display:inline-block;padding:6px 10px;border-radius:6px;background:var(--light);color:var(--soft);margin:0 0 8px}
+.prose .phase.complete{background:#e2f5ee;color:#116046}
+.prose .phase.active{background:var(--peach);color:var(--deep)}
+.milestone{padding:25px;border-radius:15px;background:var(--light);margin-top:25px;border:1px solid var(--line)}
+.milestone h3{font-size:22px;margin-top:12px;letter-spacing:-.04em}
+.milestone p:last-child{margin-bottom:0}
+.binary-links{display:flex;align-items:center;column-gap:22px;row-gap:12px;margin:26px 0;flex-wrap:wrap}
+.prose h1{text-wrap:balance}

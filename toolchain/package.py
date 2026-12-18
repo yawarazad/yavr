@@ -1,0 +1,47 @@
+"""Package the Linux x86-64 CLI for YAVR's download page without build paths or timestamps."""
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+import platform
+import subprocess
+import tarfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs/downloads"
+BIN = ROOT / ".build/yavr"
+
+
+def main():
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        raise SystemExit("The current download targets Linux x86-64 only.")
+    version = subprocess.check_output([BIN, "--version"], text=True).strip()
+    if version != "0.1.0-alpha.7":
+        raise SystemExit("Review the release version and build requirements before packaging.")
+    name = f"yavr-{version}-linux-x86_64"
+    OUT.mkdir(exist_ok=True)
+    archive = OUT / (name + ".tar.xz")
+    contents = {
+        "yavr": BIN,
+        "LICENSE": ROOT / "LICENSE",
+        "QuickJS-LICENSE.txt": ROOT / "toolchain/QuickJS-LICENSE.txt",
+        "hello.yavr": ROOT / "examples/hello.yavr",
+        "split.yavr": ROOT / "examples/portable/split.yavr",
+        "signal.yavr": ROOT / "examples/portable/signal.yavr",
+        "repeat.yavr": ROOT / "examples/commands/repeat.yavr",
+        "README.txt": ROOT / "toolchain/README.txt",
+    }
+    with tarfile.open(archive, "w:xz", format=tarfile.USTAR_FORMAT) as package:
+        for member, path in contents.items():
+            data = path.read_bytes()
+            info = tarfile.TarInfo(name + "/" + member)
+            info.size = len(data)
+            info.mode = 0o755 if member == "yavr" else 0o644
+            package.addfile(info, BytesIO(data))
+    digest = sha256(archive.read_bytes()).hexdigest()
+    manifest = f"{digest}  {archive.name}\n"
+    (OUT / (archive.name + ".sha256")).write_text(manifest, encoding="ascii")
+    print(manifest, end="")
+
+
+if __name__ == "__main__":
+    main()

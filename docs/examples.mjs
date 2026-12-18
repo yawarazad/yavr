@@ -1,4 +1,21 @@
 export const examples = {
+  signal: {
+    source:
+      '# Nine lamps. A tap flips a lamp and its direct neighbours.\nfn weight(tile):\n    n = 1\n    for i in range(tile):\n        n *= 2\n    return n\n\npub fn lit(board, tile) = board / weight(tile) % 2 == 1\n\nfn flip(board, tile):\n    if lit(board, tile):\n        return board - weight(tile)\n    return board + weight(tile)\n\npub fn tap(board, tile):\n    next = flip(board, tile)\n    if tile >= 3:\n        next = flip(next, tile - 3)\n    if tile < 6:\n        next = flip(next, tile + 3)\n    if tile % 3 > 0:\n        next = flip(next, tile - 1)\n    if tile % 3 < 2:\n        next = flip(next, tile + 1)\n    return next\n\npub fn won(board) = board == 511\n\npub fn start(level):\n    board = 511\n    for i in range(level):\n        board = tap(board, (4 + i * 5) % 9)\n    return board\n\ntest "corners flip three lamps":\n    assert tap(0, 0) == 11\n\ntest "a second tap undoes the first":\n    assert tap(tap(42, 4), 4) == 42\n\ntest "one move solves level one":\n    assert won(tap(start(1), 4))',
+    mode: "test",
+  },
+  split: {
+    source:
+      '# Work in cents so the shares always add up.\npub fn tip(bill, percent) = (bill * percent + 50) / 100\n\npub fn share(bill, percent, people, seat):\n    total = bill + tip(bill, percent)\n    each = total / people\n    if seat < total % people:\n        return each + 1\n    return each\n\ntest "three people share ten dollars":\n    assert share(1000, 0, 3, 0) == 334\n    assert share(1000, 0, 3, 2) == 333\n\ntest "tip rounds half a cent up":\n    assert tip(105, 10) == 11',
+    mode: "test",
+  },
+  repeat: {
+    source:
+      "input name\ninput times = 1\ninput loud = false\n\nfor i in range(times):\n    if loud:\n        print upper(name)\n    else:\n        print name",
+    mode: "run",
+    args: ["Ada", "--times", "2", "--loud"],
+  },
+
   hello: {
     source: 'print "Hello, world!"',
     mode: "run",

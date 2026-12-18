@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Lab — Play Signal and Split a Bill with WebAssembly</title>
+    <meta
+      name="description"
+      content="Play a nine-level logic game or share a bill. Read the source as YAVR compiles both examples to WebAssembly in your browser."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/lab.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Lab — Play Signal and Split a Bill with WebAssembly" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/lab.html" />
+    <meta
+      property="og:description"
+      content="Play a nine-level logic game or share a bill. Read the source as YAVR compiles both examples to WebAssembly in your browser."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "YAVR Lab \u2014 Play Signal and Split a Bill with WebAssembly",
+        "url": "https://yawarazad.github.io/yavr/lab.html",
+        "description": "Play a nine-level logic game or share a bill. Read the source as YAVR compiles both examples to WebAssembly in your browser.",
+        "inLanguage": "en",
+        "author": {
+          "@type": "Person",
+          "name": "Yawar Azad",
+          "url": "https://www.yawar.in/"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "YAVR",
+          "url": "https://yawarazad.github.io/yavr/"
+        }
+      }
+    </script>
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url(fonts/inter.woff2) format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light;
+        --ink: #19263b;
+        --muted: #51617a;
+        --orange: #c33d10;
+        --rule: #dce2e9;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.5 Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        background: #f6f7f9;
+      }
+      main,
+      header {
+        width: min(1104px, 93%);
+        margin: auto;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 0 20px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 23px;
+        font-weight: 850;
+        letter-spacing: -0.05em;
+      }
+      .brand small {
+        font: 500 13px var(--mono);
+        letter-spacing: 0.03em;
+        padding-left: 7px;
+        color: var(--muted);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      header a {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .intro {
+        display: flex;
+        gap: 22px;
+        justify-content: space-between;
+        align-items: end;
+        padding: 36px 0 25px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(32px, 4.3vw, 49px);
+        line-height: 1.1;
+        letter-spacing: -0.052em;
+      }
+      h1 span {
+        color: var(--orange);
+      }
+      .intro p {
+        max-width: 550px;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button,
+      select,
+      input[type="text"] {
+        border: 1px solid var(--rule);
+        background: white;
+        border-radius: 9px;
+        padding: 9px 15px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      button:hover:not(:disabled) {
+        border-color: #a2acba;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #1e82cd;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.56;
+        cursor: default;
+      }
+      .tabs {
+        display: flex;
+        background: #e6ebf1;
+        border-radius: 12px;
+        padding: 4px;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .tabs button {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        padding: 10px 20px;
+      }
+      .tabs [aria-pressed="true"] {
+        color: var(--ink);
+        background: white;
+        box-shadow: 0 1px 4px #17263c16;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 0.88fr 1.12fr;
+        gap: 22px;
+      }
+      .live,
+      .code {
+        border-radius: 19px;
+        overflow: hidden;
+      }
+      .live {
+        background: white;
+        border: 1px solid var(--rule);
+        padding: 26px 32px 25px;
+        box-shadow: 0 7px 16px #23354d04;
+      }
+      .live .top,
+      .controls,
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      h2 {
+        font-size: 25px;
+        letter-spacing: -0.04em;
+      }
+      .live p {
+        font-size: 15px;
+        color: var(--muted);
+        margin-top: 7px;
+      }
+      .board {
+        margin: 23px auto;
+        max-width: 305px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .board button {
+        padding: 0;
+        aspect-ratio: 1/1;
+        border: 0;
+        border-radius: 19px;
+        background: #e9edf4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          transform 0.13s ease,
+          background-color 0.14s;
+      }
+      .board button:hover {
+        transform: translateY(-2px);
+      }
+      .board button:active {
+        transform: scale(0.95);
+      }
+      .board button.on {
+        background: #eb581b;
+        box-shadow:
+          inset 0 1px 0 #ffffff60,
+          0 5px 10px #f96a2426;
+      }
+      .board i {
+        width: 23px;
+        height: 23px;
+        border-radius: 50%;
+        border: 3px solid #acb9ca;
+      }
+      .board button:focus-visible {
+        outline-offset: 2px;
+      }
+      .board .on i {
+        background: #fffaf1;
+        border-color: #fffaf1;
+        box-shadow:
+          0 0 0 9px #ffffff24,
+          0 0 21px #ffd198;
+      }
+      .solved button.on {
+        background: #087863;
+        box-shadow: none;
+      }
+      .controls {
+        min-height: 42px;
+      }
+      .controls span {
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .controls div {
+        display: flex;
+        gap: 6px;
+      }
+      .primary {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      select {
+        padding: 8px;
+      }
+      .code {
+        background: #142136;
+        color: #edf3f9;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .code .top,
+      .code .foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px 22px;
+      }
+      .code .top {
+        border-bottom: 1px solid #344361;
+      }
+      .code button {
+        color: #dae5f3;
+        background: #23364f;
+        border-color: #344a64;
+        padding: 6px 12px;
+        font-weight: 500;
+      }
+      .code .file {
+        font: 14px var(--mono);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .code .file:before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #fa7748;
+      }
+      pre {
+        margin: 0;
+        padding: 19px 20px;
+        font: 13.6px/1.65 var(--mono);
+        height: 405px;
+        overflow: auto;
+        tab-size: 4;
+        scrollbar-color: #495b78 #142136;
+      }
+      pre span {
+        display: block;
+        width: max-content;
+        min-width: 100%;
+      }
+      pre i {
+        display: inline-block;
+        width: 34px;
+        color: #8a9ab2;
+        font-size: 11px;
+        font-style: normal;
+        user-select: none;
+      }
+      pre b {
+        color: #ffa779;
+        font-weight: 500;
+      }
+      pre em {
+        color: #a3b5cf;
+        font-style: normal;
+      }
+      pre strong {
+        color: #abdfce;
+        font-weight: 400;
+      }
+      .code .foot {
+        border-top: 1px solid #344361;
+        font-size: 13px;
+        color: #c7d3e4;
+        margin-top: auto;
+      }
+      .foot span:first-child {
+        color: #afead3;
+      }
+      #split label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 14px;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      #split input[type="text"] {
+        text-align: right;
+        width: 125px;
+        font: 600 17px var(--mono);
+      }
+      input[type="range"] {
+        width: 100%;
+        margin: 12px 0 4px;
+        accent-color: var(--orange);
+      }
+      output {
+        font-family: var(--mono);
+        font-weight: 500;
+      }
+      .result {
+        background: #f4f7fa;
+        border-radius: 12px;
+        margin-top: 15px;
+        padding: 14px 18px;
+      }
+      #total {
+        font-size: 26px;
+        letter-spacing: -0.04em;
+        font-weight: 730;
+      }
+      #shares {
+        font-size: 14px;
+        max-height: 149px;
+        overflow: auto;
+        margin-top: 11px;
+        border-top: 1px solid #d6dee9;
+        padding-top: 4px;
+      }
+      #shares .row {
+        padding: 5px 0;
+      }
+      .notes {
+        font-size: 14px;
+        color: var(--muted);
+        padding: 22px 0 36px;
+        max-width: 840px;
+      }
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .notes p {
+        margin-top: 9px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #error {
+        color: #a43012;
+      }
+      @media (max-width: 810px) {
+        header {
+          padding: 18px 0;
+        }
+        .intro {
+          display: block;
+          padding: 22px 0 17px;
+        }
+        .tabs {
+          width: max-content;
+          margin-top: 15px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 15px;
+        }
+        .live {
+          padding: 20px;
+        }
+        .board {
+          max-width: 256px;
+          gap: 8px;
+          margin: 17px auto;
+        }
+        .board button {
+          border-radius: 15px;
+        }
+        .intro p {
+          font-size: 15px;
+        }
+        pre {
+          font-size: 12px;
+          padding: 14px 10px;
+          height: 306px;
+        }
+        pre i {
+          width: 23px;
+        }
+        .controls button {
+          padding: 8px 11px;
+        }
+        .brand small {
+          font-size: 11px;
+        }
+        .code .foot {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 470px) {
+        h1 span {
+          display: block;
+        }
+      }
+      @media (max-width: 360px) {
+        .brand small {
+          display: none;
+        }
+        .tabs button {
+          padding: 9px 13px;
+        }
+        h1 {
+          font-size: 28px;
+        }
+        .live {
+          padding: 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .board button {
+          transition: none;
+        }
+      }
+      .foot a,
+      .notes a {
+        color: #ffac7b;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .notes a {
+        color: #b93608;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="31" height="27" viewBox="0 0 32 26" aria-hidden="true">
+          <path fill="#e8490b" d="M0 0h8l8 13 8-13h8L16 26Z" /></svg
+        >YAVR <small>PLATFORM LAB</small>
+      </div>
+      <a href="./"
+        >YAVR home
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.8" /></svg
+      ></a>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Two apps. <span>One YAVR core.</span></h1>
+          <p>
+            Play a puzzle or split a bill. The same YAVR logic runs in this browser and in the native Linux
+            library.
+          </p>
+        </div>
+        <div class="tabs" role="group" aria-label="Example">
+          <button id="gameTab" aria-pressed="true">Signal game</button>
+          <button id="splitTab" aria-pressed="false">Bill splitter</button>
+        </div>
+      </div>
+      <p id="error" role="alert" hidden></p>
+      <div class="grid">
+        <section class="live">
+          <div id="signal">
+            <div class="top">
+              <h2>Light all nine</h2>
+              <select id="level" aria-label="Puzzle level"></select>
+            </div>
+            <p>Tap a lamp to flip it and its neighbours above, below and to either side.</p>
+            <div id="board" class="board" role="group" aria-label="Lamp board"></div>
+            <div class="controls">
+              <span aria-live="polite" id="status"></span>
+              <div>
+                <button id="reset">Restart</button
+                ><button class="primary" id="next" hidden>Next level</button>
+              </div>
+            </div>
+          </div>
+          <div id="split" hidden>
+            <h2>Split down to the cent</h2>
+            <p>Round the tip once, then distribute extra cents from the first guest onwards.</p>
+            <label
+              >Bill in dollars <input type="text" inputmode="decimal" value="42.50" id="bill" maxlength="8"
+            /></label>
+            <label for="tip">Tip <output id="tipOut"></output></label
+            ><input type="range" min="0" max="100" id="tip" value="15" />
+            <label for="people">People <output id="peopleOut"></output></label
+            ><input type="range" min="1" max="10" id="people" value="3" />
+            <div class="result" aria-live="polite">
+              <div class="row"><span>Total with tip</span><output id="total"></output></div>
+              <div id="shares"></div>
+            </div>
+          </div>
+        </section>
+        <section class="code">
+          <div class="top"><span class="file" id="file"></span><button id="copy">Copy code</button></div>
+          <pre id="source" aria-label="YAVR source code" tabindex="0"></pre>
+          <div class="foot">
+            <span id="runtime">Starting…</span><a id="edit" href="playground.html#signal">Edit code ↗</a>
+          </div>
+        </section>
+      </div>
+      <details class="notes">
+        <summary>What runs in YAVR?</summary>
+        <p>
+          YAVR calculates the level layout, lamp changes and win condition. It also rounds tips and calculates
+          each guest’s share. The same YAVR files also build into native Linux libraries.
+        </p>
+        <p>
+          HTML and JavaScript handle this interface and validate inputs. YAVR compiles the functions directly
+          to WebAssembly when this page loads.
+          <a href="platforms.html#web">Build the same modules locally</a> or read the
+          <a href="roadmap.html">roadmap</a>.
+        </p>
+      </details>
+    </main>
+    <script type="module">
+      import { examples } from "./examples.mjs?v=alpha7";
+      import { emitWasm } from "./wasm.mjs?v=alpha7";
+      const sources = { signal: examples.signal.source, split: examples.split.source };
+      const el = (id) => document.getElementById(id);
+      let api, board, moves, current;
+      function paint(name) {
+        current = name;
+        el("edit").href = "playground.html#" + name;
+        el("signal").hidden = name !== "signal";
+        el("split").hidden = name !== "split";
+        el("gameTab").setAttribute("aria-pressed", name === "signal");
+        el("splitTab").setAttribute("aria-pressed", name === "split");
+        el("file").textContent = name + ".yavr";
+        el("copy").textContent = "Copy code";
+        el("source").replaceChildren();
+        sources[name]
+          .trimEnd()
+          .split("\n")
+          .forEach((s, i) => {
+            const row = document.createElement("span"),
+              num = document.createElement("i");
+            num.textContent = String(i + 1).padStart(2, " ");
+            num.setAttribute("aria-hidden", "true");
+            row.append(num);
+            for (const part of s.split(
+              /(#[^\n]*|"[^"]*"|\b(?:pub|fn|if|return|for|in|test|assert|range)\b|\b\d+\b)/,
+            )) {
+              if (!part) continue;
+              const tag = part.startsWith("#")
+                ? "em"
+                : /^["0-9]/.test(part)
+                  ? "strong"
+                  : /^(pub|fn|if|return|for|in|test|assert|range)$/.test(part)
+                    ? "b"
+                    : null;
+              if (tag) {
+                const item = document.createElement(tag);
+                item.textContent = part;
+                row.append(item);
+              } else row.append(part);
+            }
+            el("source").append(row);
+          });
+        el("source").scrollTop = 0;
+        el("source").scrollLeft = 0;
+      }
+      function draw() {
+        const won = api.won(board);
+        el("board").classList.toggle("solved", !!won);
+        Array.from(el("board").children).forEach((b, i) => {
+          const on = api.lit(board, i);
+          b.classList.toggle("on", !!on);
+          b.setAttribute("aria-pressed", !!on);
+        });
+        el("status").textContent = (won ? "Solved · " : "") + moves + (moves === 1 ? " move" : " moves");
+        el("next").hidden = !won;
+        el("next").textContent = el("level").value === "9" ? "Play again" : "Next level";
+      }
+      function reset() {
+        board = api.start(+el("level").value);
+        moves = 0;
+        draw();
+      }
+      const money = (n) => "$" + (n / 100).toFixed(2);
+      function split() {
+        const text = el("bill").value.trim(),
+          people = +el("people").value,
+          tip = +el("tip").value;
+        el("tipOut").textContent = tip + "%";
+        el("peopleOut").textContent = people;
+        el("shares").replaceChildren();
+        if (!/^\d{1,5}(?:[.,]\d{0,2})?$/.test(text)) {
+          el("total").textContent = "—";
+          el("shares").textContent = "Enter an amount from 0 to 99999.99.";
+          return;
+        }
+        const amount = Math.round(Number(text.replace(",", ".")) * 100);
+        const fee = api.tip(amount, tip);
+        el("total").textContent = money(fee + amount);
+        el("tipOut").textContent = tip + "% · " + money(fee);
+        for (let i = 0; i < people; i++) {
+          const row = document.createElement("div");
+          row.className = "row";
+          row.textContent = "Guest " + (i + 1);
+          const v = document.createElement("output");
+          v.textContent = money(api.share(amount, tip, people, i));
+          row.append(v);
+          el("shares").append(row);
+        }
+      }
+      el("copy").onclick = async () => {
+        const text = sources[current];
+        try {
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            document.body.append(area);
+            area.select();
+            const copied = document.execCommand("copy");
+            area.remove();
+            if (!copied) throw Error();
+          }
+          el("copy").textContent = "Copied";
+        } catch {
+          el("copy").textContent = "Select text below";
+        }
+        setTimeout(() => {
+          el("copy").textContent = "Copy code";
+        }, 1500);
+      };
+      el("gameTab").onclick = () => paint("signal");
+      el("splitTab").onclick = () => paint("split");
+      paint(location.hash === "#split" ? "split" : "signal");
+      (async () => {
+        try {
+          api = {};
+          for (const source of Object.values(sources)) {
+            const { instance } = await WebAssembly.instantiate(emitWasm(source));
+            for (const [name, f] of Object.entries(instance.exports))
+              api[name] = (...args) => Number(f(...args.map(BigInt)));
+          }
+          for (let i = 0; i < 9; i++) {
+            const b = document.createElement("button");
+            b.setAttribute("aria-label", "Lamp " + (i + 1));
+            b.append(document.createElement("i"));
+            b.onclick = () => {
+              if (!api.won(board)) {
+                board = api.tap(board, i);
+                moves++;
+                draw();
+              }
+            };
+            el("board").append(b);
+            el("level").add(new Option("Level " + (i + 1), i + 1));
+          }
+          el("level").onchange = reset;
+          el("reset").onclick = reset;
+          el("next").onclick = () => {
+            el("level").value = (+el("level").value % 9) + 1;
+            reset();
+          };
+          for (const id of ["bill", "people", "tip"]) el(id).oninput = split;
+          reset();
+          split();
+          el("runtime").textContent = "● WebAssembly running";
+        } catch (e) {
+          el("error").hidden = false;
+          el("error").textContent =
+            "Open this page in a browser with JavaScript and WebAssembly enabled. The source is still available below.";
+          el("runtime").textContent = "WebAssembly unavailable";
+          console.error(e);
+        }
+      })();
+    </script>
+  </body>
+</html>

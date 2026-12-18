@@ -1,0 +1,9 @@
+input name
+input times = 1
+input loud = false
+
+for i in range(times):
+    if loud:
+        print upper(name)
+    else:
+        print name

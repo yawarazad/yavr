@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Roadmap — Development Phases and Platform Support</title>
+    <meta
+      name="description"
+      content="See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/roadmap.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Roadmap — Development Phases and Platform Support" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/roadmap.html" />
+    <meta
+      property="og:description"
+      content="See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha7" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "YAVR Roadmap \u2014 Development Phases and Platform Support",
+        "url": "https://yawarazad.github.io/yavr/roadmap.html",
+        "description": "See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers.",
+        "inLanguage": "en",
+        "author": {
+          "@type": "Person",
+          "name": "Yawar Azad",
+          "url": "https://www.yawar.in/"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "YAVR",
+          "url": "https://yawarazad.github.io/yavr/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html" aria-current="page">Roadmap</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#phase0">0 · Language foundations</a><a href="#phase1">1 · Standalone tools</a
+          ><a href="#phase2">2 · Web and native</a><a href="#phase3">3 · Everyday programs</a
+          ><a href="#phase4">4 · Applications and games</a><a href="#phase5">5 · Mobile and distribution</a
+          ><a href="#phase6">6 · A stable 1.0</a><a href="#spec">Specification and progress</a>
+          <hr />
+          <a href="lab.html">Try the demos ↗</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Specification ↗</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">Phase checklist ↗</a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / Roadmap</div>
+          <h1>One language. Every platform.</h1>
+          <p>
+            We want a first script to grow into a finished app without rewriting the same rules for each
+            device. This is the plan for getting there. Each phase has a working example or test that tells us
+            when it’s done.
+          </p>
+          <div class="milestone">
+            <div class="kicker">Alpha 7 · 18 December 2026</div>
+            <h3>Where can I run YAVR today?</h3>
+            <p>
+              Use the <a href="playground.html">browser editor</a> or the
+              <a href="platforms.html#install">Linux x86-64 CLI</a>. Compile programs to native Linux
+              executables and a subset of functions to Linux libraries or WebAssembly. Other desktop and
+              mobile platforms are planned.
+            </p>
+            <p><a href="lab.html">Play Signal or split a bill →</a></p>
+          </div>
+          <h2 id="phase0">0 · Language foundations</h2>
+          <p class="phase complete">Complete through Alpha 6</p>
+          <p>
+            Use indentation, inferred types, text, lists, loops, pattern matching and local imports. Keep
+            tests beside your code. People and AI tools can read the same compiler diagnostics. The
+            <a href="benchmarks.html">initial benchmarks</a> cover 20 implementations and four workloads.
+          </p>
+          <h2 id="phase1">1 · Standalone tools</h2>
+          <p class="phase active">In progress</p>
+          <p>
+            <strong>Available</strong> — A single Linux command runs programs and tests, checks types and
+            builds WebAssembly without Node.js. Input declarations give a command its help text and JSON
+            Schema. The <a href="platforms.html">download</a> includes examples and license notices.
+          </p>
+          <p>
+            <strong>Next check</strong> — Rebuild and test distributions automatically. Confirm the packaged
+            tool on a second clean Linux distribution and document its prerequisites.
+          </p>
+          <h2 id="phase2">2 · Web and native</h2>
+          <p class="phase active">In progress</p>
+          <p>
+            <strong>Available</strong> — Export integer functions with <code>pub fn</code>. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/targets.test.mjs">cross-platform tests</a>
+            compare native and web results for 4,608 possible lamp moves and 13,130 sample bills. The
+            interfaces still use platform code.
+          </p>
+          <p>
+            <strong>Next check</strong> — Run the same user-written tests on both targets with one command. If
+            an input gives two answers, report the exact example, location and results to the developer or AI
+            assistant. Extend the interface to more types only after errors and memory use are predictable.
+          </p>
+          <h2 id="phase3">3 · Everyday programs</h2>
+          <p class="phase">Planned</p>
+          <p>
+            Design records, maps, real numbers, packages and long-lived memory management. Add files, JSON,
+            concurrency and networking. Build a small HTTP service and client, measure memory under load and
+            repeat the build from locked dependencies.
+          </p>
+          <h2 id="phase4">4 · Applications and games</h2>
+          <p class="phase">Planned</p>
+          <p>
+            Build libraries for windows, accessible controls, layouts, input, graphics and audio. Ship a
+            saved-state game and an offline app on the web and desktop. Verify keyboard controls,
+            accessibility, resizing, frame timing and memory use.
+          </p>
+          <h2 id="phase5">5 · Mobile and distribution</h2>
+          <p class="phase">Planned</p>
+          <p>
+            Make verifiable downloads for Linux, macOS and Windows. Add iOS and Android projects, touch input,
+            permissions and native APIs. Test installs, updates, sleep and resume on real devices before
+            listing a platform as supported.
+          </p>
+          <h2 id="phase6">6 · A stable 1.0</h2>
+          <p class="phase">Planned</p>
+          <p>
+            Run public compatibility tests across the language, tools and standard library. Document
+            migration, deprecation and support. Upgrade example projects through two release candidates before
+            freezing the 1.0 contract.
+          </p>
+          <h2 id="spec">Specification and progress</h2>
+          <p>
+            The
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 7 specification</a> defines
+            current behaviour. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">phase checklist</a> tracks
+            remaining work and acceptance tests. Follow <a href="releases.html">shipped changes</a> or read
+            the <a href="llms.txt">guide for AI assistants</a>.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha7"></script>
+  </body>
+</html>

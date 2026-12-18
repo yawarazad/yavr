@@ -6,7 +6,7 @@
     <title>YAVR Playground — Run and Test Code Online</title>
     <meta
       name="description"
-      content="Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Try 21 examples, edit multiple files, inspect types and run tests without installing tools."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/playground.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/playground.html" />
     <meta
       property="og:description"
-      content="Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Try 21 examples, edit multiple files, inspect types and run tests without installing tools."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -26,14 +26,14 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha6" />
+    <link rel="stylesheet" href="style.css?v=alpha7" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": "YAVR Playground — Run and Test Code Online",
         "url": "https://yawarazad.github.io/yavr/playground.html",
-        "description": "Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools.",
+        "description": "Edit and execute YAVR programs in your browser. Try 21 examples, edit multiple files, inspect types and run tests without installing tools.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -65,7 +65,7 @@
         <div id="navlinks">
           <a href="docs.html">Docs</a><a href="playground.html" aria-current="page">Playground</a
           ><a href="tools.html">AI tools</a><a href="benchmarks.html">Benchmarks</a
-          ><a href="releases.html">Releases</a>
+          ><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
           <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
@@ -167,7 +167,10 @@
                   <option value="welcome">welcome</option>
                   <option value="numbers">numbers</option>
                   <option value="lines">lines</option>
-                  <option value="slug">slug</option>
+                  <option value="signal">Signal game</option>
+                    <option value="split">Bill splitter</option>
+                    <option value="repeat">Command inputs</option>
+                    <option value="slug">slug</option>
                   <option value="playlist">playlist</option>
                   <option value="filter">filter</option>
                   <option value="parse">parse</option>
@@ -218,7 +221,7 @@
             <div id="files" hidden>
               <div id="tabs" role="group" aria-label="Project files"></div>
               <button id="addFile" title="New module">+ File</button
-              ><button id="saveProject" title="Download source code">Download</button>
+              ><button id="saveProject" title="Download source code">Source ↓</button><button id="wasm" title="Compile public functions and download WebAssembly">Wasm ↓</button>
             </div>
             <form id="newFile" hidden>
               <label
@@ -325,7 +328,7 @@ print &quot;Hello, world!&quot;</textarea
           </section>
           <aside>
             <h2>Try an example</h2>
-            <a href="#hello">Say hello</a><a href="#double">Double numbers</a
+            <a href="#hello">Say hello</a><a href="#signal">Signal game</a><a href="#split">Split a bill</a><a href="#repeat">Command inputs</a><a href="#double">Double numbers</a
             ><a href="#countdown">Count down</a><a href="#slug">Make a URL slug</a
             ><a href="#playlist">Split a playlist</a><a href="#filter">Filter text</a
             ><a href="#parse">Skip invalid numbers</a><a href="#welcome">Share a function</a
@@ -337,7 +340,7 @@ print &quot;Hello, world!&quot;</textarea
             <h2>Editor tips</h2>
             <p>
               Use the output menu to check types, inspect a project or run tests. Run starts from main.yavr.
-              Download your code before reloading.
+              Download your code before reloading. For <a href="platforms.html#web">WebAssembly</a>, select the Signal or Split example and choose Wasm ↓.
             </p>
             <p>
               Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run. Switching examples keeps your
@@ -408,7 +411,7 @@ print &quot;Hello, world!&quot;</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha6"></script>
-    <script type="module" src="play.mjs?v=alpha6"></script>
+    <script src="ui.js?v=alpha7"></script>
+    <script type="module" src="play.mjs?v=alpha7"></script>
   </body>
 </html>

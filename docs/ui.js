@@ -14,6 +14,36 @@ const field = dialog.querySelector("input");
 const hits = dialog.querySelector("#hits");
 const pages = [
   [
+    "Development roadmap",
+    "roadmap.html",
+    "features, phases, game, desktop, servers, mobile, progress, status",
+  ],
+  [
+    "Language specification",
+    "roadmap.html#spec",
+    "spec, grammar, syntax, behaviour, roadmap",
+  ],
+  [
+    "Download YAVR for Linux",
+    "platforms.html#install",
+    "install, CLI, standalone, tools, doctor, setup, build",
+  ],
+  [
+    "WebAssembly and native libraries",
+    "platforms.html#web",
+    "wasm, shared, pub, functions, export, library",
+  ],
+  [
+    "Play Signal or split a bill",
+    "lab.html",
+    "game, example, demo, WebAssembly, apps",
+  ],
+  [
+    "Command inputs",
+    "platforms.html#inputs",
+    "input, options, flags, help, schema",
+  ],
+  [
     "AI coding tools",
     "tools.html",
     "assistant, editor, agent, llms.txt, model, project",

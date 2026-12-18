@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>YAVR — Open-Source Programming Language for People and AI Tools</title>
+    <title>YAVR — A General-Purpose Programming Language for People and AI</title>
     <meta
       name="description"
-      content="Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools."
+      content="Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -14,11 +14,11 @@
     <meta name="author" content="Yawar Azad" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="YAVR" />
-    <meta property="og:title" content="YAVR — Open-Source Programming Language for People and AI Tools" />
+    <meta property="og:title" content="YAVR — A General-Purpose Programming Language for People and AI" />
     <meta property="og:url" content="https://yawarazad.github.io/yavr/" />
     <meta
       property="og:description"
-      content="Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools."
+      content="Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -26,14 +26,14 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha6" />
+    <link rel="stylesheet" href="style.css?v=alpha7" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "YAVR — Open-Source Programming Language for People and AI Tools",
+        "name": "YAVR — A General-Purpose Programming Language for People and AI",
         "url": "https://yawarazad.github.io/yavr/",
-        "description": "Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools.",
+        "description": "Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.6"
+          "version": "0.1.0-alpha.7"
         }
       }
     </script>
@@ -55,7 +55,7 @@
         <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
         <div id="navlinks">
           <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
-          ><a href="benchmarks.html">Benchmarks</a><a href="releases.html">Releases</a>
+          ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
           <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.6</span> What’s new
+              ><span>v0.1.0-alpha.7</span> What’s new
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -142,11 +142,8 @@
                 <path d="M4 12h16M14 6l6 6-6 6" /></svg
             ></a>
             <h1>YAVR<span class="sr"> programming language</span></h1>
-            <p class="lead">A general-purpose language for people and AI coding tools.</p>
-            <p>
-              Start with one line. YAVR infers types, runs your tests and compiles scripts into native
-              programs. Try it here or get the open-source tools.
-            </p>
+            <p class="lead">One language. <span>Every platform.</span></p>
+            <p>YAVR is a general-purpose language for people and AI coding tools. Start with one line. Grow it into tested code that runs on Linux and the web.</p>
             <div class="actions">
               <a href="docs.html" class="primary"
                 >Get started
@@ -175,6 +172,7 @@
                 Playground</a
               >
             </div>
+            <div class="hero-links"><a href="platforms.html#install">Download for Linux</a><span>·</span><a href="roadmap.html">See the roadmap</a></div>
           </div>
           <div class="hero-code">
             <section class="editor" id="play" aria-label="Run YAVR in the browser">
@@ -204,6 +202,9 @@
                     <option value="welcome">welcome</option>
                     <option value="numbers">numbers.yavr</option>
                     <option value="lines">lines.yavr</option>
+                    <option value="signal">Signal game</option>
+                    <option value="split">Bill splitter</option>
+                    <option value="repeat">Command inputs</option>
                     <option value="slug">slug.yavr</option>
                     <option value="playlist">playlist.yavr</option>
                     <option value="filter">filter.yavr</option>
@@ -382,6 +383,35 @@ for n in [1, 2, 3]:
           </div>
         </div>
       </div>
+      <section class="wrap showcase" aria-labelledby="proof-title">
+        <div class="proof-text">
+          <div class="kicker">Built with YAVR &nbsp; / &nbsp; Alpha 7</div>
+          <h2 id="proof-title">One set of rules.<br />Two ways to run it.</h2>
+          <p>Play Signal in your browser. Every move runs a YAVR function compiled to WebAssembly. The same function builds into a native Linux library.</p>
+          <a class="proof-link" href="lab.html">See the game and its code <span aria-hidden="true">→</span></a>
+          <a class="proof-link" href="lab.html#split">Try a bill splitter <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="sample-game">
+          <div class="mini-board" role="group" aria-label="Signal light puzzle" id="mini-board"></div>
+          <div class="game-info">
+            <div class="game-tag"><i></i> SIGNAL &nbsp; / &nbsp; <span id="round">01</span></div>
+            <h3 id="goal" aria-live="polite">Light all nine.</h3>
+            <p id="hint">Tap a tile to flip it and its neighbours. Try the centre first.</p>
+            <div class="game-buttons"><button type="button" id="redo">Reset</button><button type="button" id="advance" hidden>Next level →</button></div>
+          </div>
+          <noscript><a href="https://github.com/yawarazad/yavr/blob/main/examples/portable/signal.yavr">Read the game source</a></noscript>
+        </div>
+      </section>
+      <section class="platforms"><div class="wrap">
+        <div class="kicker">Where YAVR is going</div>
+        <h2>Write it once. Check it everywhere.</h2>
+        <p>Our goal is one simple language for web apps, games, desktop, mobile, servers and everyday scripts. Keep your functions and tests when you move between them.</p>
+        <div class="stage-grid">
+          <a href="platforms.html"><small>Available in Alpha 7</small><h3>Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. Try the standalone Linux tool.</p><b>Build your first module →</b></a>
+          <a href="roadmap.html#phase2"><small>In development</small><h3>One test across targets</h3><p>We're working towards a single command that shows you and your AI assistant which input produced different results.</p><b>Follow Phase 2 →</b></a>
+          <a href="roadmap.html#phase4"><small>Planned</small><h3>Apps, games and services</h3><p>Follow the plans for storage, networking, graphics, sound, accessible controls and mobile packaging.</p><b>Explore all phases →</b></a>
+        </div>
+      </div></section>
       <section class="wrap paths">
         <h2 class="sr">Explore YAVR</h2>
         <a class="route" href="text.html"
@@ -605,7 +635,8 @@ Hello, Ada!</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha6"></script>
-    <script type="module" src="play.mjs?v=alpha6"></script>
+    <script src="ui.js?v=alpha7"></script>
+    <script type="module" src="play.mjs?v=alpha7"></script>
+    <script type="module" src="signal.mjs?v=alpha7"></script>
   </body>
 </html>
