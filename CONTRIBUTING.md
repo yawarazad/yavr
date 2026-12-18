@@ -6,6 +6,6 @@ For performance work include the baseline, inputs, versions, hardware, correctne
 
 ## Run a review
 
-Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter and comparison tool live under docs/ so that the browser and command line share one implementation. Native lowering is in native.mjs. Use review.test.mjs for comparisons and backend equivalence cases.
+Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter and comparison tool live under docs/ so that the browser and command line share one implementation. Native lowering is in native.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Keep docs/examples.mjs and examples/ in sync. The site tests check example output, local links, page metadata and the benchmark summary.
 
 Submit a minimal change against main. Please explain what you tested and where the behavior differs from the design draft. The docs directory is public. Never commit credentials, student records or personal test data. For a benchmark contribution follow bench/README.md. Keep the historical data intact.

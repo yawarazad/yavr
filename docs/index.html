@@ -1,46 +1,545 @@
-<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>YAVR — See what your code changes</title>
-<meta name="description" content="Compare two functions, find the inputs where their answers differ, and turn a decision into a test. Try the open-source YAVR language in your browser.">
-<meta property="og:title" content="YAVR — See what your code changes"><meta property="og:description" content="Two versions. One changed score. Try an open-source language for reviewing human and AI edits."><meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg"><meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://yawarazad.github.io/yavr/"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=alpha2">
-</head><body>
-<header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="#play">Playground</a><a href="docs.html">Docs</a><a href="benchmarks.html">Benchmarks</a><a class="outline" href="https://github.com/yawarazad/yavr">GitHub ↗</a></nav></header>
-<main><section class="hero"><canvas aria-hidden="true"></canvas><div class="wrap">
-<small><i></i> OPEN SOURCE &nbsp; / &nbsp; ALPHA 2</small>
-<h1>See what your<br><em>code changes.</em></h1>
-<p>YAVR is a programming language for reviewing human and AI edits. Compare two functions, find where their answers differ, and turn your decision into a test.</p>
-<div class="actions"><a class="button" href="#compare">Try a comparison <b>↓</b></a><a href="docs.html">Get started ↗</a></div>
-</div></section>
-<section class="wrap" id="compare"><small>01 &nbsp; / &nbsp; LIVE COMPARISON</small>
-<h2>Would 40 still pass?</h2>
-<p>A teacher sets the pass mark at 40. An edit removes one character. YAVR tries every score from 0 to 100 to show you who gets a different answer.</p>
-<noscript>Enable JavaScript to edit these programs, or use the examples in the docs.</noscript>
-<div class="pair"><label>Original function<textarea spellcheck="false" autocapitalize="off" id="before" aria-label="Original function">fn passes(score: Int) -> Bool {
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Programming Language — Compare, Test and Compile Code</title>
+    <meta
+      name="description"
+      content="Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Programming Language — Compare, Test and Compile Code" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/" />
+    <meta
+      property="og:description"
+      content="Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "YAVR Programming Language — Compare, Test and Compile Code",
+        "url": "https://yawarazad.github.io/yavr/",
+        "description": "Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "YAVR",
+          "codeRepository": "https://github.com/yawarazad/yavr",
+          "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
+          "programmingLanguage": "JavaScript",
+          "version": "0.1.0-alpha.3"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="./#compare">Compare</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="hero">
+        <div class="wrap columns">
+          <div class="intro">
+            <a class="version" href="releases.html"
+              ><span>v0.1.0-alpha.3</span> What’s new
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              >
+                <path d="M4 12h16M14 6l6 6-6 6" /></svg
+            ></a>
+            <h1>YAVR<span class="sr"> programming language</span></h1>
+            <p class="lead">An open-source programming language with code review built in.</p>
+            <p>
+              Compare a function with an edit from a teammate or an AI. See which inputs give different
+              answers and turn those cases into tests.
+            </p>
+            <div class="actions">
+              <a href="docs.html" class="primary"
+                >Get started
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M4 12h16M14 6l6 6-6 6" /></svg></a
+              ><a class="secondary" href="playground.html"
+                ><svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="m4 6 6 6-6 6m9 0h7" />
+                </svg>
+                Playground</a
+              >
+            </div>
+          </div>
+          <div class="hero-code">
+            <section class="editor" id="play" aria-label="Run YAVR in the browser">
+              <div class="editorbar">
+                <div class="file">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="none"
+                  >
+                    <path d="M14 2H5v20h14V7l-5-5v6h5M9 12h6m-6 4h4" /></svg
+                  ><select id="examples" aria-label="Example">
+                    <option value="signal" selected>signal.yavr</option>
+                    <option value="hello">hello.yavr</option>
+                    <option value="grade">grade.yavr</option>
+                    <option value="option">option.yavr</option>
+                    <option value="boundary">boundary.yavr</option>
+                    <option value="total">total.yavr</option>
+                    <option value="status">status.yavr</option>
+                  </select>
+                </div>
+                <button data-copy="program" aria-label="Copy code" title="Copy code">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="none"
+                  >
+                    <path d="M8 8h12v13H8zM4 16V3h11" /></svg
+                  ><span>Copy</span>
+                </button>
+                <button id="reset" aria-label="Reset example" title="Reset example">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="none"
+                  >
+                    <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+                  </svg>
+                </button>
+                <button id="run">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="currentColor"
+                  >
+                    <path d="M6 4l13 8-13 8z" />
+                  </svg>
+                  Run
+                </button>
+              </div>
+              <div class="source">
+                <div class="rail"><pre id="gutter" aria-hidden="true"></pre></div>
+                <div class="sheet">
+                  <pre id="highlighted" aria-hidden="true"></pre>
+                  <textarea
+                    aria-label="Edit YAVR code"
+                    id="program"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    wrap="off"
+                    maxlength="50000"
+                  >
+enum Signal { Red, Green }
+
+fn main() -&gt; Unit uses {ConsoleWrite} {
+    let light = Signal.Green
+    match light {
+        Signal.Red =&gt; { print(&quot;Stop&quot;) },
+        Signal.Green =&gt; { print(&quot;Go!&quot;) }
+    }
+}</textarea
+                  >
+                </div>
+              </div>
+              <div class="console">
+                <div class="statusbar">
+                  <label
+                    ><svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      fill="none"
+                    >
+                      <path d="m4 6 6 6-6 6m9 0h7" /></svg
+                    ><select id="mode" aria-label="Execution mode">
+                      <option value="run">Run program</option>
+                      <option value="test">Run tests</option>
+                      <option value="check">Check types</option>
+                    </select></label
+                  ><span id="status">Ready</span>
+                </div>
+                <pre id="output" aria-live="polite">Press Run to start.</pre>
+              </div>
+              <noscript
+                >Enable JavaScript to run the editor or
+                <a href="docs.html#local">use the local CLI</a>.</noscript
+              >
+            </section>
+            <div class="below">
+              Edit the example and press Run.
+              <a href="playground.html"
+                >Open playground
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M6 18 18 6M7 6h11v11" /></svg
+              ></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="wrap paths">
+        <h2 class="sr">Explore YAVR</h2>
+        <a class="route" href="./#compare"
+          ><div class="pic">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path
+                d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
+              />
+            </svg>
+          </div>
+          <h3>Review a change</h3>
+          <p>Compare two functions across a range of inputs. Turn any difference into a test.</p>
+          <span
+            >Compare code
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
+        ><a class="route" href="match.html"
+          ><div class="pic">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M12 2 3 7v10l9 5 9-5V7l-9-5zM3 7l9 5 9-5m-9 5v10" />
+            </svg>
+          </div>
+          <h3>Handle every case</h3>
+          <p>Name the possible results with enums. The checker tells you if a branch is missing.</p>
+          <span
+            >Learn pattern matching
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
+        ><a class="route" href="benchmarks.html"
+          ><div class="pic">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 17a10 10 0 1 1 18 0M12 15l5-6M4 17h16" />
+            </svg>
+          </div>
+          <h3>Build a native binary</h3>
+          <p>Compile through C11. See how YAVR compares with 19 other languages on four workloads.</p>
+          <span
+            >See benchmarks
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></span
+        ></a>
+      </section>
+      <section class="compare" id="compare">
+        <div class="wrap">
+          <div class="kicker">Interactive example</div>
+          <h2>Would a score of 40 still pass?</h2>
+          <p>
+            A small edit removes the equals sign. YAVR checks every score from 0 to 100. You decide whether
+            the changed behavior is right.
+          </p>
+          <div class="pair">
+            <label
+              >Original function<textarea
+                spellcheck="false"
+                autocapitalize="off"
+                id="before"
+                aria-label="Original function"
+              >
+fn passes(score: Int) -> Bool {
     return score >= 40
-}</textarea></label>
-<label>Proposed edit<textarea spellcheck="false" autocapitalize="off" id="after" aria-label="Proposed edit">fn passes(score: Int) -> Bool {
+}</textarea
+              >
+            </label>
+            <label
+              >Proposed edit<textarea
+                spellcheck="false"
+                autocapitalize="off"
+                id="after"
+                aria-label="Proposed edit"
+              >
+fn passes(score: Int) -> Bool {
     return score > 40
-}</textarea></label></div>
-<div class="row"><button class="button" id="compareBtn">Compare 101 scores</button><button id="restore">Reset</button><span class="meta">Try changing 40 to 45 in the edit.</span></div>
-<div id="comparison" aria-live="polite"></div>
-<div id="choice" hidden>
-<div class="row"><label>Changed score <select aria-label="Changed score" id="score"></select></label><span id="question"></span></div>
-<div class="row"><button id="old" class="outline"></button><button id="new" class="outline"></button></div>
-<div id="generated" hidden><pre id="testcode"></pre><button class="button" id="send">Run test on edit ↓</button></div>
-</div>
-</section>
-<section id="play" class="wrap"><small>02 &nbsp; / &nbsp; PLAYGROUND</small><h2>Run your first program.</h2>
-<p>Start with a greeting. Try removing <code>uses {ConsoleWrite}</code> and run it again. YAVR flags the missing permission before the program prints anything.</p>
-<div class="editor"><div class="bar"><select aria-label="Example"><option>boundary.yavr</option><option selected>hello.yavr</option><option>total.yavr</option></select><button id="reset">Reset</button><button id="run">▶ Run</button></div>
-<textarea id="program" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit YAVR code"></textarea>
-<div class="out"><small>OUTPUT</small><pre aria-live="polite" id="output">Ready to run.</pre></div></div>
-<p class="meta">Your code runs in this browser. &nbsp; <a href="docs.html#preview">Preview limits ↗</a></p></section>
-<section class="wrap" id="vision"><small>03 &nbsp; / &nbsp; FIELD GUIDE</small><h2>Take YAVR further.</h2>
-<article><strong>For learners</strong><div><h3>Write down the rule.</h3><p>Give a function a name, decide which examples should pass, then let the tests catch mistakes. <a href="docs.html#tests">Write a first test ↗</a></p></div></article>
-<article><strong>For reviewers</strong><div><h3>Ask an AI edit for evidence.</h3><p>Use the command line to compare a proposed change with a baseline. JSON output gives an editor or agent the exact inputs to investigate. <a href="docs.html#review">Try the workflow ↗</a></p></div></article>
-<article><strong>For compiler builders</strong><div><h3>Follow the code to a binary.</h3><p>The experimental compiler translates scalar functions to C with overflow checks. Inspect the source and compare native YAVR with 19 other implementations on four small tasks. <a href="benchmarks.html">Explore all 2,400 measurements ↗</a></p></div></article>
-</section>
-<section class="wrap join"><small>04 &nbsp; / &nbsp; OPEN SOURCE</small><h2>Bring a tricky example.</h2><p>Find an edit the checker misses? Share a short program and what you expected. Your example could become a test for the next release.</p><a class="button" href="https://github.com/yawarazad/yavr/issues/new">Open an issue ↗</a><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contributor guide ↗</a></section></main>
-<footer class="wrap">YAVR by <a href="https://www.yawar.in/">Yawar Azad</a> &nbsp; · &nbsp; <a href="license.txt">Apache 2.0</a> &nbsp; · &nbsp; <a href="https://github.com/yawarazad/yavr">Source</a></footer>
-<script src="art.js?v=alpha2"></script><script type="module" src="play.mjs?v=alpha2"></script></body></html>
+}</textarea
+              >
+            </label>
+          </div>
+          <div class="row">
+            <button class="primary" id="compareBtn">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              >
+                <path
+                  d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
+                />
+              </svg>
+              Compare 101 scores</button
+            ><button class="secondary" id="restore">Reset</button>
+          </div>
+          <div id="comparison" aria-live="polite">
+            One score changes. The original accepts 40 and the edit rejects it.
+          </div>
+          <div id="choice" hidden>
+            <div class="row">
+              <label
+                >Changed score
+                <select aria-label="Changed score" id="score"></select></label
+              ><span id="question"></span>
+            </div>
+            <div class="row">
+              <button id="old" class="secondary"></button><button id="new" class="secondary"></button>
+            </div>
+            <div id="generated" hidden>
+              <pre id="testcode"></pre>
+              <button class="primary" id="send">
+                Run test on edit
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M4 12h16M14 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap contribute">
+        <div>
+          <div class="kicker">Open source</div>
+          <h2>Help shape the language.</h2>
+          <p>
+            Have a program that should behave differently? Share a small example with its expected output, or
+            contribute a test on GitHub.
+          </p>
+        </div>
+        <a href="https://github.com/yawarazad/yavr/issues/new" class="secondary"
+          ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+            />
+          </svg>
+          Open an issue
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M6 18 18 6M7 6h11v11" /></svg
+        ></a>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha3"></script>
+    <script type="module" src="play.mjs?v=alpha3"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+fn first(items: List<Text>) -> Text {
+    match items.get(0) {
+        Some(item) => { return item },
+        None => { return "Empty" }
+    }
+}
+
+fn main() -> Unit uses {ConsoleWrite} {
+    print(first(["Jammu", "Srinagar"]))
+    print(first([]))
+}
+
+test "empty lists are safe" {
+    assert first([]) == "Empty"
+}

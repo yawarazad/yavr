@@ -1,4 +1,4 @@
-import { validate } from "./check.mjs";
+import { validate } from "./check.mjs?v=alpha3";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -6,13 +6,14 @@ const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
 const min = -(1n << 63n),
   max = ~min;
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in match return assert or and not true false None Int Bool Text Unit List".split(
+  "pub fn enum test uses let var if else for in match return assert or and not true false None Int Bool Text Unit List Option Result".split(
     " ",
   ),
 );
 export function prepare(source) {
   const tokens = [],
     functions = new Map(),
+    enums = new Map(),
     tests = new Map();
   if (source.includes("\0") || /\r(?!\n)/.test(source))
     throw Object.assign(new Error("Invalid control character"), {
@@ -32,7 +33,7 @@ export function prepare(source) {
   }
   if (source.length > 50000) fail("Source limit is 50,000 characters");
   for (const m of source.matchAll(
-    /\/\/[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|[a-zA-Z_]\w*|\d+|->|==|!=|<=|>=|[(){}\[\]:,+*/%=<>-]|./g,
+    /\/\/[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|[a-zA-Z_]\w*|\d+|->|=>|==|!=|<=|>=|[(){}\[\]:,+*/%=<>-]|./g,
   )) {
     const s = m[0];
     if (/^\s/.test(s)) line += s.split("\n").length - 1;
@@ -101,9 +102,35 @@ export function prepare(source) {
     }
     if (eat("true")) return { value: true, loc };
     if (eat("false")) return { value: false, loc };
+    if (eat("None")) return { tag: "None", loc };
     const name = id();
+    if (eat(".")) {
+      const member = id();
+      if (member === "get" && eat("(")) {
+        const index = expr();
+        need(")");
+        return { get: { name, loc }, index, loc };
+      }
+      return { tag: name + "." + member, loc };
+    }
     if (eat("(")) return { name, args: seq(")", () => expr()), loc };
     return { name, loc };
+  }
+  function arm() {
+    const loc = tokens[at];
+    let tag, binding;
+    if (eat("None")) tag = "None";
+    else {
+      tag = id();
+      if (eat(".")) tag += "." + id();
+      else {
+        need("(");
+        binding = id();
+        need(")");
+      }
+    }
+    need("=>");
+    return { tag, binding, loc, body: block() };
   }
   function block() {
     need("{");
@@ -116,6 +143,10 @@ export function prepare(source) {
         st.x = expr();
         st.yes = block();
         st.no = eat("else") ? block() : [];
+      } else if (eat("match")) {
+        st.x = expr();
+        need("{");
+        st.arms = seq("}", arm);
       } else if (eat("for")) {
         st.name = id();
         need("in");
@@ -147,14 +178,21 @@ export function prepare(source) {
   }
   function type() {
     const t = pop();
-    if (t === "List") {
+    if (["List", "Option", "Result"].includes(t)) {
       need("<");
       const item = type();
-      need(">");
-      return "List<" + item + ">";
+      let args = item;
+      if (t === "Result") {
+        need(",");
+        args += "," + type();
+      }
+      // A generic type can end immediately before an assignment.
+      if (peek() === ">=")
+        tokens[at] = { ...tokens[at], s: "=", column: tokens[at].column + 1 };
+      else need(">");
+      return t + "<" + args + ">";
     }
-    if (!["Int", "Text", "Bool", "Unit"].includes(t))
-      fail("Unsupported preview type " + t);
+    if (!/^[a-zA-Z_]\w*$/.test(t)) fail("Expected a type", tokens[at - 1]);
     return t;
   }
   while (peek()) {
@@ -168,6 +206,21 @@ export function prepare(source) {
       continue;
     }
     eat("pub");
+    if (eat("enum")) {
+      const name = id();
+      if (
+        enums.has(name) ||
+        functions.has(name) ||
+        ["print", "range", "Some", "Ok", "Err"].includes(name)
+      )
+        fail("Duplicate type " + name, loc, "E101");
+      need("{");
+      const tags = seq("}", () => name + "." + id());
+      if (!tags.length || new Set(tags).size !== tags.length)
+        fail("An enum needs distinct cases", loc, "E104");
+      enums.set(name, tags);
+      continue;
+    }
     need("fn");
     const name = id();
     need("(");
@@ -184,12 +237,22 @@ export function prepare(source) {
       need("ConsoleWrite");
       need("}");
     }
-    if (functions.has(name) || name === "print" || name === "range")
+    if (
+      functions.has(name) ||
+      enums.has(name) ||
+      ["print", "range", "Some", "Ok", "Err"].includes(name)
+    )
       fail("Duplicate function " + name, loc);
     functions.set(name, { params, result, consoleWrite, body: block(), loc });
   }
-  validate(functions, tests, fail);
+  validate(functions, tests, fail, enums);
   function check(value, t, loc) {
+    // Tags and payload types have already been validated statically.
+    if (enums.has(t) || t.startsWith("Option<") || t.startsWith("Result<")) {
+      if (!value || typeof value.tag !== "string")
+        fail("Expected " + t, loc, "E102");
+      return value;
+    }
     if (t.startsWith("List<") && Array.isArray(value)) {
       for (const v of value) {
         step(loc);
@@ -242,11 +305,30 @@ export function prepare(source) {
   }
   function run(body, outer, allowed, test) {
     const env = new Map(outer);
+    function same(a, b, loc) {
+      step(loc);
+      if (a === b) return true;
+      if (a && typeof a === "object") {
+        if (Array.isArray(a))
+          return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
+        return a.tag === b.tag && same(a.payload, b.payload, loc);
+      }
+      return false;
+    }
     function value(n) {
       const { loc, op } = n;
       step(loc);
       if ("value" in n)
         return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
+      if (n.tag)
+        return { tag: n.tag, payload: n.args ? value(n.args[0]) : undefined };
+      if (n.get) {
+        const items = value(n.get),
+          i = value(n.index);
+        return i < 0n || i >= BigInt(items.length)
+          ? { tag: "None" }
+          : { tag: "Some", payload: items[Number(i)] };
+      }
       if (n.list) return n.list.map(value);
       if (n.args) return call(n.name, n.args.map(value), allowed, loc);
       if (n.name) {
@@ -265,9 +347,8 @@ export function prepare(source) {
         return check(a, "Bool", loc) || check(value(n.b), "Bool", loc);
       const b = value(n.b);
       if (op === "==" || op === "!=") {
-        if (typeof a !== typeof b || Array.isArray(a) || a === undefined)
-          fail("Compare two matching scalar values", loc, "E102");
-        return op === "==" ? a === b : a !== b;
+        const equal = same(a, b, loc);
+        return op === "==" ? equal : !equal;
       }
       check(a, "Int", loc);
       check(b, "Int", loc);
@@ -312,6 +393,14 @@ export function prepare(source) {
           if (typeof cell.v !== typeof v)
             fail("Assignment changed type", s.loc, "E102");
           cell.v = v;
+          break;
+        }
+        case "match": {
+          const arm = s.arms.find((arm) => arm.tag === v.tag);
+          const bindings = new Map(env);
+          if (arm.binding) bindings.set(arm.binding, { v: v.payload });
+          const ret = run(arm.body, bindings, allowed, test);
+          if (ret) return ret;
           break;
         }
         case "if": {
@@ -403,7 +492,7 @@ export function prepare(source) {
     } else call("main", [], true, functions.get("main")?.loc);
     return output;
   }
-  return { functions, invoke, executeMode };
+  return { functions, enums, invoke, executeMode };
 }
 export function execute(source, mode = "run") {
   return prepare(source).executeMode(mode);

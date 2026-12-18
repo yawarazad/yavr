@@ -15,7 +15,7 @@ function make(tag, text) {
   return e;
 }
 try {
-  const data = await (await fetch("results.json?v=alpha2")).json();
+  const data = await (await fetch("alpha3.json?v=alpha3")).json();
   function render() {
     const k = task.value;
     const rows = Object.entries(data.languages)
@@ -23,7 +23,7 @@ try {
       .sort((a, b) => a.ms - b.ms);
     document.querySelector("#description").textContent =
       labels[k] +
-      " Verified answer: " +
+      " The verified answer is " +
       data.answers[k].toLocaleString("en-US") +
       ".";
     hint.textContent =
@@ -58,6 +58,7 @@ try {
   task.onchange = metric.onchange = render;
   render();
 } catch {
+  task.disabled = metric.disabled = true;
   hint.textContent =
-    "Could not load the table. Use the raw timings link below.";
+    "Offline view · Median scoring times. Download the raw data below for other workloads.";
 }

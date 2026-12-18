@@ -1,4 +1,4 @@
-// Experimental lowering of checked scalar programs to C11 + overflow builtins.
+// Experimental lowering of checked list-free programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
 import {
   mkdtempSync,
@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { variants } from "./docs/check.mjs?v=alpha3";
 import { prepare } from "./docs/yavr.mjs";
 
 const prelude = String.raw`
@@ -46,13 +47,54 @@ static int64_t rem(int64_t a,int64_t b,int l) {
 function abort(message, loc) {
   throw Object.assign(new Error(message), { line: loc?.line, code: "E201" });
 }
-function ctype(t) {
-  if (t === "Text") return "const char*";
-  if (t === "Int" || t === "Bool" || t === "Unit") return "int64_t";
-  abort("Native preview supports scalar types only");
-}
 export function emitC(source, entry = "main") {
-  const { functions } = prepare(source);
+  const { functions, enums } = prepare(source);
+  // Generate inner types first so every union stores complete values.
+  const types = new Map(),
+    declarations = [];
+  function ctype(t) {
+    if (t === "Text") return "const char*";
+    if (["Int", "Bool", "Unit"].includes(t) || enums.has(t)) return "int64_t";
+    if (types.has(t)) return types.get(t);
+    const cases = variants(t, enums);
+    if (!cases)
+      abort("Native builds do not support lists. Use the interpreter.");
+    const fields = [...cases]
+      .filter(([, payload]) => payload)
+      .map(([tag, type]) => ctype(type) + " p_" + tag + ";");
+    const name = "Y" + types.size;
+    types.set(t, name);
+    declarations.push(
+      "typedef struct { int tag; union { " +
+        fields.join(" ") +
+        " } data; } " +
+        name +
+        ";",
+    );
+    return name;
+  }
+  const caseNumber = (type, tag) =>
+    [...variants(type, enums).keys()].indexOf(tag);
+  function equal(t, a, b) {
+    if (t === "Text") return "(strcmp(" + a + "," + b + ")==0)";
+    const cases = variants(t, enums);
+    if (!cases || enums.has(t)) return "(" + a + "==" + b + ")";
+    const checks = [a + ".tag==" + b + ".tag"];
+    for (const [tag, type] of cases) {
+      if (!type) continue;
+      const field = ".data.p_" + tag;
+      checks.push(
+        "(" +
+          a +
+          ".tag!=" +
+          caseNumber(t, tag) +
+          " || " +
+          equal(type, a + field, b + field) +
+          ")",
+      );
+    }
+    return "(" + checks.join(" && ") + ")";
+  }
   const target = functions.get(entry);
   if (!target) abort("Missing entry " + entry);
   if (
@@ -83,7 +125,15 @@ export function emitC(source, entry = "main") {
   }
   function expr(n) {
     const { op, loc, t } = n;
-    if (n.list)
+    if (n.tag) {
+      const id = caseNumber(t, n.tag);
+      if (enums.has(t)) return String(id);
+      const payload = n.args
+        ? ", .data.p_" + n.tag + " = " + expr(n.args[0])
+        : "";
+      return temp(t, "(" + ctype(t) + "){.tag = " + id + payload + "}");
+    }
+    if (n.list || n.get)
       abort(
         "Lists are interpreter-only. Use for i in range(n) for a native loop.",
         loc,
@@ -136,8 +186,8 @@ export function emitC(source, entry = "main") {
       "%": "rem",
     }[op];
     if (helper) return temp(t, helper + "(" + [a, b, loc.line].join(",") + ")");
-    if (n.a.t === "Text")
-      return temp(t, "strcmp(" + a + "," + b + ") " + op + " 0");
+    if (op === "==" || op === "!=")
+      return temp(t, (op === "!=" ? "!" : "") + equal(n.a.t, a, b));
     return temp(t, a + " " + op + " " + b);
   }
   function block(body) {
@@ -161,6 +211,31 @@ export function emitC(source, entry = "main") {
         case "return":
           emit("return " + val + ";");
           break;
+        case "match": {
+          const type = s.x.t,
+            subject = temp(type, val);
+          emit("switch (" + subject + (enums.has(type) ? "" : ".tag") + ") {");
+          for (const arm of s.arms) {
+            emit("case " + caseNumber(type, arm.tag) + ": {");
+            if (arm.binding) {
+              const payload = variants(type, enums).get(arm.tag);
+              emit(
+                ctype(payload) +
+                  " v_" +
+                  arm.binding +
+                  " = " +
+                  subject +
+                  ".data.p_" +
+                  arm.tag +
+                  ";",
+              );
+            }
+            block(arm.body);
+            emit("break; }");
+          }
+          emit("default: fault(" + s.loc.line + ', "Invalid case"); }');
+          break;
+        }
         case "if":
           emit("if (" + val + ") {");
           block(s.yes);
@@ -205,7 +280,7 @@ export function emitC(source, entry = "main") {
     else emit("puts(" + result + ");");
   }
   emit("return 0; }");
-  return out.join("\n");
+  return [prelude, ...declarations, ...out.slice(1)].join("\n");
 }
 export function build(source, entry, output) {
   const code = emitC(source, entry);

@@ -1,0 +1,12 @@
+enum Status { Waiting, Ready }
+
+fn message(status: Status) -> Text {
+    match status {
+        Status.Waiting => { return "Please wait" },
+        Status.Ready => { return "Welcome!" }
+    }
+}
+
+fn main() -> Unit uses {ConsoleWrite} {
+    print(message(Status.Ready))
+}

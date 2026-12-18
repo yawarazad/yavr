@@ -9,7 +9,7 @@ python3 bench/run.py --out new-run.json
 
 The first command needs Node.js 22+, cc, gcc and Python. The second runs every available implementation. Missing version commands are recorded. Missing secondary tools, build failures and incorrect answers stop the run. The output file is written only after all answers pass. Run in a fresh directory or choose an unused output name.
 
-[Explore the reference run](https://yawarazad.github.io/yavr/benchmarks.html) · [Download all samples](../docs/results.json)
+[Explore the reference run](https://yawarazad.github.io/yavr/benchmarks.html) · [Alpha 3 samples](../docs/alpha3.json) · [Alpha 2 samples](../docs/results.json)
 
 ## Workloads
 
@@ -28,7 +28,7 @@ An independent oracle uses iterative Fibonacci, Python math.gcd and full-cycle d
 
 Single Linux x86-64 virtual environment, AMD EPYC 7763. The 17 December 2026 UTC run used two excluded warmups per pair, then 30 rounds with seeded shuffled order within each round. Elapsed nanoseconds begin immediately before starting a new subprocess and end after collecting output and exit status. Builds are excluded. The compiler versions, command lines, source hashes and actual ordering are in the JSON.
 
-The runner did not pin cores, reserve the host, disable frequency scaling or measure steady-state performance. For JIT runtimes every measured process starts fresh. Language versions, loader overhead, compiler heuristics and host scheduling matter. Medians use the middle pair and p95 is the nearest rank. No statistical winner is declared. This is a first internal experiment. It does not address memory, compilation speed, AI accuracy or general application performance.
+The runner did not pin cores, reserve the host, disable frequency scaling or measure steady-state performance. For JIT runtimes every measured process starts fresh. Language versions, loader overhead, compiler heuristics and host scheduling matter. Medians use the middle pair and p95 is the nearest rank. No statistical winner is declared. These are internal benchmark runs. It does not address memory, compilation speed, AI accuracy or general application performance.
 
 ## Reproduce or extend
 

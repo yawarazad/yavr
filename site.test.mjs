@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { examples } from "./docs/examples.mjs";
+import { execute } from "./docs/yavr.mjs";
+
+const read = (name) => readFileSync("docs/" + name, "utf8");
+const base = new URL("https://yawarazad.github.io/yavr/");
+const pages = new Map(
+  readdirSync("docs")
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => [name, read(name)]),
+);
+const urlFor = (name) =>
+  new URL(name === "index.html" ? "./" : name, base).href;
+
+test("canonical links, structured metadata and sitemap agree", () => {
+  const urls = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    (m) => m[1],
+  );
+  const titles = new Set(),
+    descriptions = new Set();
+  assert.deepEqual(urls.sort(), [...pages.keys()].map(urlFor).sort());
+  for (const [name, html] of pages) {
+    const canonical = urlFor(name);
+    const meta = JSON.parse(
+      html.match(
+        /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+      )[1],
+    );
+    assert.equal(meta.url, canonical);
+    assert.equal(meta.name, html.match(/<title>(.*?)<\/title>/s)[1].trim());
+    assert.equal(
+      meta.description,
+      html.match(/name="description"\s+content="([^"]+)"/)[1],
+    );
+    assert.ok(html.includes('rel="canonical" href="' + canonical + '"'));
+    assert.ok(html.includes('property="og:url" content="' + canonical + '"'));
+    assert.equal((html.match(/<h1\b/g) || []).length, 1);
+    assert.doesNotMatch(html, /noindex/i);
+    titles.add(meta.name);
+    descriptions.add(meta.description);
+  }
+  assert.equal(titles.size, pages.size);
+  assert.equal(descriptions.size, pages.size);
+});
+
+test("every internal link, section, playground hash and page asset exists", () => {
+  for (const [name, html] of pages) {
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(ids.length, new Set(ids).size, name);
+    for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      const url = new URL(ref, urlFor(name));
+      if (url.origin !== base.origin) continue;
+      assert.ok(url.href.startsWith(base.href), name + " " + ref);
+      const path = url.pathname.slice(base.pathname.length) || "index.html";
+      assert.ok(existsSync("docs/" + path), name + " " + path);
+      if (!url.hash) continue;
+      const anchor = url.hash.slice(1);
+      if (path === "playground.html" && Object.hasOwn(examples, anchor))
+        continue;
+      assert.ok(
+        pages.get(path)?.includes('id="' + anchor + '"'),
+        name + " " + ref,
+      );
+    }
+  }
+});
+
+test("playground uses the CLI examples verbatim and they run in their default modes", () => {
+  const expected = {
+    hello: "Hello, YAVR!",
+    signal: "Go!",
+    grade: "Pass",
+    option: "Jammu\nEmpty",
+    boundary: "PASS 40 passes\nPASS 39 fails",
+    total: "PASS sum",
+    status: "Welcome!",
+  };
+  assert.deepEqual(Object.keys(examples).sort(), Object.keys(expected).sort());
+  for (const [name, { source, mode }] of Object.entries(examples)) {
+    assert.equal(
+      source,
+      readFileSync("examples/" + name + ".yavr", "utf8").trimEnd(),
+    );
+    assert.equal(execute(source, mode).trimEnd(), expected[name]);
+    for (const page of ["index.html", "playground.html"])
+      assert.ok(pages.get(page).includes('value="' + name + '"'));
+  }
+});
+
+test("benchmark table is available without script and matches the recorded trials", () => {
+  const { languages, trials, cases } = JSON.parse(read("alpha3.json"));
+  const sheet = pages.get("benchmarks.html");
+  const names = [...sheet.matchAll(/<summary>(.*?)<\/summary>/g)].map(
+    (m) => m[1],
+  );
+  assert.equal(names.length, 20);
+  assert.deepEqual(
+    names,
+    Object.keys(languages).sort(
+      (a, b) => languages[a].median_ms.scores - languages[b].median_ms.scores,
+    ),
+  );
+  assert.equal(trials, 30);
+  assert.equal(Object.keys(cases).length, 4);
+  for (const row of Object.values(languages)) {
+    for (const task in cases) {
+      const samples = row.samples[task].toSorted((a, b) => a - b);
+      assert.equal(samples.length, trials);
+      assert.ok(samples.every((n) => Number.isSafeInteger(n) && n > 0));
+      const median = (samples[14] + samples[15]) / 2e6;
+      assert.ok(Math.abs(median - row.median_ms[task]) < 0.000501);
+      assert.ok(Math.abs(samples[28] / 1e6 - row.p95_ms[task]) < 0.000501);
+    }
+    assert.ok(
+      sheet.includes("<td>" + row.median_ms.scores.toFixed(3) + "</td>"),
+    );
+  }
+});

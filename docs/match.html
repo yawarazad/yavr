@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Enums and Pattern Matching in YAVR — Option and Result</title>
+    <meta
+      name="description"
+      content="Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/match.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="Enums and Pattern Matching in YAVR — Option and Result" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/match.html" />
+    <meta
+      property="og:description"
+      content="Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "name": "Enums and Pattern Matching in YAVR — Option and Result",
+        "url": "https://yawarazad.github.io/yavr/match.html",
+        "description": "Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "item": "https://yawarazad.github.io/yavr/",
+              "name": "YAVR"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Pattern matching",
+              "item": "https://yawarazad.github.io/yavr/match.html"
+            }
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="./#compare">Compare</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#enum">Declare an enum</a><a href="#missing">Missing cases</a
+          ><a href="#option">Option and lists</a><a href="#result">Result and errors</a
+          ><a href="#run">Run the tests</a>
+          <hr />
+          <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
+          ><a href="playground.html"
+            >Open playground
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / Pattern matching</div>
+          <h1>Enums and pattern matching</h1>
+          <p>
+            A score can pass or fail. An invalid score is a different outcome. YAVR lets you describe those
+            possibilities in a type and checks whether every case is handled.
+          </p>
+          <h2 id="enum">Give each outcome a name</h2>
+          <p>
+            An enum lists its possible values. A <code>match</code> runs the branch for the value it receives.
+            It evaluates the input once, and only the chosen branch runs.
+          </p>
+          <pre><code>enum Signal { Red, Green }
+
+fn main() -&gt; Unit uses {ConsoleWrite} {
+    let light = Signal.Green
+    match light {
+        Signal.Red =&gt; { print(&quot;Stop&quot;) },
+        Signal.Green =&gt; { print(&quot;Go!&quot;) }
+    }
+}</code></pre>
+          <a href="playground.html#signal">Run the signal example →</a>
+          <h2 id="missing">Find a missing case</h2>
+          <p>
+            Add <code>Amber</code> to the enum. Check the program again. YAVR reports <code>E104</code> and
+            points to the incomplete match, even before an amber signal appears.
+          </p>
+          <pre><code>E104  Missing case: Signal.Amber</code></pre>
+          <p>Insert this branch before the last one. Every case must appear exactly once.</p>
+          <pre><code>Signal.Amber =&gt; { print(&quot;Wait&quot;) },</code></pre>
+          <h2 id="option">Read a list safely with Option</h2>
+          <p>
+            A list’s <code>get</code> operation returns <code>Some(value)</code> for a valid position and
+            <code>None</code> for a negative or out-of-bounds index. Lists currently require the interpreter.
+          </p>
+          <pre><code>fn first(items: List&lt;Text&gt;) -&gt; Text {
+    match items.get(0) {
+        Some(item) =&gt; { return item },
+        None =&gt; { return &quot;Empty&quot; }
+    }
+}
+
+fn main() -&gt; Unit uses {ConsoleWrite} {
+    print(first([&quot;Jammu&quot;, &quot;Srinagar&quot;]))
+    print(first([]))
+}
+
+test &quot;empty lists are safe&quot; {
+    assert first([]) == &quot;Empty&quot;
+}</code></pre>
+          <a href="playground.html#option">Try an empty list →</a>
+          <h2 id="result">Keep failure explicit with Result</h2>
+          <p>
+            The first type in <code>Result&lt;Grade, ScoreError&gt;</code> describes a successful answer. The
+            second describes an error. An <code>Ok</code> carries the grade. An <code>Err</code> carries the
+            reason the function could not grade the input.
+          </p>
+          <pre><code>pub enum Grade { Pass, Fail }
+pub enum ScoreError { OutOfRange }
+
+pub fn grade(score: Int) -&gt; Result&lt;Grade, ScoreError&gt; {
+    if score &lt; 0 or score &gt; 100 {
+        return Err(ScoreError.OutOfRange)
+    }
+    if score &gt;= 40 {
+        return Ok(Grade.Pass)
+    }
+    return Ok(Grade.Fail)
+}
+
+fn describe(score: Int) -&gt; Text {
+    match grade(score) {
+        Ok(g) =&gt; {
+            match g {
+                Grade.Pass =&gt; { return &quot;Pass&quot; },
+                Grade.Fail =&gt; { return &quot;Fail&quot; }
+            }
+        },
+        Err(e) =&gt; { return &quot;Invalid&quot; }
+    }
+}</code></pre>
+          <p>
+            With a return type or a binding annotation, the checker can infer the missing half of an
+            <code>Ok</code> or <code>Err</code>. For example,
+            <code>let answer: Result&lt;Int, Text&gt; = Ok(42)</code> is valid. A standalone
+            <code>let answer = Ok(42)</code> needs a type annotation.
+          </p>
+          <h2 id="run">Check the boundaries</h2>
+          <p>
+            The complete grading example includes tests for negative numbers, the pass mark and the upper
+            limit. Try adding a review grade and follow the diagnostic.
+          </p>
+          <pre><code>node yavr test examples/grade.yavr
+node yavr build examples/grade.yavr --entry describe -o describe
+./describe 101</code></pre>
+          <p>
+            The native program prints <code>Invalid</code>. It prints <code>Fail</code> for 39 and
+            <code>Pass</code> for 40.
+          </p>
+          <a href="playground.html#grade">Open the full grading program →</a>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha3"></script>
+  </body>
+</html>

@@ -3,8 +3,51 @@ const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");
 const high = 1n << 63n;
 
-export function validate(functions, tests, fail) {
-  if (!functions.size && !tests.size) fail("Expected a function or test");
+// Types are stored in canonical spelling. Split only on the outermost comma.
+export function parameters(type) {
+  const start = type.indexOf("<");
+  if (start < 0) return [];
+  let depth = 0;
+  for (let i = start + 1; i < type.length - 1; i++) {
+    if (type[i] === "<") depth++;
+    if (type[i] === ">") depth--;
+    if (type[i] === "," && depth === 0)
+      return [type.slice(start + 1, i), type.slice(i + 1, -1)];
+  }
+  return [type.slice(start + 1, -1)];
+}
+export function variants(t, enums) {
+  if (enums.has(t)) return new Map(enums.get(t).map((tag) => [tag, null]));
+  if (t.startsWith("Option<"))
+    return new Map([
+      ["Some", parameters(t)[0]],
+      ["None", null],
+    ]);
+  if (t.startsWith("Result<")) {
+    const [ok, err] = parameters(t);
+    return new Map([
+      ["Ok", ok],
+      ["Err", err],
+    ]);
+  }
+}
+export function validate(functions, tests, fail, enums) {
+  function declared(t, loc) {
+    const args = parameters(t);
+    if (args.length) args.forEach((arg) => declared(arg, loc));
+    else if (!enums.has(t) && !["Int", "Bool", "Text", "Unit"].includes(t))
+      fail("Unknown type " + t, loc, "E102");
+  }
+  function needsContext(n) {
+    return (
+      n.tag === "None" ||
+      (["Ok", "Err"].includes(n.name) && n.args) ||
+      n.list?.length === 0
+    );
+  }
+
+  if (!functions.size && !tests.size && !enums.size)
+    fail("Expected a function or test");
   function requireType(got, want, loc) {
     if (want && got !== want)
       fail("Expected " + want + ", found " + got, loc, "E102");
@@ -14,7 +57,8 @@ export function validate(functions, tests, fail) {
     if (
       env.has(name) ||
       functions.has(name) ||
-      ["print", "range"].includes(name)
+      enums.has(name) ||
+      ["print", "range", "Some", "Ok", "Err"].includes(name)
     )
       fail("Duplicate name " + name, loc, "E101");
     env.set(name, { type, mutable });
@@ -33,9 +77,44 @@ export function validate(functions, tests, fail) {
             fail("Integer literal outside signed 64-bit range", loc, "E102");
           return prim[typeof n.value];
         }
+        if (n.tag) {
+          if (n.tag === "None") {
+            if (!want?.startsWith("Option<"))
+              fail("None needs an Option type", loc, "E102");
+            return want;
+          }
+          const type = n.tag.split(".")[0];
+          if (!enums.get(type)?.includes(n.tag))
+            fail("Unknown variant " + n.tag, loc, "E104");
+          return type;
+        }
+        if (n.get) {
+          const t = expr(n.get);
+          if (!isList(t)) fail("get needs a List", loc, "E102");
+          expr(n.index, "Int");
+          return "Option<" + parameters(t)[0] + ">";
+        }
+        if (n.args && ["Some", "Ok", "Err"].includes(name)) {
+          if (n.args.length !== 1)
+            fail(name + " expects one payload", loc, "E102");
+          n.tag = name;
+          if (name === "Some") {
+            const inner = want?.startsWith("Option<")
+              ? parameters(want)[0]
+              : undefined;
+            return "Option<" + expr(n.args[0], inner) + ">";
+          }
+          if (!want?.startsWith("Result<"))
+            fail(name + " needs a Result type annotation", loc, "E102");
+          expr(n.args[0], parameters(want)[name === "Ok" ? 0 : 1]);
+          return want;
+        }
         if (n.list) {
           let element = isList(want) ? want.slice(5, -1) : undefined;
-          for (const item of n.list) element = expr(item, element);
+          const ordered = [...n.list].sort(
+            (a, b) => Number(!!needsContext(a)) - Number(!!needsContext(b)),
+          );
+          for (const item of ordered) element = expr(item, element);
           if (!element)
             fail("An empty list needs a type such as List<Int>", loc, "E102");
           return "List<" + element + ">";
@@ -67,10 +146,11 @@ export function validate(functions, tests, fail) {
           return expr(n.a, n.unary === "not" ? "Bool" : "Int");
         }
         if (op === "==" || op === "!=") {
-          const t = expr(n.a);
-          if (isList(t) || t === "Unit")
-            fail("Compare scalar values only", loc, "E102");
-          expr(n.b, t);
+          const [first, second] = needsContext(n.a) ? [n.b, n.a] : [n.a, n.b];
+          const t = expr(first);
+          if (/\bUnit\b/.test(t))
+            fail("Unit does not support equality", loc, "E102");
+          expr(second, t);
           return "Bool";
         }
         if (op === "and" || op === "or") {
@@ -91,6 +171,7 @@ export function validate(functions, tests, fail) {
       switch (kind) {
         case "let":
         case "var":
+          if (s.type) declared(s.type, loc);
           bind(env, name, expr(x, s.type), kind === "var", loc);
           break;
         case "assign": {
@@ -112,6 +193,36 @@ export function validate(functions, tests, fail) {
           else requireType("Unit", fn.result, loc);
           returns = true;
           break;
+        case "match": {
+          const t = expr(x);
+          const remaining = variants(t, enums);
+          if (!remaining)
+            fail("match expects an enum, Option or Result", loc, "E104");
+          let complete = true;
+          for (const arm of s.arms) {
+            if (!remaining.has(arm.tag))
+              fail(
+                "Unexpected or repeated case " + arm.tag + " for " + t,
+                arm.loc,
+                "E104",
+              );
+            const payload = remaining.get(arm.tag);
+            remaining.delete(arm.tag);
+            if (!!payload !== !!arm.binding)
+              fail("Invalid pattern for " + arm.tag, arm.loc, "E104");
+            const scope = new Map(env);
+            if (arm.binding) bind(scope, arm.binding, payload, false, arm.loc);
+            if (!block(arm.body, scope, fn)) complete = false;
+          }
+          if (remaining.size)
+            fail(
+              "Missing case: " + [...remaining.keys()].join(", "),
+              loc,
+              "E104",
+            );
+          returns = complete;
+          break;
+        }
         case "if": {
           expr(x, "Bool");
           const yes = block(s.yes, env, fn),
@@ -137,6 +248,10 @@ export function validate(functions, tests, fail) {
       }
     }
     return returns;
+  }
+  for (const fn of functions.values()) {
+    declared(fn.result, fn.loc);
+    for (const p of fn.params) declared(p.type, fn.loc);
   }
   for (const [name, fn] of functions) {
     if (name === "main" && (fn.params.length || fn.result !== "Unit"))

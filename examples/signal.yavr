@@ -1,0 +1,9 @@
+enum Signal { Red, Green }
+
+fn main() -> Unit uses {ConsoleWrite} {
+    let light = Signal.Green
+    match light {
+        Signal.Red => { print("Stop") },
+        Signal.Green => { print("Go!") }
+    }
+}

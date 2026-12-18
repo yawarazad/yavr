@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Playground — Run and Test Code Online</title>
+    <meta
+      name="description"
+      content="Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/playground.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Playground — Run and Test Code Online" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/playground.html" />
+    <meta
+      property="og:description"
+      content="Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "YAVR Playground — Run and Test Code Online",
+        "url": "https://yawarazad.github.io/yavr/playground.html",
+        "description": "Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "item": "https://yawarazad.github.io/yavr/",
+              "name": "YAVR"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Playground",
+              "item": "https://yawarazad.github.io/yavr/playground.html"
+            }
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html" aria-current="page">Playground</a
+          ><a href="./#compare">Compare</a><a href="benchmarks.html">Benchmarks</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap lab">
+        <div class="crumb"><a href="./">YAVR</a> / Playground</div>
+        <h1>YAVR playground</h1>
+        <p>Choose an example, edit the code and press Run. Your program runs locally in this tab.</p>
+        <div class="labgrid">
+          <section class="editor" id="play" aria-label="Run YAVR in the browser">
+            <div class="editorbar">
+              <div class="file">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M14 2H5v20h14V7l-5-5v6h5M9 12h6m-6 4h4" /></svg
+                ><select id="examples" aria-label="Example">
+                  <option value="signal">signal.yavr</option>
+                  <option value="hello" selected>hello.yavr</option>
+                  <option value="grade">grade.yavr</option>
+                  <option value="option">option.yavr</option>
+                  <option value="boundary">boundary.yavr</option>
+                  <option value="total">total.yavr</option>
+                  <option value="status">status.yavr</option>
+                </select>
+              </div>
+              <button data-copy="program" aria-label="Copy code" title="Copy code">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M8 8h12v13H8zM4 16V3h11" /></svg
+                ><span>Copy</span>
+              </button>
+              <button id="reset" aria-label="Reset example" title="Reset example">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+                </svg>
+              </button>
+              <button id="run">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="currentColor"
+                >
+                  <path d="M6 4l13 8-13 8z" />
+                </svg>
+                Run
+              </button>
+            </div>
+            <div class="source">
+              <div class="rail"><pre id="gutter" aria-hidden="true"></pre></div>
+              <div class="sheet">
+                <pre id="highlighted" aria-hidden="true"></pre>
+                <textarea
+                  aria-label="Edit YAVR code"
+                  id="program"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  wrap="off"
+                  maxlength="50000"
+                >
+fn main() -&gt; Unit uses {ConsoleWrite} {
+    print(&quot;Hello, YAVR!&quot;)
+}</textarea
+                >
+              </div>
+            </div>
+            <div class="console">
+              <div class="statusbar">
+                <label
+                  ><svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="none"
+                  >
+                    <path d="m4 6 6 6-6 6m9 0h7" /></svg
+                  ><select id="mode" aria-label="Execution mode">
+                    <option value="run">Run program</option>
+                    <option value="test">Run tests</option>
+                    <option value="check">Check types</option>
+                  </select></label
+                ><span id="status">Ready</span>
+              </div>
+              <pre id="output" aria-live="polite">Press Run to start.</pre>
+            </div>
+            <noscript
+              >Enable JavaScript to run the editor or
+              <a href="docs.html#local">use the local CLI</a>.</noscript
+            >
+          </section>
+          <aside>
+            <h2>Try an example</h2>
+            <a href="#signal">Match a traffic signal</a><a href="#grade">Handle invalid scores</a
+            ><a href="#option">Read from an empty list</a><a href="#boundary">Test a passing score</a
+            ><a href="#total">Add a list of numbers</a>
+            <h2>Editor tips</h2>
+            <p>Use the menu above the output to switch between running, testing and type checking.</p>
+            <p>
+              Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run. Switching examples keeps your
+              edits in this tab until you reload.
+            </p>
+            <a href="docs.html"
+              >Read the docs
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              >
+                <path d="M4 12h16M14 6l6 6-6 6" /></svg
+            ></a>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha3"></script>
+    <script type="module" src="play.mjs?v=alpha3"></script>
+  </body>
+</html>

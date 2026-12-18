@@ -1,27 +1,203 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>YAVR docs — Compare, test and compile</title>
-<meta name="description" content="Learn YAVR with runnable programs, CLI examples, effect declarations and built-in tests.">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=alpha2"></head>
-<body><header><nav><a class="brand" href="./"><img src="mark.svg" alt="">YAVR</a><a href="./#play">Playground</a><a href="docs.html" aria-current="page">Docs</a><a href="benchmarks.html">Benchmarks</a><a class="outline" href="https://github.com/yawarazad/yavr">GitHub ↗</a></nav></header>
-<main class="wrap guide"><small>YAVR &nbsp; / &nbsp; 0.1 ALPHA 2</small>
-<h1>Start with a rule.</h1>
-<p>Open the <a href="./#play">playground</a> and choose <code>boundary.yavr</code>. Press Run tests. You’ll see two passing examples. Replace the comparison with <code>score &gt; 40</code>. Now the first test fails, because the new rule excludes exactly 40.</p>
-<p><a href="#local">Local setup</a> · <a href="#code">Functions</a> · <a href="#tests">Tests</a> · <a href="#review">Review</a> · <a href="#native">Compile</a> · <a href="#preview">Limits</a> · <a href="#help">Contribute</a></p>
-<h2 id="local">Run locally</h2>
-<p><a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a>, unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. The interpreter has no npm dependencies. Native builds and the full test suite also need a C compiler such as GCC or Clang on Linux.</p>
-<pre>node yavr run examples/hello.yavr
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Documentation — Install, Run, Test and Build</title>
+    <meta
+      name="description"
+      content="Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/docs.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Documentation — Install, Run, Test and Build" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/docs.html" />
+    <meta
+      property="og:description"
+      content="Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "name": "YAVR Documentation — Install, Run, Test and Build",
+        "url": "https://yawarazad.github.io/yavr/docs.html",
+        "description": "Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "item": "https://yawarazad.github.io/yavr/",
+              "name": "YAVR"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Documentation",
+              "item": "https://yawarazad.github.io/yavr/docs.html"
+            }
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html" aria-current="page">Docs</a><a href="playground.html">Playground</a
+          ><a href="./#compare">Compare</a><a href="benchmarks.html">Benchmarks</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#local">Run locally</a><a href="#code">Functions and output</a
+          ><a href="#values">Lists and values</a><a href="#tests">Write a test</a
+          ><a href="#review">Compare edits</a><a href="#native">Native compilation</a
+          ><a href="#errors">Diagnostics</a><a href="#preview">Current limits</a
+          ><a href="#help">Contribute</a>
+          <hr />
+          <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
+          ><a href="playground.html"
+            >Open playground
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / Documentation</div>
+          <h1>Get started with YAVR</h1>
+          <p>
+            Write your first function, test its boundaries and compare it with an edit. You can start in the
+            <a href="playground.html">browser playground</a> or run the same interpreter locally.
+          </p>
+          <h2 id="local">Run locally</h2>
+          <p>
+            <a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a>,
+            unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. The
+            interpreter has no npm dependencies. Native builds and the full test suite also need a C compiler
+            such as GCC or Clang on Linux.
+          </p>
+          <pre>
+node yavr run examples/hello.yavr
 node yavr test examples/boundary.yavr
 node yavr test examples/total.yavr --json
-node yavr check examples/boundary.yavr --json</pre>
-<p>The first command prints <code>Hello, YAVR!</code>. Save your own program in a UTF-8 file ending in <code>.yavr</code> and substitute its path in the first command.</p>
-<h2 id="code">Make output explicit</h2>
-<pre>fn main() -&gt; Unit uses {ConsoleWrite} {
+node yavr check examples/boundary.yavr --json</pre
+          >
+          <p>
+            The first command prints <code>Hello, YAVR!</code>. Save your own program in a UTF-8 file ending
+            in <code>.yavr</code> and substitute its path in the first command.
+          </p>
+          <h2 id="code">Make output explicit</h2>
+          <pre>
+fn main() -&gt; Unit uses {ConsoleWrite} {
     print("Hello, YAVR!")
-}</pre>
-<p><code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing requires <code>ConsoleWrite</code>. Remove that declaration and the checker reports E105 even if you hide the call in an uncalled function. Functions that call an output function must also declare the effect.</p>
-<h2>Work with values</h2>
-<pre>fn total(values: List&lt;Int&gt;) -&gt; Int {
+}</pre
+          >
+          <p>
+            <code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing
+            requires <code>ConsoleWrite</code>. Remove that declaration and the checker reports E105 even if
+            you hide the call in an uncalled function. Functions that call an output function must also
+            declare the effect.
+          </p>
+          <h2 id="values">Work with values</h2>
+          <pre>
+fn total(values: List&lt;Int&gt;) -&gt; Int {
     var n = 0
     for value in values {
         n = n + value
@@ -31,44 +207,144 @@ node yavr check examples/boundary.yavr --json</pre>
 
 test "sum" {
     assert total([2, 3]) == 5
-}</pre>
-<p>Use <code>let</code> for a fixed binding and <code>var</code> for a value that changes. Integers are signed 64-bit values with checked arithmetic. Text goes in double quotes. Combine Boolean expressions with <code>and</code>, <code>or</code> and <code>not</code>. Put one statement on each line.</p>
-<h2 id="tests">Write the boundary down</h2>
-<pre>fn passes(score: Int) -&gt; Bool {
+}</pre
+          >
+          <p>
+            Use <code>let</code> for a fixed binding and <code>var</code> for a value that changes. Integers
+            are signed 64-bit values with checked arithmetic. Text goes in double quotes. Combine Boolean
+            expressions with <code>and</code>, <code>or</code> and <code>not</code>. Put one statement on each
+            line.
+          </p>
+          <h2 id="tests">Write the boundary down</h2>
+          <pre>
+fn passes(score: Int) -&gt; Bool {
     return score &gt;= 40
 }
 
 test "40 passes" {
     assert passes(40)
-}</pre>
-<p>Run this file with <code>node yavr test</code> followed by the filename. Test mode runs every named test in order. Run mode calls main. A test cannot print. Add <code>--json</code> to get an output object on success or a diagnostic on standard error.</p>
-<h2 id="review">Review an edit</h2>
-<p>The original function accepts 40. The edit rejects it. Compare their answers across the entire score range without writing a loop.</p>
-<pre>node yavr compare examples/review/before.yavr examples/review/after.yavr passes 0 100 --json</pre>
-<pre>{
+}</pre
+          >
+          <p>
+            Run this file with <code>node yavr test</code> followed by the filename. Test mode runs every
+            named test in order. Run mode calls main. A test cannot print. Add <code>--json</code> to get an
+            output object on success or a diagnostic on standard error.
+          </p>
+          <h2 id="review">Review an edit</h2>
+          <p>
+            The original function accepts 40. The edit rejects it. Compare their answers across the entire
+            score range without writing a loop.
+          </p>
+          <pre>
+node yavr compare examples/review/before.yavr examples/review/after.yavr passes 0 100 --json</pre
+          >
+          <pre>
+{
   "name": "passes", "lo": 0, "hi": 100,
   "checked": 101,
   "changes": [
     {"input": 40, "before": "true", "after": "false"}
   ]
-}</pre>
-<p>For an editor or AI tool, check the process exit code first. A completed comparison returns 0 even if answers differ. Read <code>changes</code> and ask the author which answer is right. Values are strings in YAVR literal form, preserving large integers. A failed comparison is inconclusive. Keep it separate from a successful comparison with an empty list.</p>
-<p>Use a function with one Int parameter, no declared effects and an Int, Bool or Text result. Both programs must agree on the result type. Bounds are inclusive safe integers, up to 1,001 values. Each version has a shared 50,000-step budget across its inputs. Agreement says nothing about values outside the selected range.</p>
-<p>In the <a href="./#compare">interactive comparison</a>, choose an answer to generate a regression test. Run it against the proposed edit. Selecting the original rule should fail the proposal at 40.</p>
-<h2 id="native">Compile a small program</h2>
-<pre>node yavr build examples/hello.yavr -o hello
+}</pre
+          >
+          <p>
+            For an editor or AI tool, check the process exit code first. A completed comparison returns 0 even
+            if answers differ. Read <code>changes</code> and ask the author which answer is right. Values are
+            strings in YAVR literal form, preserving large integers. A failed comparison is inconclusive. Keep
+            it separate from a successful comparison with an empty list.
+          </p>
+          <p>
+            Use a function with one Int parameter, no declared effects and an Int, Bool or Text result. Both
+            programs must agree on the result type. Bounds are inclusive safe integers, up to 1,001 values.
+            Each version has a shared 50,000-step budget across its inputs. Agreement says nothing about
+            values outside the selected range.
+          </p>
+          <p>
+            In the <a href="./#compare">interactive comparison</a>, choose an answer to generate a regression
+            test. Run it against the proposed edit. Selecting the original rule should fail the proposal at
+            40.
+          </p>
+          <h2 id="native">Compile a small program</h2>
+          <pre>
+node yavr build examples/hello.yavr -o hello
 ./hello
 node yavr build examples/boundary.yavr --entry passes -o passes
-./passes 40</pre>
-<p>Expect <code>Hello, YAVR!</code> and <code>true</code>. Choose a new output path each time. Use <code>node yavr call examples/boundary.yavr passes 40</code> to get the same result without a C compiler.</p>
-<p>The compiler emits C11 and invokes <code>cc -O3</code>. Set <code>CC</code> to a GCC or Clang executable. Native functions support Int, Bool, Text, Unit, conditionals, recursion, checked arithmetic and <code>for i in range(n)</code> from zero up to but excluding n. Lists are interpreter-only. Test bodies run with the interpreter.</p>
-<h2>Read a diagnostic</h2>
-<pre>node yavr check examples/hello.yavr --json</pre>
-<p>Success returns an output field. Rejected source exits with 2 and a diagnostic on stderr. Examples include E102 for a type mismatch, E103 for reassignment of an immutable binding, E105 for a missing effect and E106 for a missing return. Test failures exit with 1. Program faults such as division by zero exit with 3.</p>
-<h2 id="preview">Where the preview stops</h2>
-<p>The checker validates the supported subset before execution. Enums, match, Result, Option and file access are design proposals. The draft PDFs describe the longer-term plan. This guide describes the released subset. The grade and read examples in spec/ describe that future language.</p>
-<p>Each interpreted run or test has a 50,000-step budget and a 100-call depth limit. Interpreter source and printed output limits are 50,000 and 20,000 UTF-16 code units. Native binaries have a 100-call depth limit without the interpreter’s step or output limits. Run trusted examples only. This research preview is not a security sandbox.</p>
-<p><a href="YAVR-Core-0.1.pdf">Core specification</a> · <a href="core.ebnf" download>Grammar</a> · <a href="YAVR-Blueprint.pdf">Project blueprint</a></p>
-<h2 id="help">Contribute a failing example</h2>
-<p>Reduce the behavior to a single file. Include the command, Node version, expected output and actual output. Run <code>node --test</code> before proposing a patch. <a href="https://github.com/yawarazad/yavr/issues/new">Report an issue ↗</a>. The release includes CONTRIBUTING.md and a regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project background.</p>
-<p><a href="./#play">← Back to the playground</a></p></main><footer class="wrap">YAVR · <a href="license.txt">Apache 2.0</a></footer></body></html>
+./passes 40</pre
+          >
+          <p>
+            Expect <code>Hello, YAVR!</code> and <code>true</code>. Choose a new output path each time. Use
+            <code>node yavr call examples/boundary.yavr passes 40</code> to get the same result without a C
+            compiler.
+          </p>
+          <p>
+            The compiler emits C11 and invokes <code>cc -O3</code>. Set <code>CC</code> to a GCC or Clang
+            executable. Native functions support Int, Bool, Text, Unit, enums, Option, Result, exhaustive
+            matches, conditionals, recursion, checked arithmetic and <code>for i in range(n)</code> from zero
+            up to but excluding n. Lists are interpreter-only. Test bodies run with the interpreter.
+          </p>
+          <h2 id="errors">Read a diagnostic</h2>
+          <pre>node yavr check examples/hello.yavr --json</pre>
+          <p>
+            Success returns an output field. Rejected source exits with 2 and a diagnostic on stderr. Examples
+            include E102 for a type mismatch, E103 for reassignment of an immutable binding, E104 for a
+            missing match arm, E105 for a missing effect and E106 for a missing return. Test failures exit
+            with 1. Program faults such as division by zero exit with 3.
+          </p>
+          <h2 id="preview">Where the preview stops</h2>
+          <p>
+            The checker validates the supported subset before execution. Try the
+            <a href="match.html">guide to enums and pattern matching</a>. File access remains a proposal. The
+            draft PDFs describe the longer-term plan. This guide describes the released subset. The
+            file-reading example in spec/ illustrates future syntax.
+          </p>
+          <p>
+            Each interpreted run or test has a 50,000-step budget and a 100-call depth limit. Interpreter
+            source and printed output limits are 50,000 and 20,000 UTF-16 code units. Native binaries have a
+            100-call depth limit without the interpreter’s step or output limits. Run trusted examples only.
+            This research preview is not a security sandbox.
+          </p>
+          <p>
+            <a href="YAVR-Core-0.1.pdf">Core specification</a> · <a href="core.ebnf" download>Grammar</a> ·
+            <a href="YAVR-Blueprint.pdf">Project blueprint</a>
+          </p>
+          <h2 id="help">Contribute a failing example</h2>
+          <p>
+            Reduce the behavior to a single file. Include the command, Node version, expected output and
+            actual output. Run <code>node --test</code> before proposing a patch.
+            <a href="https://github.com/yawarazad/yavr/issues/new">Report an issue ↗</a>. The release
+            includes
+            <a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and a
+            regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project
+            background.
+          </p>
+          <p><a href="playground.html">← Back to the playground</a></p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha3"></script>
+  </body>
+</html>
