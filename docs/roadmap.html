@@ -132,7 +132,7 @@
           <a href="#phase0">0 · Language foundations</a><a href="#phase1">1 · Standalone tools</a
           ><a href="#phase2">2 · Web and native</a><a href="#phase3">3 · Everyday programs</a
           ><a href="#phase4">4 · Applications and games</a><a href="#phase5">5 · Mobile and distribution</a
-          ><a href="#phase6">6 · A stable 1.0</a><a href="#spec">Specification and progress</a>
+          ><a href="#phase6">6 · 1.0 compatibility</a><a href="#spec">Specification and progress</a>
           <hr />
           <a href="lab.html">Try the demos ↗</a
           ><a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Specification ↗</a
@@ -165,15 +165,17 @@
             <a href="benchmarks.html">initial benchmarks</a> cover 20 implementations and four workloads.
           </p>
           <h2 id="phase1">1 · Standalone tools</h2>
-          <p class="phase active">In progress</p>
+          <p class="phase complete">Complete in Alpha 7</p>
           <p>
             <strong>Available</strong> — A single Linux command runs programs and tests, checks types and
             builds WebAssembly without Node.js. Input declarations give a command its help text and JSON
             Schema. The <a href="platforms.html">download</a> includes examples and license notices.
           </p>
           <p>
-            <strong>Next check</strong> — Rebuild and test distributions automatically. Confirm the packaged
-            tool on a second clean Linux distribution and document its prerequisites.
+            <strong>Verified on Linux x86-64</strong> — A clean Debian 13 rebuild matched the published
+            package byte for byte. The packaged CLI also passed the
+            <a href="https://github.com/yawarazad/yavr/actions/runs/50314187854">automated Ubuntu checks</a>
+            in both test jobs.
           </p>
           <h2 id="phase2">2 · Web and native</h2>
           <p class="phase active">In progress</p>
@@ -184,9 +186,10 @@
             interfaces still use platform code.
           </p>
           <p>
-            <strong>Next check</strong> — Run the same user-written tests on both targets with one command. If
-            an input gives two answers, report the exact example, location and results to the developer or AI
-            assistant. Extend the interface to more types only after errors and memory use are predictable.
+            <strong>Next check</strong> — Run the same user-written tests on both targets with
+            <a href="https://github.com/yawarazad/yavr/blob/main/spec/cross-target-tests.md">one command</a>.
+            If an input gives two answers, report the exact example, location and results to the developer or
+            AI assistant. Extend the interface to more types only after errors and memory use are predictable.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
           <p class="phase">Planned</p>
@@ -209,7 +212,7 @@
             permissions and native APIs. Test installs, updates, sleep and resume on real devices before
             listing a platform as supported.
           </p>
-          <h2 id="phase6">6 · A stable 1.0</h2>
+          <h2 id="phase6">6 · 1.0 compatibility</h2>
           <p class="phase">Planned</p>
           <p>
             Run public compatibility tests across the language, tools and standard library. Document

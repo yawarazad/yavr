@@ -9,7 +9,7 @@
 | Phase | Status | Exit condition |
 | --- | --- | --- |
 | 0 · Language foundations | Complete through Alpha 6 | One checked language works in a browser, in a terminal and as a Linux executable. |
-| 1 · Standalone tools | In progress | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
+| 1 · Standalone tools | Complete in Alpha 7 | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
 | 2 · Web and native | In progress | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Planned | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
@@ -32,7 +32,7 @@ Evidence includes the [Alpha 6 source](https://github.com/yawarazad/yavr/tree/dd
 - [x] Ship a single Linux executable for creating, running, inspecting, checking, testing and building programs. Check with Node.js absent from PATH.
 - [x] Give typed command inputs one definition for help, validation and a machine-readable schema. Preserve arguments in existing scripts.
 - [x] Provide a pinned build recipe, license notices, a download with a checksum and a clean-install check.
-- [ ] Verify installation on a second clean Linux distribution and automate standalone checks for each release.
+- [x] Verify installation on a second clean Linux distribution and automate standalone checks for each release.
 
 [Build from source](toolchain/build.py) · [Standalone smoke tests](toolchain/check.py) · [Packaged CLI tests](distribution.test.mjs) · [Linux download](https://yawarazad.github.io/yavr/platforms.html#install)
 
@@ -86,10 +86,10 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 - **Performance** · Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
 - **Simplicity** · Try the smallest readable example first. Every new feature needs a motivating program, a defined failure case and a test. Keep platform details in libraries where possible.
 
-## Next handoff
+## Current checkpoint and next steps
 
-**Current checkpoint** · Alpha 7, 18 December 2026. Standalone packaging tested on Debian 13 x86-64. The release tests exercise the extracted tool with an empty PATH and compare WebAssembly outputs with the source compiler. Run `node --test distribution.test.mjs targets.test.mjs` for the focused checks.
+**Verified** · Alpha 7, 18 December 2026. A clean rebuild on Debian 13 x86-64 reproduced the published Linux archive byte for byte. [GitHub Actions on Ubuntu 26.04.1](https://github.com/yawarazad/yavr/actions/runs/50314187854) passed all 188 Alpha 7 tests on both Node.js 22 and 24 with no skips. The release tests exercise the extracted tool with an empty PATH and compare WebAssembly outputs with the source compiler. Run `node --test distribution.test.mjs targets.test.mjs` for the focused checks.
 
-**Next implementation** · Confirm the second Linux install, then add cross-target testing to the existing test command. Start with [split.yavr](examples/portable/split.yavr). Use the existing tests, report the input that fails and prove the report can be replayed. Keep plain `yavr test` working for scripts outside the portable subset.
+**Next implementation** · Implement the [Phase 2 test proposal](spec/cross-target-tests.md) for the existing test command. Start with [split.yavr](examples/portable/split.yavr). Use the existing tests, report the input that fails and prove the report can be replayed. Keep plain `yavr test` working for scripts outside the portable subset.
 
 Each release should update this file, the [public roadmap](https://yawarazad.github.io/yavr/roadmap.html), the specification and the release notes in the same change. Include the commands and environment used for newly checked items. An item without a demonstrated result stays open.

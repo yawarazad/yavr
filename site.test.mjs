@@ -201,3 +201,34 @@ test("the benchmark page shows the processor and measured compiler version", () 
   assert.ok(sheet.includes(languages.YAVR.version.split(" / ")[0]));
   assert.ok(sheet.replace(/\s+/g, " ").includes(cpu));
 });
+
+test("the phase tracker and website agree on progress and the next proposal", () => {
+  const plan = readFileSync("ROADMAP.md", "utf8");
+  const roadmap = pages.get("roadmap.html");
+  const rows = [...plan.matchAll(/^\| (\d+) · (.*?) \| (.*?) \|/gm)];
+  assert.ok(rows.length >= 7);
+  for (const [, number, name, status] of rows) {
+    const section = roadmap
+      .split('id="phase' + number + '"')[1]
+      ?.split("<h2")[0];
+    assert.ok(section?.includes(name), name);
+    assert.ok(section.includes(">" + status + "</p>"), status);
+  }
+  assert.ok(roadmap.includes("spec/cross-target-tests.md"));
+  assert.ok(existsSync("spec/cross-target-tests.md"));
+});
+test("current specification examples execute or pass their named tests", () => {
+  const spec = readFileSync("SPEC.md", "utf8");
+  const snippets = [...spec.matchAll(/```yavr\n([\s\S]*?)\n```/g)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(
+    snippets.map((source) =>
+      execute(
+        { source, args: ["Ada"] },
+        /^test "/m.test(source) ? "test" : "run",
+      ).trimEnd(),
+    ),
+    ["Hello, world!", "PASS half a cent rounds up", "12", "lake", "Ada"],
+  );
+});

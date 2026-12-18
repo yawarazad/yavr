@@ -83,6 +83,8 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
+**Phases 0 and 1 are complete. Phase 2 is in progress.** Read the [development checklist](ROADMAP.md), [test proposal](spec/cross-target-tests.md) and [Alpha 7 verification results](https://github.com/yawarazad/yavr/actions/runs/50314187854).
+
 | Area | What works today | Next milestone |
 | --- | --- | --- |
 | Language | Inferred types, functions, modules, lists, matching, loops and tests | Records, maps, more numeric types and packages |
