@@ -3,7 +3,7 @@ const task = document.querySelector("#task"),
   body = document.querySelector("tbody"),
   hint = document.querySelector("#highlight");
 const labels = {
-  scores: "Generate 1,000,000 scores and sum those at least 40.",
+  bytes: "Generate 1,000,000 bytes and sum those with the high bit set.",
   recursion: "Compute Fibonacci(28) by direct recursion, without caching.",
   gcd: "Sum gcd(i, 65,535) for i from 1 through 50,000.",
   startup:
@@ -15,7 +15,7 @@ function make(tag, text) {
   return e;
 }
 try {
-  const data = await (await fetch("alpha3.json?v=alpha3")).json();
+  const data = await (await fetch("alpha4.json?v=alpha4")).json();
   function render() {
     const k = task.value;
     const rows = Object.entries(data.languages)
@@ -60,5 +60,5 @@ try {
 } catch {
   task.disabled = metric.disabled = true;
   hint.textContent =
-    "Offline view · Median scoring times. Download the raw data below for other workloads.";
+    "Offline view · Median byte filtering times. Download the raw data below for other workloads.";
 }

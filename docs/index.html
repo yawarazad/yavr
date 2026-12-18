@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>YAVR Programming Language — Compare, Test and Compile Code</title>
+    <title>YAVR Programming Language — Simple Scripts to Native Programs</title>
     <meta
       name="description"
-      content="Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser."
+      content="Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -14,26 +14,26 @@
     <meta name="author" content="Yawar Azad" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="YAVR" />
-    <meta property="og:title" content="YAVR Programming Language — Compare, Test and Compile Code" />
+    <meta property="og:title" content="YAVR Programming Language — Simple Scripts to Native Programs" />
     <meta property="og:url" content="https://yawarazad.github.io/yavr/" />
     <meta
       property="og:description"
-      content="Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser."
+      content="Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "YAVR Programming Language — Compare, Test and Compile Code",
+        "name": "YAVR Programming Language — Simple Scripts to Native Programs",
         "url": "https://yawarazad.github.io/yavr/",
-        "description": "Explore YAVR, an open-source programming language by Yawar Azad. Compare AI edits, catch missing cases and run typed programs in your browser.",
+        "description": "Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.3"
+          "version": "0.1.0-alpha.4"
         }
       }
     </script>
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.3</span> What’s new
+              ><span>v0.1.0-alpha.4</span> What’s new
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -142,10 +142,10 @@
                 <path d="M4 12h16M14 6l6 6-6 6" /></svg
             ></a>
             <h1>YAVR<span class="sr"> programming language</span></h1>
-            <p class="lead">An open-source programming language with code review built in.</p>
+            <p class="lead">A general-purpose language that starts with one line.</p>
             <p>
-              Compare a function with an edit from a teammate or an AI. See which inputs give different
-              answers and turn those cases into tests.
+              Write a script, test a change and build a native program. YAVR figures out the types as you
+              write. It’s open source and runs right here.
             </p>
             <div class="actions">
               <a href="docs.html" class="primary"
@@ -191,13 +191,16 @@
                   >
                     <path d="M14 2H5v20h14V7l-5-5v6h5M9 12h6m-6 4h4" /></svg
                   ><select id="examples" aria-label="Example">
-                    <option value="signal" selected>signal.yavr</option>
                     <option value="hello">hello.yavr</option>
-                    <option value="grade">grade.yavr</option>
-                    <option value="option">option.yavr</option>
-                    <option value="boundary">boundary.yavr</option>
+                    <option value="double" selected>double.yavr</option>
+                    <option value="greet">greet.yavr</option>
+                    <option value="cart">cart.yavr</option>
+                    <option value="light">light.yavr</option>
                     <option value="total">total.yavr</option>
-                    <option value="status">status.yavr</option>
+                    <option value="pages">pages.yavr</option>
+                    <option value="theme">theme.yavr</option>
+                    <option value="option">option.yavr</option>
+                    <option value="compass">compass.yavr</option>
                   </select>
                 </div>
                 <button data-copy="program" aria-label="Copy code" title="Copy code">
@@ -247,21 +250,18 @@
                   <pre id="highlighted" aria-hidden="true"></pre>
                   <textarea
                     aria-label="Edit YAVR code"
+                    autocomplete="off"
+                    autocorrect="off"
                     id="program"
                     autocapitalize="off"
                     spellcheck="false"
                     wrap="off"
                     maxlength="50000"
                   >
-enum Signal { Red, Green }
+fn double(n) = n * 2
 
-fn main() -&gt; Unit uses {ConsoleWrite} {
-    let light = Signal.Green
-    match light {
-        Signal.Red =&gt; { print(&quot;Stop&quot;) },
-        Signal.Green =&gt; { print(&quot;Go!&quot;) }
-    }
-}</textarea
+for n in [1, 2, 3]:
+    print n, &quot;doubled is&quot;, double(n)</textarea
                   >
                 </div>
               </div>
@@ -313,7 +313,35 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
       </div>
       <section class="wrap paths">
         <h2 class="sr">Explore YAVR</h2>
-        <a class="route" href="./#compare"
+        <a class="route" href="playground.html"
+          ><div class="pic">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="m4 6 6 6-6 6m9 0h7" />
+            </svg>
+          </div>
+          <h3>Start with one line</h3>
+          <p>Print a message, loop over a list or write a function. Try ten examples in the browser.</p>
+          <span
+            >Open the playground
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
+        ><a class="route" href="./#compare"
           ><div class="pic">
             <svg
               aria-hidden="true"
@@ -329,38 +357,10 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
               />
             </svg>
           </div>
-          <h3>Review a change</h3>
-          <p>Compare two functions across a range of inputs. Turn any difference into a test.</p>
+          <h3>Check an edit</h3>
+          <p>Run two versions of a function on the same inputs. Save a changed answer as a test.</p>
           <span
-            >Compare code
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-            >
-              <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
-        ><a class="route" href="match.html"
-          ><div class="pic">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-            >
-              <path d="M12 2 3 7v10l9 5 9-5V7l-9-5zM3 7l9 5 9-5m-9 5v10" />
-            </svg>
-          </div>
-          <h3>Handle every case</h3>
-          <p>Name the possible results with enums. The checker tells you if a branch is missing.</p>
-          <span
-            >Learn pattern matching
+            >Compare functions
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -385,8 +385,8 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
               <path d="M3 17a10 10 0 1 1 18 0M12 15l5-6M4 17h16" />
             </svg>
           </div>
-          <h3>Build a native binary</h3>
-          <p>Compile through C11. See how YAVR compares with 19 other languages on four workloads.</p>
+          <h3>Build a native program</h3>
+          <p>Compile the same script on Linux. Explore timings and source code for 20 languages.</p>
           <span
             >See benchmarks
             <svg
@@ -404,10 +404,10 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
       <section class="compare" id="compare">
         <div class="wrap">
           <div class="kicker">Interactive example</div>
-          <h2>Would a score of 40 still pass?</h2>
+          <h2>When does a new page start?</h2>
           <p>
-            A small edit removes the equals sign. YAVR checks every score from 0 to 100. You decide whether
-            the changed behavior is right.
+            A gallery fits ten images on a page. One version adds a blank page when the last row is full.
+            Compare both functions, or enter a function of your own.
           </p>
           <div class="pair">
             <label
@@ -417,9 +417,7 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
                 id="before"
                 aria-label="Original function"
               >
-fn passes(score: Int) -> Bool {
-    return score >= 40
-}</textarea
+fn pages(items) = (items + 9) / 10</textarea
               >
             </label>
             <label
@@ -429,11 +427,21 @@ fn passes(score: Int) -> Bool {
                 id="after"
                 aria-label="Proposed edit"
               >
-fn passes(score: Int) -> Bool {
-    return score > 40
-}</textarea
+fn pages(items) = items / 10 + 1</textarea
               >
             </label>
+          </div>
+          <div class="row selection">
+            <label
+              >Function
+              <input
+                id="func"
+                value="pages"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off" /></label
+            ><label>From <input type="number" id="lo" value="1" step="1" /></label
+            ><label>To <input id="hi" type="number" value="30" step="1" /></label>
           </div>
           <div class="row">
             <button class="primary" id="compareBtn">
@@ -450,17 +458,15 @@ fn passes(score: Int) -> Bool {
                   d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
                 />
               </svg>
-              Compare 101 scores</button
+              Compare</button
             ><button class="secondary" id="restore">Reset</button>
           </div>
-          <div id="comparison" aria-live="polite">
-            One score changes. The original accepts 40 and the edit rejects it.
-          </div>
+          <div id="comparison" aria-live="polite">The answers differ for 10, 20 and 30 images.</div>
           <div id="choice" hidden>
             <div class="row">
               <label
-                >Changed score
-                <select aria-label="Changed score" id="score"></select></label
+                >Changed input
+                <select aria-label="Changed input" id="changed"></select></label
               ><span id="question"></span>
             </div>
             <div class="row">
@@ -539,7 +545,7 @@ fn passes(score: Int) -> Bool {
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
-    <script type="module" src="play.mjs?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
+    <script type="module" src="play.mjs?v=alpha4"></script>
   </body>
 </html>

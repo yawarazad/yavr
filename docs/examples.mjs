@@ -1,37 +1,51 @@
 export const examples = {
-  signal: {
-    source:
-      'enum Signal { Red, Green }\n\nfn main() -> Unit uses {ConsoleWrite} {\n    let light = Signal.Green\n    match light {\n        Signal.Red => { print("Stop") },\n        Signal.Green => { print("Go!") }\n    }\n}',
-    mode: "run",
-  },
   hello: {
-    source:
-      'fn main() -> Unit uses {ConsoleWrite} {\n    print("Hello, YAVR!")\n}',
+    source: 'print "Hello, world!"',
     mode: "run",
   },
-  grade: {
+  double: {
     source:
-      'pub enum Grade { Pass, Fail }\npub enum ScoreError { OutOfRange }\n\npub fn grade(score: Int) -> Result<Grade, ScoreError> {\n    if score < 0 or score > 100 {\n        return Err(ScoreError.OutOfRange)\n    }\n    if score >= 40 {\n        return Ok(Grade.Pass)\n    }\n    return Ok(Grade.Fail)\n}\n\nfn describe(score: Int) -> Text {\n    match grade(score) {\n        Ok(g) => {\n            match g {\n                Grade.Pass => { return "Pass" },\n                Grade.Fail => { return "Fail" }\n            }\n        },\n        Err(e) => { return "Invalid" }\n    }\n}\n\ntest "boundary" {\n    assert describe(-1) == "Invalid"\n    assert describe(0) == "Fail"\n    assert describe(39) == "Fail"\n    assert describe(40) == "Pass"\n    assert describe(100) == "Pass"\n    assert describe(101) == "Invalid"\n}\n\nfn main() -> Unit uses {ConsoleWrite} {\n    print(describe(40))\n}',
+      'fn double(n) = n * 2\n\nfor n in [1, 2, 3]:\n    print n, "doubled is", double(n)',
+    mode: "run",
+  },
+  greet: {
+    source:
+      'fn greet(name):\n    print "Hello, " + name + "!"\n\ngreet("Ada")\ngreet("Sam")',
+    mode: "run",
+  },
+  cart: {
+    source:
+      'prices = [12, 5, 8]\nprint "Items", len(prices)\nprint "Total", sum(prices)',
+    mode: "run",
+  },
+  light: {
+    source:
+      'hour = 14\n\nif hour >= 6 and hour < 18:\n    print "Day"\nelse:\n    print "Night"',
+    mode: "run",
+  },
+  total: {
+    source:
+      'fn total(values):\n    result = 0\n    for value in values:\n        result += value\n    return result\n\nprint total([10, 20, 30])\n\ntest "sum":\n    assert total([]) == 0\n    assert total([1, 2, 3]) == 6',
+    mode: "run",
+  },
+  pages: {
+    source:
+      'fn pages(items) = (items + 9) / 10\n\nprint pages(23)\n\ntest "full page":\n    assert pages(10) == 1\n\ntest "next page":\n    assert pages(11) == 2',
+    mode: "run",
+  },
+  theme: {
+    source:
+      'enum Theme { Light, Dark }\n\ntheme = Theme.Dark\nmatch theme {\n    Theme.Light => { print "Sun" },\n    Theme.Dark => { print "Moon" }\n}',
     mode: "run",
   },
   option: {
     source:
-      'fn first(items: List<Text>) -> Text {\n    match items.get(0) {\n        Some(item) => { return item },\n        None => { return "Empty" }\n    }\n}\n\nfn main() -> Unit uses {ConsoleWrite} {\n    print(first(["Jammu", "Srinagar"]))\n    print(first([]))\n}\n\ntest "empty lists are safe" {\n    assert first([]) == "Empty"\n}',
+      'fn first(items: List<Text>):\n    match items.get(0) {\n        Some(item) => { return item },\n        None => { return "Empty" }\n    }\n\nprint first(["apple", "pear"])\nprint first([])\n\ntest "empty list":\n    assert first([]) == "Empty"',
     mode: "run",
   },
-  boundary: {
+  compass: {
     source:
-      'fn passes(score: Int) -> Bool {\n    return score >= 40\n}\n\ntest "40 passes" {\n    assert passes(40)\n}\ntest "39 fails" {\n    assert not passes(39)\n}',
-    mode: "test",
-  },
-  total: {
-    source:
-      'fn total(values: List<Int>) -> Int {\n    var n = 0\n    for value in values {\n        n = n + value\n    }\n    return n\n}\n\ntest "sum" {\n    assert total([]) == 0\n    assert total([1, 2, 3]) == 6\n}',
-    mode: "test",
-  },
-  status: {
-    source:
-      'enum Status { Waiting, Ready }\n\nfn message(status: Status) -> Text {\n    match status {\n        Status.Waiting => { return "Please wait" },\n        Status.Ready => { return "Welcome!" }\n    }\n}\n\nfn main() -> Unit uses {ConsoleWrite} {\n    print(message(Status.Ready))\n}',
+      'enum Direction { North, East, South, West }\n\nfn direction(degrees: Int) -> Result<Direction, Text>:\n    if degrees == 0:\n        return Ok(Direction.North)\n    if degrees == 90:\n        return Ok(Direction.East)\n    if degrees == 180:\n        return Ok(Direction.South)\n    if degrees == 270:\n        return Ok(Direction.West)\n    return Err("Unknown heading")\n\nfn describe(degrees):\n    match direction(degrees) {\n        Ok(d) => {\n            match d {\n                Direction.North => { return "N" },\n                Direction.East => { return "E" },\n                Direction.South => { return "S" },\n                Direction.West => { return "W" }\n            }\n        },\n        Err(reason) => { return reason }\n    }\n\nprint describe(90)\n\ntest "compass":\n    assert describe(0) == "N"\n    assert describe(90) == "E"\n    assert describe(180) == "S"\n    assert describe(270) == "W"\n    assert describe(45) == "Unknown heading"',
     mode: "run",
   },
 };

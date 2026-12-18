@@ -6,7 +6,7 @@ character(40) :: arg
 call get_command_argument(1,arg)
 read(arg,*) n
 t=0
-if (n<40) then
+if (n<32) then
  t=fib(n)
 else if(n<100000) then
  do i=0,n-1
@@ -14,8 +14,8 @@ else if(n<100000) then
  end do
 else
  do i=0,n-1
-  x=mod(i*73+19,101_int64)
-  if(x>=40)t=t+x
+  x=mod(i*73+19,256_int64)
+  if(x>=128)t=t+x
  end do
 end if
 print '(i0)',t

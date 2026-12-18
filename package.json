@@ -1,6 +1,6 @@
 {
   "name": "yavr-preview",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "private": true,
   "type": "module",
   "bin": {
@@ -10,7 +10,7 @@
     "test": "node --test"
   },
   "license": "Apache-2.0",
-  "description": "Compare small programs, find changed inputs, and generate regression tests.",
+  "description": "A general-purpose programming language with simple scripts, type inference and native compilation.",
   "repository": "github:yawarazad/yavr",
   "homepage": "https://yawarazad.github.io/yavr/",
   "author": "Yawar Azad"

@@ -1,4 +1,4 @@
-// Experimental lowering of checked list-free programs to C11 + overflow builtins.
+// Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
 import {
   mkdtempSync,
@@ -10,12 +10,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { variants } from "./docs/check.mjs?v=alpha3";
+import { variants } from "./docs/check.mjs?v=alpha4";
 import { prepare } from "./docs/yavr.mjs";
 
 const prelude = String.raw`
 #include <stdlib.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <errno.h>
@@ -23,6 +24,48 @@ const prelude = String.raw`
 static void fault(int line, const char *message) {
   fprintf(stderr,"line %d: %s\n",line,message);
   exit(3);
+}
+// Immutable lists and joined strings live until the process exits.
+// Bound the entire arena, including bookkeeping, so loops fail predictably.
+typedef struct allocation {
+  struct allocation *prev;
+  max_align_t data[];
+} allocation;
+static allocation *allocations;
+static size_t remaining=64*1024*1024;
+static void release_all(void) {
+  while(allocations) {
+    allocation *old=allocations;
+    allocations=old->prev;
+    free(old);
+  }
+}
+static void *allocate(size_t bytes, int line) {
+  if (remaining<sizeof(allocation) || bytes>remaining-sizeof(allocation))
+    fault(line,"Allocation limit exceeded");
+  if (!allocations && atexit(release_all)) fault(line,"Cannot register cleanup");
+  remaining-=sizeof(allocation)+bytes;
+  allocation *block=malloc(sizeof(allocation)+bytes);
+  if(!block) fault(line,"Allocation failed");
+  block->prev=allocations;
+  allocations=block;
+  return block->data;
+}
+static int64_t text_len(const char *text,int units) {
+  int64_t n=0;
+  for(const unsigned char *p=(const unsigned char*)text;*p;p++) {
+    if((*p&192)!=128) ++n;
+    if(units && *p>=240) ++n;
+  }
+  return n;
+}
+static const char *join_text(const char *a,const char *b,int line) {
+  if(text_len(a,1)+text_len(b,1)>50000) fault(line,"Text limit exceeded");
+  size_t x=strlen(a),y=strlen(b);
+  char *p=allocate(x+y+1,line);
+  memcpy(p,a,x);
+  memcpy(p+x,b,y+1);
+  return p;
 }
 static int64_t add(int64_t a,int64_t b,int l) {
   int64_t r; if(__builtin_add_overflow(a,b,&r)) fault(l,"Integer overflow"); return r;
@@ -56,9 +99,17 @@ export function emitC(source, entry = "main") {
     if (t === "Text") return "const char*";
     if (["Int", "Bool", "Unit"].includes(t) || enums.has(t)) return "int64_t";
     if (types.has(t)) return types.get(t);
+    if (t.startsWith("List<")) {
+      const item = ctype(t.slice(5, -1));
+      const name = "Y" + types.size;
+      types.set(t, name);
+      declarations.push(
+        "typedef struct { int64_t length; " + item + " *items; } " + name + ";",
+      );
+      return name;
+    }
     const cases = variants(t, enums);
-    if (!cases)
-      abort("Native builds do not support lists. Use the interpreter.");
+    if (!cases) abort("Unsupported type " + t);
     const fields = [...cases]
       .filter(([, payload]) => payload)
       .map(([tag, type]) => ctype(type) + " p_" + tag + ";");
@@ -75,7 +126,29 @@ export function emitC(source, entry = "main") {
   }
   const caseNumber = (type, tag) =>
     [...variants(type, enums).keys()].indexOf(tag);
+  const listEquality = new Set();
   function equal(t, a, b) {
+    if (t.startsWith("List<")) {
+      const type = ctype(t),
+        fn = "eq_" + type;
+      if (!listEquality.has(type)) {
+        const test = equal(t.slice(5, -1), "a.items[i]", "b.items[i]");
+        declarations.push(
+          "static int " +
+            fn +
+            "(" +
+            type +
+            " a," +
+            type +
+            " b) {" +
+            "if(a.length!=b.length)return 0; for(int64_t i=0;i<a.length;i++){if(!(" +
+            test +
+            "))return 0;} return 1;}",
+        );
+        listEquality.add(type);
+      }
+      return fn + "(" + a + "," + b + ")";
+    }
     if (t === "Text") return "(strcmp(" + a + "," + b + ")==0)";
     const cases = variants(t, enums);
     if (!cases || enums.has(t)) return "(" + a + "==" + b + ")";
@@ -123,6 +196,41 @@ export function emitC(source, entry = "main") {
     emit(ctype(t) + " " + name + " = " + rhs + ";");
     return name;
   }
+  function display(t, v) {
+    if (t === "Text") emit("fputs(" + v + ",stdout);");
+    else if (t === "Bool") emit("fputs(" + v + ' ? "true" : "false",stdout);');
+    else if (t === "Int") emit('printf("%" PRId64,(int64_t)(' + v + "));");
+    else if (t.startsWith("List<")) {
+      const i = "i" + uid++;
+      emit(
+        "putchar('['); for(int64_t " +
+          i +
+          "=0;" +
+          i +
+          "<" +
+          v +
+          ".length;++" +
+          i +
+          "){",
+      );
+      emit("if(" + i + ')fputs(", ",stdout);');
+      display(t.slice(5, -1), v + ".items[" + i + "]");
+      emit("} putchar(']');");
+    } else {
+      const subject = enums.has(t) ? v : v + ".tag";
+      emit("switch(" + subject + "){");
+      for (const [tag, payload] of variants(t, enums)) {
+        emit("case " + caseNumber(t, tag) + ': { fputs("' + tag + '",stdout);');
+        if (payload) {
+          emit("putchar('(');");
+          display(payload, v + ".data.p_" + tag);
+          emit("putchar(')');");
+        }
+        emit("break; }");
+      }
+      emit("}");
+    }
+  }
   function expr(n) {
     const { op, loc, t } = n;
     if (n.tag) {
@@ -133,15 +241,97 @@ export function emitC(source, entry = "main") {
         : "";
       return temp(t, "(" + ctype(t) + "){.tag = " + id + payload + "}");
     }
-    if (n.list || n.get)
-      abort(
-        "Lists are interpreter-only. Use for i in range(n) for a native loop.",
-        loc,
+    if (n.list) {
+      const v = temp(
+        t,
+        "(" + ctype(t) + "){.length=" + n.list.length + ",.items=NULL}",
       );
+      if (n.list.length)
+        emit(
+          v +
+            ".items=allocate(" +
+            n.list.length +
+            "*sizeof(*" +
+            v +
+            ".items)," +
+            loc.line +
+            ");",
+        );
+      n.list.forEach((node, i) => {
+        const item = expr(node);
+        emit(v + ".items[" + i + "]=" + item + ";");
+      });
+      return v;
+    }
+    if (n.get) {
+      const list = expr(n.get),
+        i = temp("Int", expr(n.index));
+      const v = temp(
+        t,
+        "(" + ctype(t) + "){.tag=" + caseNumber(t, "None") + "}",
+      );
+      emit(
+        "if(" +
+          i +
+          ">=0 && " +
+          i +
+          "<" +
+          list +
+          ".length){" +
+          v +
+          ".tag=" +
+          caseNumber(t, "Some") +
+          ";" +
+          v +
+          ".data.p_Some=" +
+          list +
+          ".items[" +
+          i +
+          "];}",
+      );
+      return v;
+    }
+    if (n.builtin) {
+      const arg = n.args[0],
+        v = expr(arg);
+      if (n.builtin === "len")
+        return temp(
+          "Int",
+          arg.t === "Text" ? "text_len(" + v + ",0)" : v + ".length",
+        );
+      const sum = temp("Int", "0"),
+        i = "i" + uid++;
+      emit(
+        "for(int64_t " +
+          i +
+          "=0;" +
+          i +
+          "<" +
+          v +
+          ".length;++" +
+          i +
+          ") " +
+          sum +
+          "=add(" +
+          sum +
+          "," +
+          v +
+          ".items[" +
+          i +
+          "]," +
+          loc.line +
+          ");",
+      );
+      return sum;
+    }
     if (n.args) {
       const args = n.args.map(expr);
       if (n.name === "print") {
-        emit("puts(" + args[0] + ");");
+        args.forEach((v, i) => {
+          if (i) emit("putchar(' ');");
+          display(n.args[i].t, v);
+        });
+        emit("putchar(10);");
         return "0";
       }
       return temp(
@@ -178,6 +368,8 @@ export function emitC(source, entry = "main") {
       return v;
     }
     const b = expr(n.b);
+    if (op === "+" && t === "Text")
+      return temp(t, "join_text(" + a + "," + b + "," + loc.line + ")");
     const helper = {
       "+": "add",
       "-": "sub",
@@ -192,8 +384,6 @@ export function emitC(source, entry = "main") {
   }
   function block(body) {
     for (const s of body) {
-      if (s.kind === "for" && !s.range)
-        abort("Use for i in range(n) in native builds", s.loc);
       const v = "v_" + s.name;
       const val = s.range
         ? temp("Int", expr(s.x.args[0]))
@@ -244,6 +434,34 @@ export function emitC(source, entry = "main") {
           emit("}");
           break;
         case "for":
+          if (!s.range) {
+            const items = temp(s.x.t, val),
+              i = "i" + uid++;
+            emit(
+              "for(int64_t " +
+                i +
+                "=0;" +
+                i +
+                "<" +
+                items +
+                ".length;++" +
+                i +
+                "){",
+            );
+            emit(
+              ctype(s.x.t.slice(5, -1)) +
+                " " +
+                v +
+                "=" +
+                items +
+                ".items[" +
+                i +
+                "];",
+            );
+            block(s.body);
+            emit("}");
+            break;
+          }
           emit(
             "for(int64_t " + v + "=0; " + v + "<" + val + "; ++" + v + ") {",
           );

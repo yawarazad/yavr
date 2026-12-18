@@ -1,0 +1,6 @@
+hour = 14
+
+if hour >= 6 and hour < 18:
+    print "Day"
+else:
+    print "Night"

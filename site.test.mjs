@@ -69,13 +69,16 @@ test("every internal link, section, playground hash and page asset exists", () =
 
 test("playground uses the CLI examples verbatim and they run in their default modes", () => {
   const expected = {
-    hello: "Hello, YAVR!",
-    signal: "Go!",
-    grade: "Pass",
-    option: "Jammu\nEmpty",
-    boundary: "PASS 40 passes\nPASS 39 fails",
-    total: "PASS sum",
-    status: "Welcome!",
+    hello:"Hello, world!",
+    double: "1 doubled is 2\n2 doubled is 4\n3 doubled is 6",
+    greet:"Hello, Ada!\nHello, Sam!",
+    cart:"Items 3\nTotal 25",
+    light:"Day",
+    total:"60",
+    pages:"3",
+    theme:"Moon",
+    option:"apple\nEmpty",
+    compass:"E",
   };
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(expected).sort());
   for (const [name, { source, mode }] of Object.entries(examples)) {
@@ -90,7 +93,7 @@ test("playground uses the CLI examples verbatim and they run in their default mo
 });
 
 test("benchmark table is available without script and matches the recorded trials", () => {
-  const { languages, trials, cases } = JSON.parse(read("alpha3.json"));
+  const { languages, trials, cases } = JSON.parse(read("alpha4.json"));
   const sheet = pages.get("benchmarks.html");
   const names = [...sheet.matchAll(/<summary>(.*?)<\/summary>/g)].map(
     (m) => m[1],
@@ -99,7 +102,7 @@ test("benchmark table is available without script and matches the recorded trial
   assert.deepEqual(
     names,
     Object.keys(languages).sort(
-      (a, b) => languages[a].median_ms.scores - languages[b].median_ms.scores,
+      (a, b) => languages[a].median_ms.bytes - languages[b].median_ms.bytes,
     ),
   );
   assert.equal(trials, 30);
@@ -114,7 +117,7 @@ test("benchmark table is available without script and matches the recorded trial
       assert.ok(Math.abs(samples[28] / 1e6 - row.p95_ms[task]) < 0.000501);
     }
     assert.ok(
-      sheet.includes("<td>" + row.median_ms.scores.toFixed(3) + "</td>"),
+      sheet.includes("<td>" + row.median_ms.bytes.toFixed(3) + "</td>"),
     );
   }
 });

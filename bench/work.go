@@ -19,7 +19,7 @@ func gcd(a, b int64) int64 {
 	return gcd(b, a%b)
 }
 func work(n int64) int64 {
-	if n < 40 {
+	if n < 32 {
 		return fib(n)
 	}
 	var t int64
@@ -29,8 +29,8 @@ func work(n int64) int64 {
 		}
 	} else {
 		for i := int64(0); i < n; i++ {
-			x := (i*73 + 19) % 101
-			if x >= 40 {
+			x := (i*73 + 19) % 256
+			if x >= 128 {
 				t += x
 			}
 		}

@@ -39,19 +39,19 @@ TOOLS = {
     'Fortran': ('gfortran --version', 'gfortran -O3 -o fortran work.f90', './fortran'),
     'Zig': ('zig version', 'zig build-exe -O ReleaseFast work.zig -femit-bin=zigapp', './zigapp')
 }
-CASES = {'startup': 8, 'recursion': 28, 'gcd': 50000, 'scores': 1000000}
+CASES = {'startup': 8, 'recursion': 28, 'gcd': 50000, 'bytes': 1000000}
 
 def reference(n):
-    if n < 40:
+    if n < 32:
         a,b = 0,1
         for _ in range(n):
             a,b = b,a+b
         return a
     if n < 100000:
         return sum(math.gcd(i,65535) for i in range(1,n+1))
-    # Every cycle of 101 visits each possible score once.
-    cycles, tail = divmod(n,101)
-    return cycles*sum(range(40,101)) + sum(x for i in range(tail) if (x:=(73*i+19)%101) >= 40)
+    # Every cycle of 256 visits each possible byte once.
+    cycles, tail = divmod(n,256)
+    return cycles*sum(range(128,256)) + sum(x for i in range(tail) if (x:=(73*i+19)%256) >= 128)
 
 def command(s,folder,timeout=180):
     p = subprocess.run(shlex.split(s),cwd=folder,text=True,stdout=subprocess.PIPE,
@@ -80,7 +80,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         temp=Path(d)
         files=[p for p in HERE.iterdir() if p.is_file() and p.suffix not in ('.md','.json')]
-        files+=[ROOT/x for x in ['yavr','package.json','native.mjs','docs/check.mjs','docs/yavr.mjs']]
+        files+=[ROOT/x for x in ['yavr','package.json','native.mjs','docs/check.mjs','docs/infer.mjs','docs/yavr.mjs']]
         for p in files:
             dest=temp/(p.name if p.parent==HERE else p.relative_to(ROOT))
             dest.parent.mkdir(exist_ok=True)

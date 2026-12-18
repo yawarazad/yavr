@@ -10,33 +10,38 @@ const read = (name) => readFileSync(name, "utf8");
 const before = read("examples/review/before.yavr");
 const after = read("examples/review/after.yavr");
 test("exact changed input and a regression test for each choice", () => {
-  const result = compare(before, after, "passes", 0, 100);
-  assert.equal(result.checked, 101);
+  const result = compare(before, after, "pages", 1, 30);
+  assert.equal(result.checked, 30);
   assert.deepEqual(result.changes, [
-    { input: 40, before: "true", after: "false" },
+    { input: 10, before: "1", after: "2" },
+    { input: 20, before: "2", after: "3" },
+    { input: 30, before: "3", after: "4" },
   ]);
   for (const side of ["before", "after"]) {
-    const t = regression("passes", result.changes[0], side);
+    const t = regression("pages", result.changes[0], side);
     const [pass, fail] = side === "after" ? [after, before] : [before, after];
     assert.match(execute(pass + t, "test"), /^PASS/);
     assert.throws(() => execute(fail + t, "test"), { code: "T001" });
   }
 });
 test("empty difference is scoped to the selected range", () => {
-  assert.deepEqual(compare(before, after, "passes", 41, 60).changes, []);
+  assert.deepEqual(compare(before, after, "pages", 11, 19).changes, []);
 });
 test("comparison limits and effect boundaries", () => {
   assert.throws(
-    () => compare(before, after, "passes", 0, 1001),
+    () => compare(before, after, "pages", 1, 1002),
     /range|integers/,
   );
-  assert.throws(() => compare(before, after, "passes", 20, 10), /integers/);
+  assert.throws(() => compare(before, after, "pages", 20, 10), /integers/);
   assert.throws(
     () =>
       compare(
         before,
-        before.replace("Bool", "Bool uses {ConsoleWrite}"),
-        "passes",
+        before.replace(
+          "fn pages(items)",
+          "fn pages(items) uses {ConsoleWrite}",
+        ),
+        "pages",
         0,
         4,
       ),
@@ -79,7 +84,7 @@ for (const [label, source, code] of [
   ["invalid main", "fn main(x: Int) -> Unit {}", "E102"],
 ])
   test(label, () => assert.throws(() => execute(source, "check"), { code }));
-test("native subset rejects lists", () =>
+test("CLI entry requires one integer, even when lists work internally", () =>
   assert.throws(() => emitC(read("examples/total.yavr"), "total"), {
     code: "E201",
   }));
@@ -96,15 +101,15 @@ test("native and interpreter agree on scalar calls, ranges and recursive math", 
   const work = compile(source, "work");
   for (const n of [0, 1, 10, 12, 40, 51, 75, 110])
     assert.equal(work(n).stdout, prepare(source).invoke("work", n) + "\n");
-  assert.equal(work(1000000).stdout, "42277223\n");
+  assert.equal(work(1000000).stdout, "95749328\n");
   for (const [n, answer] of [
-    [39, "false"],
-    [40, "true"],
+    [10, "1"],
+    [11, "2"],
   ])
-    assert.equal(compile(before, "passes")(n).stdout, answer + "\n");
+    assert.equal(compile(before, "pages")(n).stdout, answer + "\n");
   const hello = read("examples/hello.yavr").replace(
-    "Hello, YAVR!",
-    "Hello, जम्मू!",
+    "Hello, world!",
+    "こんにちは！",
   );
   assert.equal(compile(hello, "main")().stdout, execute(hello));
   const quotient = compile(

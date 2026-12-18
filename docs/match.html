@@ -6,7 +6,7 @@
     <title>Enums and Pattern Matching in YAVR — Option and Result</title>
     <meta
       name="description"
-      content="Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples."
+      content="Use YAVR enums and pattern matching to switch themes, read a list safely and return an error from a function."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/match.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/match.html" />
     <meta
       property="og:description"
-      content="Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples."
+      content="Use YAVR enums and pattern matching to switch themes, read a list safely and return an error from a function."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "name": "Enums and Pattern Matching in YAVR — Option and Result",
         "url": "https://yawarazad.github.io/yavr/match.html",
-        "description": "Learn how YAVR checks exhaustive matches. Use enums, safe list access with Option, and explicit errors with Result in runnable examples.",
+        "description": "Use YAVR enums and pattern matching to switch themes, read a list safely and return an error from a function.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -137,9 +137,8 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#enum">Declare an enum</a><a href="#missing">Missing cases</a
-          ><a href="#option">Option and lists</a><a href="#result">Result and errors</a
-          ><a href="#run">Run the tests</a>
+          <a href="#enum">Themes</a><a href="#missing">Missing cases</a><a href="#option">Safe list access</a
+          ><a href="#result">Errors with Result</a><a href="#run">Run the example</a>
           <hr />
           <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
           ><a href="playground.html"
@@ -158,104 +157,78 @@
         </aside>
         <article class="prose">
           <div class="crumb"><a href="./">YAVR</a> / Pattern matching</div>
-          <h1>Enums and pattern matching</h1>
+          <h1>Handle different outcomes</h1>
           <p>
-            A score can pass or fail. An invalid score is a different outcome. YAVR lets you describe those
-            possibilities in a type and checks whether every case is handled.
+            Most scripts only need <code>if</code> and <code>else</code>. When a value has several named
+            possibilities, <code>match</code> can check that you’ve handled them all.
           </p>
-          <h2 id="enum">Give each outcome a name</h2>
+          <h2 id="enum">Switch themes</h2>
           <p>
-            An enum lists its possible values. A <code>match</code> runs the branch for the value it receives.
-            It evaluates the input once, and only the chosen branch runs.
+            An enum lists a fixed set of choices. The program below displays a different icon name for each
+            theme.
           </p>
-          <pre><code>enum Signal { Red, Green }
+          <pre><code>enum Theme { Light, Dark }
 
-fn main() -&gt; Unit uses {ConsoleWrite} {
-    let light = Signal.Green
-    match light {
-        Signal.Red =&gt; { print(&quot;Stop&quot;) },
-        Signal.Green =&gt; { print(&quot;Go!&quot;) }
-    }
+theme = Theme.Dark
+match theme {
+    Theme.Light =&gt; { print &quot;Sun&quot; },
+    Theme.Dark =&gt; { print &quot;Moon&quot; }
 }</code></pre>
-          <a href="playground.html#signal">Run the signal example →</a>
-          <h2 id="missing">Find a missing case</h2>
+          <a href="playground.html#theme">Try switching themes →</a>
+          <h2 id="missing">Catch a missing case</h2>
           <p>
-            Add <code>Amber</code> to the enum. Check the program again. YAVR reports <code>E104</code> and
-            points to the incomplete match, even before an amber signal appears.
+            Add <code>Auto</code> after <code>Dark</code> in the enum. Press Run. The checker reports
+            <code>E104</code> and names <code>Theme.Auto</code>. Insert this line before the last branch.
           </p>
-          <pre><code>E104  Missing case: Signal.Amber</code></pre>
-          <p>Insert this branch before the last one. Every case must appear exactly once.</p>
-          <pre><code>Signal.Amber =&gt; { print(&quot;Wait&quot;) },</code></pre>
-          <h2 id="option">Read a list safely with Option</h2>
+          <pre><code>Theme.Auto =&gt; { print &quot;System&quot; },</code></pre>
+          <h2 id="option">Read a list safely</h2>
           <p>
-            A list’s <code>get</code> operation returns <code>Some(value)</code> for a valid position and
-            <code>None</code> for a negative or out-of-bounds index. Lists currently require the interpreter.
+            <code>items.get(0)</code> asks for the first item. The answer is <code>Some(item)</code> if the
+            position exists or <code>None</code> if the index is negative or outside the list. These are the
+            two cases of <code>Option</code>.
           </p>
-          <pre><code>fn first(items: List&lt;Text&gt;) -&gt; Text {
+          <pre><code>fn first(items: List&lt;Text&gt;):
     match items.get(0) {
         Some(item) =&gt; { return item },
         None =&gt; { return &quot;Empty&quot; }
     }
-}
 
-fn main() -&gt; Unit uses {ConsoleWrite} {
-    print(first([&quot;Jammu&quot;, &quot;Srinagar&quot;]))
-    print(first([]))
-}
+print first([&quot;apple&quot;, &quot;pear&quot;])
+print first([])
 
-test &quot;empty lists are safe&quot; {
-    assert first([]) == &quot;Empty&quot;
-}</code></pre>
+test &quot;empty list&quot;:
+    assert first([]) == &quot;Empty&quot;</code></pre>
           <a href="playground.html#option">Try an empty list →</a>
-          <h2 id="result">Keep failure explicit with Result</h2>
+          <h2 id="result">Explain an error</h2>
           <p>
-            The first type in <code>Result&lt;Grade, ScoreError&gt;</code> describes a successful answer. The
-            second describes an error. An <code>Ok</code> carries the grade. An <code>Err</code> carries the
-            reason the function could not grade the input.
+            A compass with four headings only accepts four angles. A <code>Result</code> lets the function
+            return a direction when it recognizes the angle and explain why other values failed.
           </p>
-          <pre><code>pub enum Grade { Pass, Fail }
-pub enum ScoreError { OutOfRange }
+          <pre><code>enum Direction { North, East, South, West }
 
-pub fn grade(score: Int) -&gt; Result&lt;Grade, ScoreError&gt; {
-    if score &lt; 0 or score &gt; 100 {
-        return Err(ScoreError.OutOfRange)
-    }
-    if score &gt;= 40 {
-        return Ok(Grade.Pass)
-    }
-    return Ok(Grade.Fail)
-}
-
-fn describe(score: Int) -&gt; Text {
-    match grade(score) {
-        Ok(g) =&gt; {
-            match g {
-                Grade.Pass =&gt; { return &quot;Pass&quot; },
-                Grade.Fail =&gt; { return &quot;Fail&quot; }
-            }
-        },
-        Err(e) =&gt; { return &quot;Invalid&quot; }
-    }
-}</code></pre>
+fn direction(degrees: Int) -&gt; Result&lt;Direction, Text&gt;:
+    if degrees == 0:
+        return Ok(Direction.North)
+    if degrees == 90:
+        return Ok(Direction.East)
+    if degrees == 180:
+        return Ok(Direction.South)
+    if degrees == 270:
+        return Ok(Direction.West)
+    return Err(&quot;Unknown heading&quot;)</code></pre>
           <p>
-            With a return type or a binding annotation, the checker can infer the missing half of an
-            <code>Ok</code> or <code>Err</code>. For example,
-            <code>let answer: Result&lt;Int, Text&gt; = Ok(42)</code> is valid. A standalone
-            <code>let answer = Ok(42)</code> needs a type annotation.
+            <code>Ok</code> carries a direction. <code>Err</code> carries a message. The explicit return type
+            tells YAVR the types of both cases. The complete example includes a second function that turns
+            either answer into text.
           </p>
-          <h2 id="run">Check the boundaries</h2>
-          <p>
-            The complete grading example includes tests for negative numbers, the pass mark and the upper
-            limit. Try adding a review grade and follow the diagnostic.
-          </p>
-          <pre><code>node yavr test examples/grade.yavr
-node yavr build examples/grade.yavr --entry describe -o describe
-./describe 101</code></pre>
-          <p>
-            The native program prints <code>Invalid</code>. It prints <code>Fail</code> for 39 and
-            <code>Pass</code> for 40.
-          </p>
-          <a href="playground.html#grade">Open the full grading program →</a>
+          <h2 id="run">Run the example</h2>
+          <pre>
+node yavr examples/compass.yavr
+node yavr test examples/compass.yavr
+node yavr call examples/compass.yavr describe 45</pre
+          >
+          <p>The last command prints <code>Unknown heading</code>. Try 270 to get <code>W</code>.</p>
+          <a href="playground.html#compass">Open the full compass program →</a>
         </article>
       </div>
     </main>
@@ -283,6 +256,6 @@ node yavr build examples/grade.yavr --entry describe -o describe
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
   </body>
 </html>

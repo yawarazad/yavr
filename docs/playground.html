@@ -6,7 +6,7 @@
     <title>YAVR Playground — Run and Test Code Online</title>
     <meta
       name="description"
-      content="Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Explore ten runnable examples, check types and run regression tests without installing tools."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/playground.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/playground.html" />
     <meta
       property="og:description"
-      content="Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Explore ten runnable examples, check types and run regression tests without installing tools."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": "YAVR Playground — Run and Test Code Online",
         "url": "https://yawarazad.github.io/yavr/playground.html",
-        "description": "Edit and execute YAVR programs in your browser. Explore seven runnable examples, check types and run regression tests without installing tools.",
+        "description": "Edit and execute YAVR programs in your browser. Explore ten runnable examples, check types and run regression tests without installing tools.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -154,13 +154,16 @@
                 >
                   <path d="M14 2H5v20h14V7l-5-5v6h5M9 12h6m-6 4h4" /></svg
                 ><select id="examples" aria-label="Example">
-                  <option value="signal">signal.yavr</option>
                   <option value="hello" selected>hello.yavr</option>
-                  <option value="grade">grade.yavr</option>
-                  <option value="option">option.yavr</option>
-                  <option value="boundary">boundary.yavr</option>
+                  <option value="double">double.yavr</option>
+                  <option value="greet">greet.yavr</option>
+                  <option value="cart">cart.yavr</option>
+                  <option value="light">light.yavr</option>
                   <option value="total">total.yavr</option>
-                  <option value="status">status.yavr</option>
+                  <option value="pages">pages.yavr</option>
+                  <option value="theme">theme.yavr</option>
+                  <option value="option">option.yavr</option>
+                  <option value="compass">compass.yavr</option>
                 </select>
               </div>
               <button data-copy="program" aria-label="Copy code" title="Copy code">
@@ -210,15 +213,15 @@
                 <pre id="highlighted" aria-hidden="true"></pre>
                 <textarea
                   aria-label="Edit YAVR code"
+                  autocomplete="off"
+                  autocorrect="off"
                   id="program"
                   autocapitalize="off"
                   spellcheck="false"
                   wrap="off"
                   maxlength="50000"
                 >
-fn main() -&gt; Unit uses {ConsoleWrite} {
-    print(&quot;Hello, YAVR!&quot;)
-}</textarea
+print &quot;Hello, world!&quot;</textarea
                 >
               </div>
             </div>
@@ -251,11 +254,13 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
           </section>
           <aside>
             <h2>Try an example</h2>
-            <a href="#signal">Match a traffic signal</a><a href="#grade">Handle invalid scores</a
-            ><a href="#option">Read from an empty list</a><a href="#boundary">Test a passing score</a
-            ><a href="#total">Add a list of numbers</a>
+            <a href="#hello">Say hello</a><a href="#double">Double numbers</a><a href="#greet">Join text</a
+            ><a href="#cart">Add prices</a><a href="#light">Choose day or night</a
+            ><a href="#total">Loop over a list</a><a href="#pages">Count pages</a
+            ><a href="#theme">Switch themes</a><a href="#option">Handle an empty list</a
+            ><a href="#compass">Name a direction</a>
             <h2>Editor tips</h2>
-            <p>Use the menu above the output to switch between running, testing and type checking.</p>
+            <p>Use the output menu to run tests or check types. Choose the pages example to try both.</p>
             <p>
               Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run. Switching examples keeps your
               edits in this tab until you reload.
@@ -301,7 +306,7 @@ fn main() -&gt; Unit uses {ConsoleWrite} {
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
-    <script type="module" src="play.mjs?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
+    <script type="module" src="play.mjs?v=alpha4"></script>
   </body>
 </html>

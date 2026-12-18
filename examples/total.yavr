@@ -1,12 +1,11 @@
-fn total(values: List<Int>) -> Int {
-    var n = 0
-    for value in values {
-        n = n + value
-    }
-    return n
-}
+fn total(values):
+    result = 0
+    for value in values:
+        result += value
+    return result
 
-test "sum" {
+print total([10, 20, 30])
+
+test "sum":
     assert total([]) == 0
     assert total([1, 2, 3]) == 6
-}

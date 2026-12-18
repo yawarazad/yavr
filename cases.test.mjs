@@ -6,25 +6,35 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-const grade = readFileSync("examples/grade.yavr", "utf8");
+const compass = readFileSync("examples/compass.yavr", "utf8");
 const option = readFileSync("examples/option.yavr", "utf8");
-test("grading is now executable", () => {
-  assert.equal(execute(grade), "Pass\n");
-  assert.equal(execute(grade, "test"), "PASS boundary\n");
+test("cardinal directions handle unknown headings", () => {
+  assert.equal(execute(compass), "E\n");
+  assert.equal(execute(compass, "test"), "PASS compass\n");
   assert.deepEqual(
-    compare(grade, grade.replace(">= 40", "> 40"), "describe", -1, 101).changes,
-    [{ input: 40, before: '"Pass"', after: '"Fail"' }],
+    compare(
+      compass,
+      compass.replace('return "E"', 'return "east"'),
+      "describe",
+      -1,
+      101,
+    ).changes,
+    [{ input: 90, before: '"E"', after: '"east"' }],
   );
 });
 test("report new enum cases at the match that needs editing", () => {
   assert.throws(
-    () => execute(grade.replace("Pass, Fail", "Pass, Fail, Review"), "check"),
-    { code: "E104", message: /Grade.Review/ },
+    () =>
+      execute(
+        compass.replace("South, West", "South, West, Northeast"),
+        "check",
+      ),
+    { code: "E104", message: /Direction.Northeast/ },
   );
 });
 test("get returns a typed option for missing and negative positions", () => {
-  assert.equal(execute(option), "Jammu\nEmpty\n");
-  assert.throws(() => emitC(option), { code: "E201" });
+  assert.equal(execute(option), "apple\nEmpty\n");
+  assert.doesNotThrow(() => emitC(option));
   const extra =
     'test "indices" {\n let xs = [7,11]\n assert xs.get(-1) == None\n assert xs.get(1) == Some(11)\n assert None == xs.get(2)\n}';
   assert.match(execute(extra, "test"), /PASS/);
@@ -106,10 +116,10 @@ for (const [name, source, code] of [
 test("compiled matches agree with the interpreter", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "match-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const [i, source] of [nested, grade].entries()) {
+  for (const [i, source] of [nested, compass].entries()) {
     const bin = join(dir, String(i));
     build(source, "describe", bin);
-    for (const n of [-42, -1, 0, 1, 39, 40, 100, 101]) {
+    for (const n of [-42, -1, 0, 1, 45, 90, 180, 270]) {
       const run = spawnSync(bin, [String(n)], { encoding: "utf8" });
       assert.equal(run.status, 0);
       assert.equal(run.stdout, prepare(source).invoke("describe", n) + "\n");

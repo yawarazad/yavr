@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>YAVR Documentation — Install, Run, Test and Build</title>
+    <title>Learn YAVR — Simple Syntax, Functions, Lists and Native Builds</title>
     <meta
       name="description"
-      content="Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable."
+      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/docs.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -14,26 +14,26 @@
     <meta name="author" content="Yawar Azad" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="YAVR" />
-    <meta property="og:title" content="YAVR Documentation — Install, Run, Test and Build" />
+    <meta property="og:title" content="Learn YAVR — Simple Syntax, Functions, Lists and Native Builds" />
     <meta property="og:url" content="https://yawarazad.github.io/yavr/docs.html" />
     <meta
       property="og:description"
-      content="Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable."
+      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
-        "name": "YAVR Documentation — Install, Run, Test and Build",
+        "name": "Learn YAVR — Simple Syntax, Functions, Lists and Native Builds",
         "url": "https://yawarazad.github.io/yavr/docs.html",
-        "description": "Get started with YAVR on Node.js. Learn the syntax, print a greeting, write tests, compare functions with JSON output and build a native executable.",
+        "description": "Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -138,11 +138,11 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#local">Run locally</a><a href="#code">Functions and output</a
-          ><a href="#values">Lists and values</a><a href="#tests">Write a test</a
-          ><a href="#review">Compare edits</a><a href="#native">Native compilation</a
-          ><a href="#errors">Diagnostics</a><a href="#preview">Current limits</a
-          ><a href="#help">Contribute</a>
+          <a href="#code">Names and numbers</a><a href="#values">Lists</a
+          ><a href="#decisions">Decisions and loops</a><a href="#functions">Functions</a
+          ><a href="#tests">Tests</a><a href="#local">Run locally</a><a href="#native">Build a program</a
+          ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
+          ><a href="#preview">Current limits</a><a href="#help">Contribute</a>
           <hr />
           <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
           ><a href="playground.html"
@@ -163,161 +163,193 @@
           <div class="crumb"><a href="./">YAVR</a> / Documentation</div>
           <h1>Get started with YAVR</h1>
           <p>
-            Write your first function, test its boundaries and compare it with an edit. You can start in the
-            <a href="playground.html">browser playground</a> or run the same interpreter locally.
+            One line is a complete YAVR program. Open the <a href="playground.html#hello">playground</a>,
+            change the message and press Run.
+          </p>
+          <pre><code>print &quot;Hello, world!&quot;</code></pre>
+          <p>
+            You’ll see <code>Hello, world!</code>. The examples below work in the browser and on your
+            computer.
+          </p>
+          <h2 id="code">Use names and numbers</h2>
+          <p>Write a name, an equals sign and a value. Use the same name again to update the value.</p>
+          <pre><code>width = 8
+height = 5
+print width * height</code></pre>
+          <p>
+            This prints <code>40</code>. YAVR knows the values are integers. It catches errors like
+            multiplying a number by a word before the program runs.
+          </p>
+          <p>
+            Use either single or double quotes for text. Join two strings with <code>+</code>. A comma in a
+            print statement adds a space between values.
+          </p>
+          <pre><code>name = &quot;Ada&quot;
+print &quot;Hello, &quot; + name + &quot;!&quot;
+print &quot;Letters&quot;, len(name)</code></pre>
+          <h2 id="values">Work with lists</h2>
+          <pre><code>prices = [12, 5, 8]
+print &quot;Items&quot;, len(prices)
+print &quot;Total&quot;, sum(prices)</code></pre>
+          <p>
+            The list holds three numbers. <code>len</code> counts them, and <code>sum</code> adds them. Try
+            changing a price or adding a fourth one.
+          </p>
+          <a href="playground.html#cart">Run the cart example →</a>
+          <h2 id="decisions">Choose and repeat</h2>
+          <p>
+            Use a colon to start a block. Indent the lines inside it by the same amount. The editor indents
+            them for you.
+          </p>
+          <pre><code>hour = 14
+
+if hour &gt;= 6 and hour &lt; 18:
+    print &quot;Day&quot;
+else:
+    print &quot;Night&quot;</code></pre>
+          <p>
+            Change the hour to 21. The program prints <code>Night</code>. Use <code>and</code>,
+            <code>or</code> and <code>not</code> to combine conditions. A <code>for</code> loop visits every
+            item in order.
+          </p>
+          <pre><code>for name in [&quot;Ada&quot;, &quot;Lin&quot;, &quot;Sam&quot;]:
+    print &quot;Hello,&quot;, name</code></pre>
+          <p>
+            Use <code>range(3)</code> to count from zero through two. Start a comment with <code>#</code>.
+          </p>
+          <h2 id="functions">Write a function</h2>
+          <p>
+            Give a calculation a name. An expression after the equals sign becomes the answer automatically.
+          </p>
+          <pre><code>fn double(n) = n * 2
+
+for n in [1, 2, 3]:
+    print n, &quot;doubled is&quot;, double(n)</code></pre>
+          <p>
+            Use a block when a function takes several steps. <code>return</code> sends a value back to the
+            caller. The shorthand <code>+=</code> adds to an existing value.
+          </p>
+          <pre><code>fn total(values):
+    result = 0
+    for value in values:
+        result += value
+    return result
+
+print total([10, 20, 30])</code></pre>
+          <a href="playground.html#total">Try a longer function →</a>
+          <h2 id="tests">Keep an example as a test</h2>
+          <p>
+            A gallery can show ten images per page. The first ten images fit on one page. The next image
+            should start a second page.
+          </p>
+          <pre><code>fn pages(items) = (items + 9) / 10
+
+print pages(23)
+
+test &quot;full page&quot;:
+    assert pages(10) == 1
+
+test &quot;next page&quot;:
+    assert pages(11) == 2</code></pre>
+          <p>
+            In the <a href="playground.html#pages">pages example</a>, choose Run tests in the output menu and
+            press Run. Change <code>+ 9</code> to <code>+ 10</code> and try again. The first test catches the
+            extra page.
           </p>
           <h2 id="local">Run locally</h2>
           <p>
-            <a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a>,
-            unzip it and open a terminal in the folder containing package.json. Use Node.js 22 or 24. The
-            interpreter has no npm dependencies. Native builds and the full test suite also need a C compiler
-            such as GCC or Clang on Linux.
+            <a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a> or
+            use Git. Install Node.js 22 or 24. The interpreter has no npm dependencies.
           </p>
           <pre>
-node yavr run examples/hello.yavr
-node yavr test examples/boundary.yavr
-node yavr test examples/total.yavr --json
-node yavr check examples/boundary.yavr --json</pre
+git clone https://github.com/yawarazad/yavr.git
+cd yavr
+node yavr examples/hello.yavr
+node yavr examples/cart.yavr
+node yavr test examples/pages.yavr</pre
           >
           <p>
-            The first command prints <code>Hello, YAVR!</code>. Save your own program in a UTF-8 file ending
-            in <code>.yavr</code> and substitute its path in the first command.
+            Save your own file as <code>hello.yavr</code> and run <code>node yavr hello.yavr</code>. Use
+            <code>node yavr -</code> to read a program from standard input. The older <code>run</code> command
+            still works.
           </p>
-          <h2 id="code">Make output explicit</h2>
-          <pre>
-fn main() -&gt; Unit uses {ConsoleWrite} {
-    print("Hello, YAVR!")
-}</pre
-          >
+          <h2 id="native">Build a native program</h2>
           <p>
-            <code>main</code> starts the program. <code>Unit</code> means it returns no value. Printing
-            requires <code>ConsoleWrite</code>. Remove that declaration and the checker reports E105 even if
-            you hide the call in an uncalled function. Functions that call an output function must also
-            declare the effect.
-          </p>
-          <h2 id="values">Work with values</h2>
-          <pre>
-fn total(values: List&lt;Int&gt;) -&gt; Int {
-    var n = 0
-    for value in values {
-        n = n + value
-    }
-    return n
-}
-
-test "sum" {
-    assert total([2, 3]) == 5
-}</pre
-          >
-          <p>
-            Use <code>let</code> for a fixed binding and <code>var</code> for a value that changes. Integers
-            are signed 64-bit values with checked arithmetic. Text goes in double quotes. Combine Boolean
-            expressions with <code>and</code>, <code>or</code> and <code>not</code>. Put one statement on each
-            line.
-          </p>
-          <h2 id="tests">Write the boundary down</h2>
-          <pre>
-fn passes(score: Int) -&gt; Bool {
-    return score &gt;= 40
-}
-
-test "40 passes" {
-    assert passes(40)
-}</pre
-          >
-          <p>
-            Run this file with <code>node yavr test</code> followed by the filename. Test mode runs every
-            named test in order. Run mode calls main. A test cannot print. Add <code>--json</code> to get an
-            output object on success or a diagnostic on standard error.
-          </p>
-          <h2 id="review">Review an edit</h2>
-          <p>
-            The original function accepts 40. The edit rejects it. Compare their answers across the entire
-            score range without writing a loop.
+            On Linux, install GCC or Clang as <code>cc</code>. Choose an unused output path and run these
+            commands in the project folder.
           </p>
           <pre>
-node yavr compare examples/review/before.yavr examples/review/after.yavr passes 0 100 --json</pre
+node yavr build examples/double.yavr -o double
+./double</pre
           >
+          <p>
+            YAVR generates C11 and uses the C compiler to produce the executable. Set <code>CC</code> to
+            select a different GCC or Clang executable.
+          </p>
+          <h2 id="review">Compare two versions</h2>
+          <p>
+            Try the <a href="./#compare">interactive comparison</a>. The command below checks each number from
+            1 through 30. The two versions give different answers at 10, 20 and 30.
+          </p>
           <pre>
-{
-  "name": "passes", "lo": 0, "hi": 100,
-  "checked": 101,
-  "changes": [
-    {"input": 40, "before": "true", "after": "false"}
-  ]
-}</pre
+node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 --json</pre
           >
           <p>
-            For an editor or AI tool, check the process exit code first. A completed comparison returns 0 even
-            if answers differ. Read <code>changes</code> and ask the author which answer is right. Values are
-            strings in YAVR literal form, preserving large integers. A failed comparison is inconclusive. Keep
-            it separate from a successful comparison with an empty list.
+            Editors and AI tools can read the <code>changes</code> array. Check the exit code first. Zero
+            means the comparison finished. Values are strings so large integers remain exact. A comparison
+            covers only the inputs you selected.
           </p>
           <p>
-            Use a function with one Int parameter, no declared effects and an Int, Bool or Text result. Both
-            programs must agree on the result type. Bounds are inclusive safe integers, up to 1,001 values.
-            Each version has a shared 50,000-step budget across its inputs. Agreement says nothing about
-            values outside the selected range.
+            Choose a function that takes one integer, returns an integer, boolean or text, and has no console
+            output. Each version gets 50,000 steps across at most 1,001 consecutive inputs.
+          </p>
+          <h2 id="types">Add types when useful</h2>
+          <p>
+            Each function has one consistent signature. YAVR infers it from the body and calls in the same
+            file. If the type is unclear, add a hint such as <code>fn echo(name: Text) = name</code>. An empty
+            list with no context needs a hint like <code>let names: List&lt;Text&gt; = []</code>.
           </p>
           <p>
-            In the <a href="./#compare">interactive comparison</a>, choose an answer to generate a regression
-            test. Run it against the proposed edit. Selecting the original rule should fail the proposal at
-            40.
-          </p>
-          <h2 id="native">Compile a small program</h2>
-          <pre>
-node yavr build examples/hello.yavr -o hello
-./hello
-node yavr build examples/boundary.yavr --entry passes -o passes
-./passes 40</pre
-          >
-          <p>
-            Expect <code>Hello, YAVR!</code> and <code>true</code>. Choose a new output path each time. Use
-            <code>node yavr call examples/boundary.yavr passes 40</code> to get the same result without a C
-            compiler.
+            Use <code>let</code> for a name that cannot change. Bare assignments and <code>var</code> allow
+            updates of the same type. Values created inside a block stay in that block. Top-level statements
+            run in order as a script. Functions receive data through parameters.
           </p>
           <p>
-            The compiler emits C11 and invokes <code>cc -O3</code>. Set <code>CC</code> to a GCC or Clang
-            executable. Native functions support Int, Bool, Text, Unit, enums, Option, Result, exhaustive
-            matches, conditionals, recursion, checked arithmetic and <code>for i in range(n)</code> from zero
-            up to but excluding n. Lists are interpreter-only. Test bodies run with the interpreter.
+            The <a href="match.html">pattern matching guide</a> covers named alternatives, missing items and
+            explicit errors. Braced blocks and explicit signatures still work. A function with an explicit
+            return type must declare <code>uses {ConsoleWrite}</code> to print. Short functions infer that
+            permission. Tests stay free of console output.
           </p>
-          <h2 id="errors">Read a diagnostic</h2>
+          <h2 id="errors">Understand an error</h2>
           <pre>node yavr check examples/hello.yavr --json</pre>
           <p>
-            Success returns an output field. Rejected source exits with 2 and a diagnostic on stderr. Examples
-            include E102 for a type mismatch, E103 for reassignment of an immutable binding, E104 for a
-            missing match arm, E105 for a missing effect and E106 for a missing return. Test failures exit
-            with 1. Program faults such as division by zero exit with 3.
+            Read the line number and message first. <code>E101</code> points to a name, <code>E102</code> to a
+            type, <code>E103</code> to an immutable value, <code>E104</code> to a match, <code>E105</code> to
+            console access and <code>E106</code> to a return path. Test failures exit with 1, rejected
+            programs with 2 and runtime faults with 3.
           </p>
-          <h2 id="preview">Where the preview stops</h2>
+          <h2 id="preview">Current limits</h2>
           <p>
-            The checker validates the supported subset before execution. Try the
-            <a href="match.html">guide to enums and pattern matching</a>. File access remains a proposal. The
-            draft PDFs describe the longer-term plan. This guide describes the released subset. The
-            file-reading example in spec/ illustrates future syntax.
-          </p>
-          <p>
-            Each interpreted run or test has a 50,000-step budget and a 100-call depth limit. Interpreter
-            source and printed output limits are 50,000 and 20,000 UTF-16 code units. Native binaries have a
-            100-call depth limit without the interpreter’s step or output limits. Run trusted examples only.
-            This research preview is not a security sandbox.
+            YAVR is an alpha for trusted programs. Integers are signed 64-bit values. Integer division
+            truncates toward zero. Text length counts Unicode code points. Lists have a single element type.
+            The language has no file or network operations yet.
           </p>
           <p>
-            <a href="YAVR-Core-0.1.pdf">Core specification</a> · <a href="core.ebnf" download>Grammar</a> ·
-            <a href="YAVR-Blueprint.pdf">Project blueprint</a>
+            Source files are limited to 50,000 UTF-16 code units. The interpreter allows 50,000 steps and
+            20,000 output units per run. Both backends limit call depth to 100 and joined strings to 50,000
+            units. Native programs keep their list and joined-text allocations until exit, capped at 64 MiB
+            including bookkeeping. Native programs have no interpreter step or output cap.
           </p>
-          <h2 id="help">Contribute a failing example</h2>
           <p>
-            Reduce the behavior to a single file. Include the command, Node version, expected output and
-            actual output. Run <code>node --test</code> before proposing a patch.
-            <a href="https://github.com/yawarazad/yavr/issues/new">Report an issue ↗</a>. The release
-            includes
-            <a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and a
-            regression suite. See <a href="https://www.yawar.in/">Yawar Azad’s profile</a> for project
-            background.
+            <a href="YAVR-Core-0.1.pdf">Language guide PDF</a> · <a href="core.ebnf" download>Grammar</a> ·
+            <a href="YAVR-Blueprint.pdf">Roadmap PDF</a>
           </p>
-          <p><a href="playground.html">← Back to the playground</a></p>
+          <h2 id="help">Contribute</h2>
+          <p>
+            Share a small program, its expected output and the output you got. See
+            <a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">how to contribute</a> or
+            <a href="https://github.com/yawarazad/yavr/issues/new">report an issue</a>.
+          </p>
         </article>
       </div>
     </main>
@@ -345,6 +377,6 @@ node yavr build examples/boundary.yavr --entry passes -o passes
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
   </body>
 </html>

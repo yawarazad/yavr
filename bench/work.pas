@@ -11,13 +11,13 @@ var i,t,x,n:int64;
 begin
  val(paramstr(1),n);
  t:=0;
- if n<40 then t:=fib(n)
+ if n<32 then t:=fib(n)
  else if n<100000 then begin
   for i:=0 to n-1 do t:=t+gcd(i+1,65535)
  end else begin
   for i:=0 to n-1 do begin
-   x:=(i*73+19) mod 101;
-   if x>=40 then t:=t+x
+   x:=(i*73+19) mod 256;
+   if x>=128 then t:=t+x
   end
  end;
  writeln(t)

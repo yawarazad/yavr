@@ -6,7 +6,7 @@
     <title>YAVR Releases — Changes, Examples and Source Code</title>
     <meta
       name="description"
-      content="Explore what changed in YAVR alpha 3, including enums, exhaustive matching and typed results. Get the source and see the roadmap."
+      content="Get YAVR alpha 4 and try scripts, short functions, automatic type inference, text, lists and native builds."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/releases.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/releases.html" />
     <meta
       property="og:description"
-      content="Explore what changed in YAVR alpha 3, including enums, exhaustive matching and typed results. Get the source and see the roadmap."
+      content="Get YAVR alpha 4 and try scripts, short functions, automatic type inference, text, lists and native builds."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "name": "YAVR Releases — Changes, Examples and Source Code",
         "url": "https://yawarazad.github.io/yavr/releases.html",
-        "description": "Explore what changed in YAVR alpha 3, including enums, exhaustive matching and typed results. Get the source and see the roadmap.",
+        "description": "Get YAVR alpha 4 and try scripts, short functions, automatic type inference, text, lists and native builds.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -137,8 +137,8 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha3">Alpha 3</a><a href="#source">Get the source</a><a href="#alpha2">Alpha 2</a
-          ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
+          <a href="#alpha4">Alpha 4</a><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a
+          ><a href="#alpha2">Alpha 2</a><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
           <hr />
           <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
           ><a href="playground.html"
@@ -159,44 +159,45 @@
           <div class="crumb"><a href="./">YAVR</a> / Releases</div>
           <h1>YAVR releases</h1>
           <p>
-            YAVR is an experimental programming language. The syntax and tools can change between alpha
-            versions. Each version is open source under the <a href="license.txt">Apache 2.0 license</a>.
+            YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
+            versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
-          <h2 id="alpha3">0.1.0-alpha.3</h2>
+          <h2 id="alpha4">0.1.0-alpha.4</h2>
           <p class="date">18 December 2026</p>
-          <p>
-            Describe all the outcomes a function can return, then let the checker tell you which ones you
-            missed.
-          </p>
+          <p>Begin with a single line. Add functions, tests and types as your program grows.</p>
+          <pre><code>print &quot;Hello, world!&quot;</code></pre>
           <ul>
             <li>
-              Define a set of named values with <code>enum</code> and handle each one in a <code>match</code>.
-              The checker reports <code>E104</code> for a missing or repeated case.
+              Write statements directly in a file and run it with <code>node yavr hello.yavr</code>. You can
+              also pipe code into <code>node yavr -</code>.
             </li>
             <li>
-              Return a success or an error with <code>Result</code>. Use <code>Option</code> when a value
-              might be absent. Both types support nesting and native compilation for supported payloads.
+              Use <code>name = "Ada"</code> for a variable, <code>+=</code> to update it and indentation to
+              group statements. Braces, <code>let</code>, <code>var</code> and explicit signatures still work.
             </li>
             <li>
-              Use <code>items.get(i)</code> in the interpreter to handle a missing item without a bounds
-              fault.
+              Write <code>fn double(n) = n * 2</code>. YAVR checks the types from the expression and its
+              calls. Short functions infer console output too.
             </li>
             <li>
-              Run seven editable examples in the <a href="playground.html">playground</a> and explore a fresh
-              set of <a href="benchmarks.html">20-language benchmarks</a>.
+              Print multiple values, concatenate text, use <code>len</code> and <code>sum</code>, and compile
+              list operations to native code. Read the <a href="docs.html#preview">runtime limits</a>.
+            </li>
+            <li>
+              Explore ten runnable <a href="playground.html">examples</a>. Compare your own function and input
+              range in the <a href="./#compare">comparison tool</a>.
             </li>
           </ul>
-          <p><a href="match.html">Read the pattern matching guide →</a></p>
           <h2 id="source">Get the source</h2>
           <p>
-            Use Node.js 22 or 24 to run the interpreter. On Linux, install GCC or Clang for native builds and
-            the full test suite.
+            Use Node.js 22 or 24 to run the interpreter. On Linux, use GCC or Clang for native builds and the
+            full test suite.
           </p>
           <pre>
 git clone https://github.com/yawarazad/yavr.git
 cd yavr
-node yavr run examples/signal.yavr
-node yavr test examples/grade.yavr
+node yavr examples/hello.yavr
+node yavr test examples/pages.yavr
 node --test</pre
           >
           <p>
@@ -214,23 +215,26 @@ node --test</pre
                 <path d="M6 18 18 6M7 6h11v11" /></svg
             ></a>
           </p>
+          <h2 id="alpha3">0.1.0-alpha.3</h2>
+          <p>
+            This release introduced named alternatives, exhaustive pattern matching, <code>Option</code>,
+            <code>Result</code> and safe list access. See the <a href="match.html">pattern matching guide</a>.
+          </p>
           <h2 id="alpha2">0.1.0-alpha.2</h2>
           <p>
-            Compare two pure functions over a chosen range of integers and turn a changed answer into a
-            regression test. This version also added an experimental C11 backend and the
-            <a href="results.json">first benchmark dataset</a>.
+            Compare two pure functions over a range of integers and turn a changed answer into a test. This
+            version also added an experimental C11 backend.
           </p>
           <h2 id="alpha1">0.1.0-alpha.1</h2>
           <p>
-            The first public preview introduced the shared browser and CLI interpreter, type checks, named
-            tests, lists and console effects.
+            The first preview introduced the shared browser and CLI interpreter, type checks, named tests,
+            lists and console effects.
           </p>
           <h2 id="roadmap">What comes next</h2>
           <p>
-            Native lists, user-defined generic types and file permissions are still open design questions. See
-            the <a href="YAVR-Blueprint.pdf">project blueprint</a> for longer-term ideas. You can
-            <a href="https://github.com/yawarazad/yavr/issues/new">propose a program</a> that should work in
-            YAVR.
+            Modules, file access and package management are open design questions. Read the
+            <a href="YAVR-Blueprint.pdf">project roadmap</a> or
+            <a href="https://github.com/yawarazad/yavr/issues/new">suggest a use case</a>.
           </p>
         </article>
       </div>
@@ -259,6 +263,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
   </body>
 </html>

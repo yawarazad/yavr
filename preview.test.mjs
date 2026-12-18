@@ -4,16 +4,16 @@ import { readFileSync } from "node:fs";
 import { execute } from "./docs/yavr.mjs";
 const example = (n) => readFileSync("examples/" + n + ".yavr", "utf8");
 test("greeting", () =>
-  assert.equal(execute(example("hello")), "Hello, YAVR!\n"));
-test("boundary", () =>
+  assert.equal(execute(example("hello")), "Hello, world!\n"));
+test("pages", () =>
   assert.equal(
-    execute(example("boundary"), "test"),
-    "PASS 40 passes\nPASS 39 fails\n",
+    execute(example("pages"), "test"),
+    "PASS full page\nPASS next page\n",
   ));
 test("mutant", () =>
   assert.throws(
-    () => execute(example("boundary").replace(">=", ">"), "test"),
-    /FAIL 40 passes/,
+    () => execute(example("pages").replace("+ 9", "+ 10"), "test"),
+    /FAIL full page/,
   ));
 test("sum", () =>
   assert.equal(execute(example("total"), "test"), "PASS sum\n"));

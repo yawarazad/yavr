@@ -5,14 +5,14 @@ def gcd(a,b)
   b == 0 ? a : gcd(b,a%b)
 end
 def work(n)
-  return fib(n) if n < 40
+  return fib(n) if n < 32
   t = 0
   if n < 100000
     n.times {|i| t += gcd(i+1,65535)}
   else
     n.times do |i|
-      x = (i*73+19)%101
-      t += x if x >= 40
+      x = (i*73+19)%256
+      t += x if x >= 128
     end
   end
   t

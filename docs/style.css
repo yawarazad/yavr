@@ -1575,3 +1575,65 @@ td.bars {
     -webkit-text-fill-color: CanvasText;
   }
 }
+.hero-code .source {
+  height: 185px;
+}
+.pair textarea {
+  height: 90px;
+}
+.selection {
+  margin-bottom: 18px;
+  gap: 16px;
+}
+.selection label {
+  font-weight: 550;
+  font-size: 14px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.selection input {
+  width: 105px;
+  padding: 7px 9px;
+  background: white;
+  border: 1px solid #d4dbe5;
+  color: var(--ink);
+  font: 14px var(--mono);
+  border-radius: 7px;
+}
+#func {
+  width: 160px;
+}
+.ticks {
+  grid-auto-rows: auto;
+  row-gap: 7px;
+}
+.ticks:has(span:nth-child(101)) span {
+  height: 10px;
+}
+.sheet textarea {
+  font-feature-settings: "liga" 0;
+}
+@media (max-width: 550px) {
+  .hero-code .source {
+    height: 148px;
+  }
+  .selection {
+    gap: 10px 16px;
+  }
+  .selection label:first-child {
+    width: 100%;
+  }
+  .selection input {
+    width: 88px;
+  }
+  #func {
+    width: calc(100% - 68px);
+  }
+  .ticks:has(span:nth-child(101)) {
+    gap: 5px 1px;
+  }
+  .pair textarea {
+    height: 76px;
+  }
+}

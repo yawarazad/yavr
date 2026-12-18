@@ -1,3 +1,4 @@
+import { inferSignatures } from "./infer.mjs?v=alpha4";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");
@@ -32,6 +33,7 @@ export function variants(t, enums) {
   }
 }
 export function validate(functions, tests, fail, enums) {
+  inferSignatures(functions, tests, fail, parameters);
   function declared(t, loc) {
     const args = parameters(t);
     if (args.length) args.forEach((arg) => declared(arg, loc));
@@ -47,7 +49,7 @@ export function validate(functions, tests, fail, enums) {
   }
 
   if (!functions.size && !tests.size && !enums.size)
-    fail("Expected a function or test");
+    fail('Try a first line like print "Hello, world!"');
   function requireType(got, want, loc) {
     if (want && got !== want)
       fail("Expected " + want + ", found " + got, loc, "E102");
@@ -120,14 +122,38 @@ export function validate(functions, tests, fail, enums) {
           return "List<" + element + ">";
         }
         if (n.args) {
-          const f =
-            name === "print"
-              ? {
-                  params: [{ type: "Text" }],
-                  result: "Unit",
-                  consoleWrite: true,
-                }
-              : functions.get(name);
+          if (name === "print") {
+            if (!fn.consoleWrite)
+              fail(
+                fn.test
+                  ? "Tests cannot print"
+                  : "print needs uses {ConsoleWrite} in a function with an explicit return type",
+                loc,
+                "E105",
+              );
+            if (!n.args.length)
+              fail("Give print at least one value", loc, "E102");
+            for (const arg of n.args)
+              if (/\bUnit\b/.test(expr(arg)))
+                fail(
+                  "A function without a result cannot be printed",
+                  arg.loc,
+                  "E102",
+                );
+            return "Unit";
+          }
+          const f = functions.get(name);
+          if (!f && ["sum", "len"].includes(name)) {
+            if (n.args.length !== 1)
+              fail(name + " expects one argument", loc, "E102");
+            const t = expr(n.args[0], name === "sum" ? "List<Int>" : undefined);
+            if (name === "len" && !isList(t) && t !== "Text")
+              fail("len expects text or a list", loc, "E102");
+            n.builtin = name;
+            return "Int";
+          }
+          if (f?.script)
+            fail("A script cannot be called as a function", loc, "E101");
           if (!f) fail("Unknown function " + name, loc, "E101");
           if (f.consoleWrite && !fn.consoleWrite)
             fail(name + " needs uses {ConsoleWrite}", loc, "E105");
@@ -158,6 +184,13 @@ export function validate(functions, tests, fail, enums) {
           expr(n.b, "Bool");
           return "Bool";
         }
+        if (op === "+") {
+          const t = expr(n.a);
+          if (!["Int", "Text"].includes(t))
+            fail("Use + with two numbers or two strings", loc, "E102");
+          expr(n.b, t);
+          return t;
+        }
         expr(n.a, "Int");
         expr(n.b, "Int");
         return ["<", "<=", ">", ">="].includes(op) ? "Bool" : "Int";
@@ -175,6 +208,11 @@ export function validate(functions, tests, fail, enums) {
           bind(env, name, expr(x, s.type), kind === "var", loc);
           break;
         case "assign": {
+          if (!env.has(name)) {
+            s.kind = "var";
+            bind(env, name, expr(x), true, loc);
+            break;
+          }
           const cell = lookup(name, loc);
           if (!cell.mutable) fail(name + " is immutable", loc, "E103");
           expr(x, cell.type);
@@ -189,6 +227,7 @@ export function validate(functions, tests, fail, enums) {
           break;
         case "return":
           if (fn.test) fail("Tests cannot return", loc);
+          if (fn.script) fail("Use return inside a function", loc, "E106");
           if (x) expr(x, fn.result);
           else requireType("Unit", fn.result, loc);
           returns = true;

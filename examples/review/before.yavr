@@ -1,1 +1,1 @@
-fn passes(score: Int) -> Bool { return score >= 40 }
+fn pages(items) = (items + 9) / 10

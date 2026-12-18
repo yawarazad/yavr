@@ -20,13 +20,13 @@
       property="og:description"
       content="Compare native YAVR with C, Rust, Zig, Python and 15 other languages. Inspect the commands, medians, 95th percentiles and all 2,400 verified samples."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha3" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha3" />
+    <link rel="stylesheet" href="style.css?v=alpha4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -142,15 +142,15 @@
           checked all 2,400 timed answers.
         </p>
         <p>
-          YAVR had the lowest median for recursive Fibonacci on this machine. Zig led the scoring loop. Pascal
-          led both the startup and greatest common divisor tests. Startup costs dominate several comparisons.
-          Small differences can reverse on another run.
+          On this machine, YAVR had the lowest median for recursive Fibonacci, Pascal for the GCD sum and Zig
+          for startup and byte filtering. These timings include startup. The results can change on another
+          run.
         </p>
         <div class="row filters">
           <label
             >Workload
             <select id="task">
-              <option value="scores">Score 1 million values</option>
+              <option value="bytes">Filter 1 million bytes</option>
               <option value="recursion">Recursive Fibonacci</option>
               <option value="gcd">GCD sum</option>
               <option value="startup">Startup + tiny calculation</option>
@@ -165,10 +165,10 @@
           >
         </div>
         <p id="description">
-          Generate 1,000,000 scores and sum those at least 40. The verified answer is 42,277,223.
+          Generate 1,000,000 bytes and sum those with the high bit set. The verified answer is 95,749,328.
         </p>
         <section class="summary" aria-live="polite">
-          <strong id="highlight">YAVR native · 4.143 ms</strong
+          <strong id="highlight">YAVR native · 4.131 ms</strong
           ><span>Elapsed time in milliseconds · lower is faster</span>
         </section>
         <table>
@@ -191,19 +191,8 @@
                   <code>zig build-exe -O ReleaseFast work.zig -femit-bin=zigapp ./zigapp 1000000</code>
                 </details>
               </th>
-              <td>2.215</td>
-              <td class="bars"><div style="width: 1.1145%"></div></td>
-            </tr>
-            <tr>
-              <th scope="row">
-                <details>
-                  <summary>C</summary>
-                  <p>gcc (Debian 14.2.0-19) 14.2.0</p>
-                  <code>gcc -std=c11 -O3 work.c -o c ./c 1000000</code>
-                </details>
-              </th>
-              <td>2.919</td>
-              <td class="bars"><div style="width: 1.4687%"></div></td>
+              <td>1.037</td>
+              <td class="bars"><div style="width: 0.4081%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -213,19 +202,30 @@
                   <code>g++ -std=c++20 -O3 work.cpp -o cpp ./cpp 1000000</code>
                 </details>
               </th>
-              <td>3.143</td>
-              <td class="bars"><div style="width: 1.5816%"></div></td>
+              <td>2.710</td>
+              <td class="bars"><div style="width: 1.0663%"></div></td>
             </tr>
             <tr>
               <th scope="row">
                 <details>
-                  <summary>Pascal</summary>
-                  <p>3.2.2</p>
-                  <code>fpc -O3 -opascal work.pas ./pascal 1000000</code>
+                  <summary>C</summary>
+                  <p>gcc (Debian 14.2.0-19) 14.2.0</p>
+                  <code>gcc -std=c11 -O3 work.c -o c ./c 1000000</code>
                 </details>
               </th>
-              <td>3.661</td>
-              <td class="bars"><div style="width: 1.8423%"></div></td>
+              <td>2.748</td>
+              <td class="bars"><div style="width: 1.0816%"></div></td>
+            </tr>
+            <tr class="selected">
+              <th scope="row">
+                <details>
+                  <summary>YAVR</summary>
+                  <p>0.1.0-alpha.4 / cc (Debian 14.2.0-19) 14.2.0</p>
+                  <code>node yavr build work.yavr --entry work -o native ./native 1000000</code>
+                </details>
+              </th>
+              <td>4.131</td>
+              <td class="bars"><div style="width: 1.6258%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -235,19 +235,8 @@
                   <code>rustc -O work.rs -o rust ./rust 1000000</code>
                 </details>
               </th>
-              <td>3.917</td>
-              <td class="bars"><div style="width: 1.9711%"></div></td>
-            </tr>
-            <tr class="selected">
-              <th scope="row">
-                <details>
-                  <summary>YAVR</summary>
-                  <p>0.1.0-alpha.3 / cc (Debian 14.2.0-19) 14.2.0</p>
-                  <code>node yavr build work.yavr --entry work -o native ./native 1000000</code>
-                </details>
-              </th>
-              <td>4.143</td>
-              <td class="bars"><div style="width: 2.0848%"></div></td>
+              <td>4.352</td>
+              <td class="bars"><div style="width: 1.7127%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -257,8 +246,19 @@
                   <code>gfortran -O3 -o fortran work.f90 ./fortran 1000000</code>
                 </details>
               </th>
-              <td>4.253</td>
-              <td class="bars"><div style="width: 2.1404%"></div></td>
+              <td>4.423</td>
+              <td class="bars"><div style="width: 1.7408%"></div></td>
+            </tr>
+            <tr>
+              <th scope="row">
+                <details>
+                  <summary>Pascal</summary>
+                  <p>3.2.2</p>
+                  <code>fpc -O3 -opascal work.pas ./pascal 1000000</code>
+                </details>
+              </th>
+              <td>4.563</td>
+              <td class="bars"><div style="width: 1.7957%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -268,8 +268,8 @@
                   <code>ocamlopt -O3 -o ocaml work.ml ./ocaml 1000000</code>
                 </details>
               </th>
-              <td>4.748</td>
-              <td class="bars"><div style="width: 2.3891%"></div></td>
+              <td>5.104</td>
+              <td class="bars"><div style="width: 2.0086%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -279,8 +279,8 @@
                   <code>go build -o goapp work.go ./goapp 1000000</code>
                 </details>
               </th>
-              <td>5.580</td>
-              <td class="bars"><div style="width: 2.808%"></div></td>
+              <td>6.100</td>
+              <td class="bars"><div style="width: 2.4008%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -290,8 +290,8 @@
                   <code>lua work.lua 1000000</code>
                 </details>
               </th>
-              <td>26.250</td>
-              <td class="bars"><div style="width: 13.209%"></div></td>
+              <td>33.471</td>
+              <td class="bars"><div style="width: 13.1725%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -301,8 +301,8 @@
                   <code>php work.php 1000000</code>
                 </details>
               </th>
-              <td>31.832</td>
-              <td class="bars"><div style="width: 16.0182%"></div></td>
+              <td>40.730</td>
+              <td class="bars"><div style="width: 16.029%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -315,8 +315,8 @@
                   <code>mcs -optimize+ Work.cs -out:dotnet.exe mono dotnet.exe 1000000</code>
                 </details>
               </th>
-              <td>53.304</td>
-              <td class="bars"><div style="width: 26.8225%"></div></td>
+              <td>73.398</td>
+              <td class="bars"><div style="width: 28.8855%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -326,8 +326,19 @@
                   <code>javac Work.java java -cp . Work 1000000</code>
                 </details>
               </th>
-              <td>58.874</td>
-              <td class="bars"><div style="width: 29.6258%"></div></td>
+              <td>82.439</td>
+              <td class="bars"><div style="width: 32.4439%"></div></td>
+            </tr>
+            <tr>
+              <th scope="row">
+                <details>
+                  <summary>AWK</summary>
+                  <p>mawk 1.3.4 20250131</p>
+                  <code>mawk -f work.awk 1000000</code>
+                </details>
+              </th>
+              <td>145.819</td>
+              <td class="bars"><div style="width: 57.3869%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -337,8 +348,19 @@
                   <code>node work.js 1000000</code>
                 </details>
               </th>
-              <td>101.044</td>
-              <td class="bars"><div style="width: 50.8455%"></div></td>
+              <td>148.894</td>
+              <td class="bars"><div style="width: 58.5969%"></div></td>
+            </tr>
+            <tr>
+              <th scope="row">
+                <details>
+                  <summary>Python</summary>
+                  <p>Python 3.12.16</p>
+                  <code>python3 work.py 1000000</code>
+                </details>
+              </th>
+              <td>150.701</td>
+              <td class="bars"><div style="width: 59.3082%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -351,30 +373,8 @@
                   >
                 </details>
               </th>
-              <td>107.293</td>
-              <td class="bars"><div style="width: 53.9904%"></div></td>
-            </tr>
-            <tr>
-              <th scope="row">
-                <details>
-                  <summary>AWK</summary>
-                  <p>mawk 1.3.4 20250131</p>
-                  <code>mawk -f work.awk 1000000</code>
-                </details>
-              </th>
-              <td>117.848</td>
-              <td class="bars"><div style="width: 59.3016%"></div></td>
-            </tr>
-            <tr>
-              <th scope="row">
-                <details>
-                  <summary>Python</summary>
-                  <p>Python 3.12.16</p>
-                  <code>python3 work.py 1000000</code>
-                </details>
-              </th>
-              <td>119.933</td>
-              <td class="bars"><div style="width: 60.3505%"></div></td>
+              <td>153.583</td>
+              <td class="bars"><div style="width: 60.4422%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -384,8 +384,8 @@
                   <code>tclsh work.tcl 1000000</code>
                 </details>
               </th>
-              <td>153.193</td>
-              <td class="bars"><div style="width: 77.087%"></div></td>
+              <td>187.084</td>
+              <td class="bars"><div style="width: 73.6266%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -395,8 +395,8 @@
                   <code>perl work.pl 1000000</code>
                 </details>
               </th>
-              <td>171.574</td>
-              <td class="bars"><div style="width: 86.3368%"></div></td>
+              <td>222.344</td>
+              <td class="bars"><div style="width: 87.5029%"></div></td>
             </tr>
             <tr>
               <th scope="row">
@@ -406,14 +406,14 @@
                   <code>ruby work.rb 1000000</code>
                 </details>
               </th>
-              <td>198.727</td>
+              <td>254.099</td>
               <td class="bars"><div style="width: 100%"></div></td>
             </tr>
           </tbody>
         </table>
         <h2>What the numbers mean</h2>
         <p>
-          These are single-machine measurements from 17 December 2026 UTC on a shared AMD EPYC 7763 Linux
+          These are single-machine measurements from 18 December 2026 UTC on a shared AMD EPYC 7763 Linux
           host. Native YAVR emitted C11 and used GCC 14.2 at <code>-O3</code>. The playground uses a separate
           interpreter. Its speed is outside this comparison.
         </p>
@@ -432,6 +432,10 @@
           C# uses Mono. Each implementation uses the same algorithms and inputs, with its own runtime and
           integer representation.
         </p>
+        <p>
+          Alpha 4 uses a byte filter for the fourth task. Older datasets use a different workload, so the
+          fourth timings cannot be compared directly.
+        </p>
         <h2>Repeat the experiment</h2>
         <pre>
 git clone https://github.com/yawarazad/yavr.git
@@ -443,8 +447,7 @@ python3 bench/run.py --only YAVR C Python --trials 30</pre
           available toolchain. Results go to <code>results.json</code> in your current directory.
         </p>
         <p>
-          <a href="alpha3.json" download>Alpha 3 raw timings ↓</a> ·
-          <a href="results.json" download>Alpha 2 archive ↓</a> ·
+          <a href="alpha4.json" download>Alpha 4 raw timings ↓</a> ·
           <a href="https://github.com/yawarazad/yavr/tree/main/bench">Sources and methodology ↗</a>
         </p>
       </div>
@@ -473,7 +476,7 @@ python3 bench/run.py --only YAVR C Python --trials 30</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha3"></script>
-    <script type="module" src="bench.js?v=alpha3"></script>
+    <script src="ui.js?v=alpha4"></script>
+    <script type="module" src="bench.js?v=alpha4"></script>
   </body>
 </html>

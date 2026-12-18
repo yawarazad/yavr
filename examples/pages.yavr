@@ -1,0 +1,9 @@
+fn pages(items) = (items + 9) / 10
+
+print pages(23)
+
+test "full page":
+    assert pages(10) == 1
+
+test "next page":
+    assert pages(11) == 2

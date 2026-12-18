@@ -6,15 +6,15 @@ fn gcd(a: i64, b: i64) i64 {
     return if (b == 0) a else gcd(b, @mod(a, b));
 }
 fn work(n: i64) i64 {
-    if (n < 40) return fib(n);
+    if (n < 32) return fib(n);
     var t: i64 = 0;
     var i: i64 = 0;
     if (n < 100000) {
         while (i < n) : (i += 1) t += gcd(i + 1, 65535);
     } else {
         while (i < n) : (i += 1) {
-            const x = @mod(i * 73 + 19, 101);
-            if (x >= 40) t += x;
+            const x = @mod(i * 73 + 19, 256);
+            if (x >= 128) t += x;
         }
     }
     return t;

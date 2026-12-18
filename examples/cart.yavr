@@ -1,0 +1,3 @@
+prices = [12, 5, 8]
+print "Items", len(prices)
+print "Total", sum(prices)

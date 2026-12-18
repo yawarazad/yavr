@@ -1,4 +1,4 @@
-import { validate } from "./check.mjs?v=alpha3";
+import { validate } from "./check.mjs?v=alpha4";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -33,11 +33,11 @@ export function prepare(source) {
   }
   if (source.length > 50000) fail("Source limit is 50,000 characters");
   for (const m of source.matchAll(
-    /\/\/[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|[a-zA-Z_]\w*|\d+|->|=>|==|!=|<=|>=|[(){}\[\]:,+*/%=<>-]|./g,
+    /\/\/[^\n]*|#[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|'(?:[^'\\\n\r]|\\['nrt\\])*'|[a-zA-Z_]\w*|\d+|->|=>|==|!=|<=|>=|[+*\/%-]=|[(){}\[\]:,+*/%=<>-]|./g,
   )) {
     const s = m[0];
     if (/^\s/.test(s)) line += s.split("\n").length - 1;
-    else if (!s.startsWith("//"))
+    else if (!s.startsWith("//") && !s.startsWith("#"))
       tokens.push({
         s,
         line,
@@ -45,6 +45,15 @@ export function prepare(source) {
       });
   }
   const peek = () => tokens[at]?.s;
+  const nextLine = () => !peek() || tokens[at].line > tokens[at - 1].line;
+  function indent(loc) {
+    const start = sourceLines[loc.line - 1];
+    const prefix = start.match(/^[ \t]*/)[0];
+    if (prefix.includes("\t") && prefix.includes(" "))
+      fail("Use only spaces or only tabs for indentation", loc);
+    return prefix.replaceAll("\t", "    ").length;
+  }
+  const sourceLines = source.split("\n");
   const pop = () => tokens[at++]?.s ?? fail("Unexpected end of file");
   const eat = (s) => peek() === s && !!pop();
   function need(s) {
@@ -52,13 +61,21 @@ export function prepare(source) {
   }
   function id() {
     if (reserved.has(peek()) || !/^[A-Za-z_]\w*$/.test(peek() || ""))
-      fail("Expected a name");
+      fail(
+        "Expected a name or value, found " + (peek() ?? "the end of the file"),
+      );
     return pop();
   }
   function readText() {
     const token = tokens[at];
     try {
-      return JSON.parse(pop());
+      const raw = pop();
+      if (raw.length < 2) fail("Close the string with a matching quote", token);
+      if (raw.startsWith("'"))
+        return raw
+          .slice(1, -1)
+          .replace(/\\(.)/g, (_, c) => ({ n: "\n", r: "\r", t: "\t" })[c] ?? c);
+      return JSON.parse(raw);
     } catch {
       fail("Invalid text literal", token);
     }
@@ -92,7 +109,7 @@ export function prepare(source) {
     if (eat("[")) return { list: seq("]", () => expr()), loc };
     if (peek() === "-" || peek() === "not")
       return { unary: pop(), a: expr(rank), loc };
-    if (/^"/.test(peek() || "")) {
+    if (/^["']/.test(peek() || "")) {
       return { value: readText(), loc };
     }
     if (/^\d/.test(peek() || "")) {
@@ -132,49 +149,104 @@ export function prepare(source) {
     need("=>");
     return { tag, binding, loc, body: block() };
   }
-  function block() {
-    need("{");
+  // Braced blocks and indented blocks build exactly the same statements.
+  function block(header) {
     const body = [];
-    while (!eat("}")) {
-      const loc = tokens[at],
-        kind = peek();
-      let st = { loc, kind };
-      if (eat("if")) {
-        st.x = expr();
-        st.yes = block();
-        st.no = eat("else") ? block() : [];
-      } else if (eat("match")) {
-        st.x = expr();
-        need("{");
-        st.arms = seq("}", arm);
-      } else if (eat("for")) {
-        st.name = id();
-        need("in");
-        st.x = expr();
-        st.body = block();
-      } else if (eat("let") || eat("var")) {
-        st.name = id();
-        if (eat(":")) st.type = type();
-        need("=");
-        st.x = expr();
-      } else if (eat("return")) {
-        if (peek() !== "}" && tokens[at]?.line === loc.line) st.x = expr();
-      } else if (eat("assert")) st.x = expr();
-      else if (tokens[at + 1]?.s === "=") {
-        st.kind = "assign";
-        st.name = id();
-        need("=");
-        st.x = expr();
-      } else {
-        st.kind = "call";
-        st.x = expr();
-        if (!st.x.args) fail("Expected a call", loc);
+    if (header && eat(":")) {
+      const start = indent(header);
+      if (!peek() || !nextLine() || indent(tokens[at]) <= start)
+        fail(
+          "Indent the following lines to start the block",
+          tokens[at] || header,
+        );
+      const width = indent(tokens[at]);
+      while (peek() && peek() !== "}" && indent(tokens[at]) > start) {
+        if (indent(tokens[at]) !== width)
+          fail("Align this line with the rest of the block");
+        body.push(statement());
       }
-      if (peek() !== "}" && tokens[at]?.line === tokens[at - 1]?.line)
-        fail("Put each statement on a new line");
-      body.push(st);
+    } else {
+      if (!eat("{")) fail("Start a block with a colon or an opening brace");
+      while (!eat("}")) {
+        if (!peek()) fail("Missing closing brace", header);
+        body.push(statement());
+      }
     }
     return body;
+  }
+  // A parenthesized expression followed by an operator is a print argument.
+  function printCall() {
+    if (tokens[at + 1]?.s !== "(") return false;
+    let nesting = 0;
+    for (let i = at + 1; i < tokens.length; i++) {
+      if (tokens[i].s === "(") nesting++;
+      if (tokens[i].s === ")" && --nesting === 0) {
+        const next = tokens[i + 1];
+        return (
+          !next ||
+          next.line !== tokens[i].line ||
+          !(next.s === "," || levels.some((ops) => ops.includes(next.s)))
+        );
+      }
+    }
+    return true;
+  }
+  function statement() {
+    const loc = tokens[at],
+      kind = peek();
+    const st = { loc, kind };
+    if (eat("if")) {
+      st.x = expr();
+      const indented = peek() === ":";
+      st.yes = block(loc);
+      st.no = [];
+      if (
+        peek() === "else" &&
+        (!indented || indent(tokens[at]) === indent(loc))
+      ) {
+        const otherwise = tokens[at];
+        pop();
+        st.no = block(otherwise);
+      }
+    } else if (eat("match")) {
+      st.x = expr();
+      need("{");
+      st.arms = seq("}", arm);
+    } else if (eat("for")) {
+      st.name = id();
+      need("in");
+      st.x = expr();
+      st.body = block(loc);
+    } else if (eat("let") || eat("var")) {
+      st.name = id();
+      if (eat(":")) st.type = type();
+      need("=");
+      st.x = expr();
+    } else if (eat("return")) {
+      if (peek() !== "}" && !nextLine()) st.x = expr();
+    } else if (eat("assert")) st.x = expr();
+    else if (["=", "+=", "-=", "*=", "/=", "%="].includes(tokens[at + 1]?.s)) {
+      st.kind = "assign";
+      st.name = id();
+      const assignment = pop();
+      st.x = expr();
+      if (assignment !== "=")
+        st.x = { op: assignment[0], a: { name: st.name, loc }, b: st.x, loc };
+    } else if (kind === "print" && !printCall()) {
+      pop();
+      if (nextLine() || peek() === "}")
+        fail('Give print a value, such as print "Hello"', loc);
+      const args = [expr()];
+      while (eat(",")) args.push(expr());
+      st.kind = "call";
+      st.x = { loc, name: "print", args };
+    } else {
+      st.kind = "call";
+      st.x = expr();
+      if (!st.x.args) fail("Expected a function call or an assignment", loc);
+    }
+    if (peek() !== "}" && !nextLine()) fail("Put each statement on a new line");
+    return st;
   }
   function type() {
     const t = pop();
@@ -195,14 +267,20 @@ export function prepare(source) {
     if (!/^[a-zA-Z_]\w*$/.test(t)) fail("Expected a type", tokens[at - 1]);
     return t;
   }
+  const script = [];
   while (peek()) {
     const loc = tokens[at];
     if (eat("test")) {
-      if (!/^"/.test(peek() || "")) fail("Expected test title");
+      if (!/^["']/.test(peek() || "")) fail("Expected test title");
       const title = readText();
       if (tests.size >= 200) fail("Preview limit of 200 tests");
       if (tests.has(title)) fail("Duplicate test");
-      tests.set(title, block());
+      tests.set(title, block(loc));
+      continue;
+    }
+    if (!["pub", "enum", "fn"].includes(peek())) {
+      if (indent(loc) > 0) fail("Unexpected indentation at the top level", loc);
+      script.push(statement());
       continue;
     }
     eat("pub");
@@ -226,11 +304,9 @@ export function prepare(source) {
     need("(");
     const params = seq(")", () => {
       const name = id();
-      need(":");
-      return { name, type: type() };
+      return { name, type: eat(":") ? type() : undefined };
     });
-    need("->");
-    const result = type();
+    const result = eat("->") ? type() : undefined;
     const consoleWrite = eat("uses");
     if (consoleWrite) {
       need("{");
@@ -243,7 +319,36 @@ export function prepare(source) {
       ["print", "range", "Some", "Ok", "Err"].includes(name)
     )
       fail("Duplicate function " + name, loc);
-    functions.set(name, { params, result, consoleWrite, body: block(), loc });
+    let body;
+    if (eat("=")) {
+      if (!peek()) fail("Write an expression after the equals sign", loc);
+      body = [{ kind: "return", x: expr(), loc }];
+      if (!nextLine()) fail("Put the next instruction on a new line");
+    } else body = block(loc);
+    functions.set(name, {
+      params,
+      result,
+      consoleWrite,
+      inferEffects: !result,
+      body,
+      loc,
+    });
+  }
+  if (script.length) {
+    if (functions.has("main"))
+      fail(
+        "Use either top-level statements or a main function",
+        script[0].loc,
+        "E101",
+      );
+    functions.set("main", {
+      params: [],
+      result: "Unit",
+      consoleWrite: true,
+      body: script,
+      loc: script[0].loc,
+      script: true,
+    });
   }
   validate(functions, tests, fail, enums);
   function check(value, t, loc) {
@@ -283,9 +388,34 @@ export function prepare(source) {
   function call(name, args, allowed, loc) {
     if (name === "print") {
       if (!allowed) fail("print needs uses {ConsoleWrite}", loc, "E105");
-      if (args.length !== 1) fail("print expects one argument", loc);
-      output += check(args[0], "Text", loc) + "\n";
-      if (output.length > 20000) fail("Output limit exceeded", loc, "R002");
+      function write(text) {
+        if (output.length + text.length > 20000)
+          fail("Output limit exceeded", loc, "R002");
+        output += text;
+      }
+      function display(v) {
+        step(loc);
+        if (Array.isArray(v)) {
+          write("[");
+          v.forEach((item, i) => {
+            if (i) write(", ");
+            display(item);
+          });
+          write("]");
+        } else if (v?.tag) {
+          write(v.tag);
+          if (v.payload !== undefined) {
+            write("(");
+            display(v.payload);
+            write(")");
+          }
+        } else write(String(v));
+      }
+      args.forEach((v, i) => {
+        if (i) write(" ");
+        display(v);
+      });
+      write("\n");
       return;
     }
     const f = functions.get(name);
@@ -330,6 +460,15 @@ export function prepare(source) {
           : { tag: "Some", payload: items[Number(i)] };
       }
       if (n.list) return n.list.map(value);
+      if (n.builtin) {
+        const xs = value(n.args[0]);
+        if (n.builtin === "len")
+          return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
+        return xs.reduce((acc, item) => {
+          step(loc);
+          return range(acc + item, loc);
+        }, 0n);
+      }
       if (n.args) return call(n.name, n.args.map(value), allowed, loc);
       if (n.name) {
         if (!env.has(n.name)) fail("Unknown name " + n.name, loc, "E101");
@@ -349,6 +488,11 @@ export function prepare(source) {
       if (op === "==" || op === "!=") {
         const equal = same(a, b, loc);
         return op === "==" ? equal : !equal;
+      }
+      if (op === "+" && n.t === "Text") {
+        if (a.length + b.length > 50000)
+          fail("Text limit exceeded", loc, "R002");
+        return a + b;
       }
       check(a, "Int", loc);
       check(b, "Int", loc);
@@ -489,7 +633,13 @@ export function prepare(source) {
         }
       }
       if (failed) fail(output.trim(), undefined, "T001");
-    } else call("main", [], true, functions.get("main")?.loc);
+    } else {
+      if (!functions.has("main"))
+        fail(
+          "No program to run. Call your function on a new line, or choose test mode.",
+        );
+      call("main", [], true, functions.get("main").loc);
+    }
     return output;
   }
   return { functions, enums, invoke, executeMode };
@@ -545,12 +695,12 @@ export function regression(name, change, side = "before") {
     name +
     " at " +
     change.input +
-    '" {\n    assert ' +
+    '":\n    assert ' +
     name +
     "(" +
     change.input +
     ") == " +
     change[side] +
-    "\n}"
+    "\n"
   );
 }

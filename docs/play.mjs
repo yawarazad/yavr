@@ -1,5 +1,5 @@
-import { execute, compare, regression } from "./yavr.mjs?v=alpha3";
-import { examples } from "./examples.mjs?v=alpha3";
+import { execute, compare, regression } from "./yavr.mjs?v=alpha4";
+import { examples } from "./examples.mjs?v=alpha4";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -18,25 +18,27 @@ const keywords = new Set(
     " ",
   ),
 );
-const parts = /(\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+)/g;
+const parts =
+  /(\/\/[^\n]*|#[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+)/g;
 function paint() {
   const value = editor.value,
     frag = document.createDocumentFragment();
   for (const part of (value + "\n").split(parts)) {
     if (!part) continue;
-    const cls = part.startsWith("//")
-      ? "comment"
-      : part[0] === '"'
-        ? "string"
-        : keywords.has(part)
-          ? "keyword"
-          : /^[A-Z]/.test(part)
-            ? "type"
-            : /^[0-9]/.test(part)
-              ? "number"
-              : ["print", "main", "get", "range"].includes(part)
-                ? "function"
-                : "";
+    const cls =
+      part.startsWith("//") || part.startsWith("#")
+        ? "comment"
+        : part[0] === '"' || part[0] === "'"
+          ? "string"
+          : keywords.has(part)
+            ? "keyword"
+            : /^[A-Z]/.test(part)
+              ? "type"
+              : /^[0-9]/.test(part)
+                ? "number"
+                : ["print", "main", "get", "range", "sum", "len"].includes(part)
+                  ? "function"
+                  : "";
     if (!cls) {
       frag.append(part);
       continue;
@@ -96,6 +98,32 @@ editor.oninput = () => {
   show("Run to see the result.", "ready");
 };
 editor.onkeydown = (e) => {
+  if (
+    e.key === "Enter" &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.isComposing
+  ) {
+    const line = editor.value
+      .slice(0, editor.selectionStart)
+      .split("\n")
+      .at(-1);
+    const pad =
+      line.match(/^[ \t]*/)[0] + (/[:{]\s*$/.test(line) ? "    " : "");
+    if (pad && editor.value.length + pad.length + 1 <= editor.maxLength) {
+      e.preventDefault();
+      if (!document.execCommand("insertText", false, "\n" + pad)) {
+        editor.setRangeText(
+          "\n" + pad,
+          editor.selectionStart,
+          editor.selectionEnd,
+          "end",
+        );
+        editor.oninput();
+      }
+    }
+  }
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
     e.preventDefault();
     runCode();
@@ -122,12 +150,16 @@ if (el("#compareBtn")) {
     right = el("#after"),
     note = el("#comparison");
   const choice = el("#choice"),
-    score = el("#score"),
+    changed = el("#changed"),
     generated = el("#generated");
-  const initial = [left.value, right.value];
+  const func = el("#func"),
+    lo = el("#lo"),
+    hi = el("#hi");
+  const fields = [left, right, func, lo, hi];
+  const initial = fields.map((f) => f.value);
   let changes = [];
   function update() {
-    const change = changes[Number(score.value)];
+    const change = changes[Number(changed.value)];
     generated.hidden = true;
     el("#question").textContent = "Which answer should the test expect?";
     for (const [id, key] of [
@@ -138,7 +170,11 @@ if (el("#compareBtn")) {
       button.textContent =
         (key === "before" ? "Original" : "Edit") + " · " + change[key];
       button.onclick = () => {
-        el("#testcode").textContent = regression("passes", change, key);
+        el("#testcode").textContent = regression(
+          func.value.trim(),
+          change,
+          key,
+        );
         generated.hidden = false;
       };
     }
@@ -147,25 +183,36 @@ if (el("#compareBtn")) {
     note.className = "";
     choice.hidden = true;
     try {
-      const result = compare(left.value, right.value, "passes", 0, 100);
+      const from = lo.valueAsNumber,
+        to = hi.valueAsNumber;
+      const name = func.value.trim();
+      if (!name)
+        throw Error("Enter the function name shared by both versions.");
+      const result = compare(left.value, right.value, name, from, to);
       changes = result.changes;
-      note.textContent = changes.length + " of 101 scores changed.";
+      note.textContent =
+        changes.length +
+        " of " +
+        result.checked +
+        (result.checked === 1 ? " answer changed." : " answers changed.");
       if (!changes.length) {
-        note.textContent += " Both versions agree for scores 0 through 100.";
+        note.textContent += " Both versions agree on this range.";
         return;
       }
       const ticks = document.createElement("div");
+      ticks.style.gridTemplateColumns =
+        "repeat(" + Math.min(100, result.checked) + ", 1fr)";
       ticks.className = "ticks";
       ticks.setAttribute("aria-hidden", "true");
-      const changed = new Set(changes.map((c) => c.input));
-      for (let i = 0; i <= 100; i++) {
+      const differences = new Set(changes.map((c) => c.input));
+      for (let i = from; i <= to; i++) {
         const tick = document.createElement("span");
-        if (changed.has(i)) tick.className = "hit";
+        if (differences.has(i)) tick.className = "hit";
         tick.title = String(i);
         ticks.append(tick);
       }
       note.append(ticks);
-      score.replaceChildren(
+      changed.replaceChildren(
         ...changes.map((c, i) => new Option(String(c.input), String(i))),
       );
       choice.hidden = false;
@@ -178,16 +225,18 @@ if (el("#compareBtn")) {
         e.message;
     }
   }
-  score.onchange = update;
+  changed.onchange = update;
   el("#compareBtn").onclick = review;
   el("#restore").onclick = () => {
-    [left.value, right.value] = initial;
+    fields.forEach((field, i) => (field.value = initial[i]));
     review();
   };
-  left.oninput = right.oninput = () => {
-    choice.hidden = true;
-    note.textContent = "Run the comparison again to check this edit.";
-  };
+  for (const field of fields)
+    field.oninput = () => {
+      note.className = "";
+      choice.hidden = true;
+      note.textContent = "Run the comparison again to check this edit.";
+    };
 
   el("#send").onclick = () => {
     examples.review = {

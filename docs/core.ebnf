@@ -1,18 +1,21 @@
-program = declaration { declaration }
+program = item { item }
+item = declaration | statement
 declaration = [ "pub" ] ( function | enumeration ) | "test" TEXT block
 enumeration = "enum" ID "{" ID { "," ID } "}"
-function = "fn" ID "(" [ param { "," param } ] ")" "->" type [ effects ] block
-param = ID ":" type
+function = "fn" ID "(" [ param { "," param } ] ")" [ "->" type ] [ effects ] ( block | "=" expr )
+param = ID [ ":" type ]
 type = ID [ "<" type { "," type } ">" ]
 effects = "uses" "{" ID { "," ID } "}"
-block = "{" [ statement { NL statement } ] "}"
-statement = binding | assignment | branch | loop | selection | exit | assertion | call
+block = braced | ":" NL INDENT statement { NL statement } DEDENT
+braced = "{" [ statement { NL statement } ] "}"
+statement = binding | assignment | branch | loop | selection | exit | assertion | output | call
+output = "print" expr { "," expr }
 binding = ( "let" | "var" ) ID [ ":" type ] "=" expr
-assignment = ID "=" expr
+assignment = ID ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) expr
 branch = "if" expr block [ "else" block ]
 loop = "for" ID "in" expr block
 selection = "match" expr "{" arm { "," arm } "}"
-arm = pattern "=>" block
+arm = pattern "=>" braced
 pattern = ID ( "." ID | "(" ID ")" ) | "None"
 exit = "return" [ expr ]
 assertion = "assert" expr

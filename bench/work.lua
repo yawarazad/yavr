@@ -7,14 +7,14 @@ local function gcd(a,b)
   return gcd(b,a%b)
 end
 local function work(n)
-  if n<40 then return fib(n) end
+  if n<32 then return fib(n) end
   local t=0
   if n<100000 then
     for i=0,n-1 do t=t+gcd(i+1,65535) end
   else
     for i=0,n-1 do
-      local x=(i*73+19)%101
-      if x>=40 then t=t+x end
+      local x=(i*73+19)%256
+      if x>=128 then t=t+x end
     end
   end
   return t

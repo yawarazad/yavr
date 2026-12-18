@@ -1,84 +1,90 @@
-[![YAVR — See what your code changes](docs/preview.jpg)](https://yawarazad.github.io/yavr/)
+[![YAVR, a general-purpose language that starts with one line](docs/preview.jpg)](https://yawarazad.github.io/yavr/)
 
 # YAVR
 
-[Try a comparison](https://yawarazad.github.io/yavr/#compare) · [Playground](https://yawarazad.github.io/yavr/playground.html) · [Documentation](https://yawarazad.github.io/yavr/docs.html) · [Benchmarks](https://yawarazad.github.io/yavr/benchmarks.html) · [Releases](https://yawarazad.github.io/yavr/releases.html) · [Contribute](CONTRIBUTING.md)
+[Playground](https://yawarazad.github.io/yavr/playground.html) · [Learn YAVR](https://yawarazad.github.io/yavr/docs.html) · [Benchmarks](https://yawarazad.github.io/yavr/benchmarks.html) · [Releases](https://yawarazad.github.io/yavr/releases.html) · [Contribute](CONTRIBUTING.md)
 
-YAVR is an experimental, open-source programming language by [Yawar Azad](https://www.yawar.in/). It helps people review changes written by humans and AI.
+YAVR is an experimental, open-source, general-purpose programming language by [Yawar Azad](https://www.yawar.in/). Start with a single line.
 
-## Which student gets a different answer?
-
-A proposed edit changes `score >= 40` to `score > 40`. Both functions type-check. Compare the original and the edit on every score from 0 to 100.
-
-```sh
-git clone https://github.com/yawarazad/yavr.git
-cd yavr
-node yavr compare examples/review/before.yavr examples/review/after.yavr passes 0 100
+```yavr
+print "Hello, world!"
 ```
 
-```text
-1 of 101 inputs changed
-passes(40): true -> false
+[Run this in your browser →](https://yawarazad.github.io/yavr/playground.html#hello)
+
+## Write a script
+
+```yavr
+prices = [12, 5, 8]
+print "Items", len(prices)
+print "Total", sum(prices)
 ```
 
-You decide which rule is correct. The [browser demo](https://yawarazad.github.io/yavr/#compare) turns your choice into a test. For an agent or editor, append `--json` to get a structured list of changed inputs. Comparisons cover only the selected integers.
+A function can be one expression. YAVR infers the parameter and return types, then checks every call.
 
-## Get started
+```yavr
+fn double(n) = n * 2
+
+for n in [1, 2, 3]:
+    print n, "doubled is", double(n)
+```
+
+Try [strings](examples/greet.yavr), [conditions](examples/light.yavr), [loops](examples/total.yavr), [named choices](examples/theme.yavr) and [safe list access](examples/option.yavr).
+
+## Run locally
 
 Use Node.js 22 or 24. No npm install is needed.
 
 ```sh
-node yavr run examples/hello.yavr
-node yavr check examples/boundary.yavr --json
-node yavr test examples/boundary.yavr
-node yavr call examples/boundary.yavr passes 40
+git clone https://github.com/yawarazad/yavr.git
+cd yavr
+node yavr examples/hello.yavr
+node yavr examples/double.yavr
+echo 'print 6 * 7' | node yavr -
 ```
 
-### Build a native executable
+## Test an idea
 
-On Linux with GCC or Clang available as `cc`, try the experimental C11 backend.
+```yavr
+fn pages(items) = (items + 9) / 10
+
+test "full page":
+    assert pages(10) == 1
+```
+
+Use the [comparison tool](https://yawarazad.github.io/yavr/#compare) to see which inputs give different answers after an edit. Select the intended answer to create a test. Editors and AI tools can read the same results as JSON.
 
 ```sh
-node yavr build examples/boundary.yavr --entry passes -o passes
-./passes 40
+node yavr test examples/pages.yavr
+node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 --json
+```
+
+Comparison checks only the selected range. Choose a pure function taking one integer and returning an integer, text or boolean.
+
+## Build an executable
+
+On Linux with GCC or Clang available as cc, compile a script through C11.
+
+```sh
+node yavr build examples/double.yavr -o double
+./double
 node --test
 ```
 
-### What works in 0.1.0-alpha.3
+## Alpha 4
 
-- A parser and static checks for function signatures, basic types, mutation, returns and console effects.
-- A browser and CLI interpreter with signed 64-bit arithmetic, lists, loops and named tests.
-- Side-by-side comparison of pure functions taking one integer. Up to 1,001 inputs, subject to evaluation limits.
-- Exhaustive matches on enums, `Option<T>` and `Result<T, E>`. The checker names any missing cases.
-- Safe list access with `items.get(index)` returning `Some(value)` or `None`.
-- Native compilation of scalar functions, enum cases, supported nested options and results, and range loops. Lists and test execution use the interpreter.
+- Write top-level statements, indented blocks and short functions. Explicit types, braced blocks and main functions remain available.
+- Use integers, text, booleans, lists, enums, Option and Result in the interpreter and native builds.
+- Test and compare functions. Review a changed input before making it a permanent test.
 
-This preview is for trusted programs. The generated binaries lack an interpreter step limit. User-defined generic types and [file access](spec/) remain design work.
+Use trusted programs. Each function has one signature. Add a type when the checker cannot infer one. Native list and string allocations use a 64 MiB arena released at exit. File access, networking and modules are future work. See the [current limits](https://yawarazad.github.io/yavr/docs.html#preview).
 
-### Handle every case
+## Performance and development
 
-```yavr
-enum Signal { Red, Green }
+[20 implementations · 4 workloads · 30 timed trials](https://yawarazad.github.io/yavr/benchmarks.html)
 
-fn main() -> Unit uses {ConsoleWrite} {
-    let light = Signal.Green
-    match light {
-        Signal.Red => { print("Stop") },
-        Signal.Green => { print("Go!") }
-    }
-}
-```
+All 2,400 outputs matched the reference. Fresh-process wall time includes startup and excludes builds. Read the [methodology](bench/README.md) and [raw data](docs/alpha4.json) before drawing conclusions about other programs.
 
-Add `Amber` to the declaration and run the checker. It reports `E104` and names the case to add. [Run this example](https://yawarazad.github.io/yavr/playground.html#signal) or [learn about typed errors](https://yawarazad.github.io/yavr/match.html#result).
+Run `node --test` with Node.js and a C compiler. GitHub Pages publishes the docs directory from main.
 
-## Inspect the measurements
-
-[20 implementations · 4 workloads · 30 trials each](https://yawarazad.github.io/yavr/benchmarks.html)
-
-All 2,400 timed answers matched a reference. Fresh-process wall time includes startup and excludes builds. See the [sources and experimental limits](bench/README.md) and [alpha 3 raw data](docs/alpha3.json). The [alpha 2 archive](docs/results.json) is available for comparison. This measures specific programs on one machine.
-
-## Development
-
-Run `node --test` with Node.js and a C compiler. Preview the site with `python3 -m http.server 8000 --directory docs`. GitHub Pages publishes the docs directory from main.
-
-[Core draft](docs/YAVR-Core-0.1.pdf) · [Research roadmap](docs/YAVR-Blueprint.pdf) · [Apache-2.0](LICENSE)
+[Language guide](docs/YAVR-Core-0.1.pdf) · [Roadmap](docs/YAVR-Blueprint.pdf) · [Apache-2.0](LICENSE)

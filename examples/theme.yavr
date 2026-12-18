@@ -1,0 +1,7 @@
+enum Theme { Light, Dark }
+
+theme = Theme.Dark
+match theme {
+    Theme.Light => { print "Sun" },
+    Theme.Dark => { print "Moon" }
+}
