@@ -7,7 +7,7 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 7 is available.** Run scripts in a browser or on Linux. Compile programs into native Linux executables. Export a subset of functions to WebAssembly and Linux shared libraries. Graphics, desktop and mobile app frameworks, networking and cross-target test commands are on the [roadmap](ROADMAP.md).
+**Alpha 8 is available.** Run scripts in your browser or on Linux. Compile a Linux executable or share a calculation between a web page and a native app. [One test command](https://yawarazad.github.io/yavr/verification.html) now checks the public calls in your tests on both compiled targets. If a result differs, YAVR shows the input, line and result from each target and gives you a command to replay it.
 
 ## See it working
 
@@ -34,20 +34,32 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.7](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.8](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.7-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.7-linux-x86_64
+tar -xf yavr-0.1.0-alpha.8-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.8-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr test signal.yavr
 ./yavr build split.yavr --target wasm
 ```
 
-The CLI embeds QuickJS and the YAVR compiler frontend. It runs without Node.js. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32+. Native compilation requires GCC or Clang. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
+The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0. No separate Node.js or Python installation is needed. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32+. Native compilation and cross-target checks require GCC or Clang as `cc` or via `CC`. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
+
+### One test, two compiled targets
+
+Run these commands in the extracted folder with a C compiler installed. The first verifies your installation. The second checks three exported calls on each target. The third selects a single call for a tool to inspect.
+
+```sh
+./yavr doctor --verify
+./yavr test split.yavr --targets native,wasm
+./yavr test split.yavr --targets native,wasm --case "three people share ten dollars" --call 1 --json
+```
+
+The interpreter runs your assertions. YAVR replays the calls they exercise through a real Linux shared library and compiled WebAssembly. Exports accept integers and return an integer or boolean. Plain `yavr test` still works for the full language. [How replay works](spec/cross-target-tests.md) · [Run the web demo](https://yawarazad.github.io/yavr/lab.html#split)
 
 ### Build something of your own
 
@@ -83,16 +95,18 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
-**Phases 0 and 1 are complete. Phase 2 is in progress.** Read the [development checklist](ROADMAP.md), [test proposal](spec/cross-target-tests.md) and [Alpha 7 verification results](https://github.com/yawarazad/yavr/actions/runs/50314187854).
+**Phase 2 has passed its checks for integer functions on Linux and WebAssembly.** The next language work is records and structured data. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
 
 | Area | What works today | Next milestone |
 | --- | --- | --- |
 | Language | Inferred types, functions, modules, lists, matching, loops and tests | Records, maps, more numeric types and packages |
 | Toolchain | Standalone Linux x86-64 CLI, browser playground and source launcher | Broader installation coverage and editor support |
-| Web and native | Public integer functions with integer or boolean results | One test command across both targets with replayable failures |
+| Web and native | Shared scalar functions, generated C/C++ headers and test replay | Safe text and collection exchange |
 | Apps and games | Working examples with host-provided controls | Graphics, audio, networking, native UI and mobile builds |
 
 Use trusted code. Native programs retain temporary allocations until exit with a 64 MiB cap. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
+
+[Alpha 8 CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) compare the two Linux downloads. Across five short commands, median wall time fell 44–64% on the test machine. These figures include startup and say little about long-running applications.
 
 The [benchmark report](https://yawarazad.github.io/yavr/benchmarks.html) covers **Alpha 6** across 20 implementations and four short workloads. It includes startup and excludes compilation. See the [methodology](bench/README.md) and [raw timings](docs/alpha6.json).
 
@@ -106,6 +120,6 @@ python3 toolchain/check.py
 .build/yavr examples/hello.yavr
 ```
 
-On Linux the standalone build needs Python 3.9+, XZ support, C and C++17 compilers and a pinned QuickJS source archive. As a contributor you can also run `node yavr examples/hello.yavr` with Node.js 22 or 24. The full suite uses `node --test`, a C compiler, Python and tar.
+On Linux the standalone build needs Python 3.9+, XZ support, C11 and C++17 compilers and pinned QuickJS and wasm3 sources. The build downloads and verifies both or accepts [offline archives](CONTRIBUTING.md). As a contributor you can also run `node yavr examples/hello.yavr` with Node.js 22 or 24. The source launcher also needs Python 3 for cross-target checks. The full suite uses `node --test`, a C compiler, Python and tar.
 
-Created by [Yawar Azad](https://www.yawar.in/) · [Contribute](CONTRIBUTING.md) · [Releases](https://yawarazad.github.io/yavr/releases.html) · [Apache 2.0](LICENSE) · [QuickJS notice](toolchain/QuickJS-LICENSE.txt)
+Created by [Yawar Azad](https://www.yawar.in/) · [Contribute](CONTRIBUTING.md) · [Releases](https://yawarazad.github.io/yavr/releases.html) · [Apache 2.0](LICENSE) · [QuickJS notice](toolchain/QuickJS-LICENSE.txt) · [wasm3 notice](toolchain/Wasm3-LICENSE.txt)

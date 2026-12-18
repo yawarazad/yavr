@@ -7,6 +7,7 @@ import os
 import ctypes
 import json
 import shutil
+from test_targets import verify_targets
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,6 +61,7 @@ def check(binary):
         library.yavr_share.argtypes = [ctypes.c_int64]*4 + [ctypes.POINTER(ctypes.c_int64)]
         assert library.yavr_share(1000, 0, 3, 0, ctypes.byref(value)) == 0 and value.value == 334
         assert library.yavr_share(1000, 0, 0, 0, ctypes.byref(value)) == 1 and value.value == 334
+        verify_targets(cli, root)
         print("Standalone CLI passed. Node-free commands, web modules, native programs and libraries verified.")
 
 

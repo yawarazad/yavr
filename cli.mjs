@@ -1,6 +1,7 @@
-import { execute, compare, prepare } from "./docs/yavr.mjs";
-import { emitC } from "./compiler.mjs";
-import { emitWasm } from "./docs/wasm.mjs?v=alpha7";
+import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha8";
+import { crossTest } from "./cross.mjs";
+import { emitC, emitHeader } from "./compiler.mjs";
+import { emitWasm } from "./docs/wasm.mjs?v=alpha8";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -10,36 +11,94 @@ export function main(argv, host) {
   const sibling = (path, name) => path.slice(0, end(path)) + name;
   const join = (path, name) => path + slash + name;
   const ok = (text) => ({ code: 0, text });
-  const separator = argv.indexOf("--");
+  const separator =
+    argv[0] === "test" && argv.includes("--targets") ? -1 : argv.indexOf("--");
   const forwarded = separator < 0 ? [] : argv.splice(separator).slice(1);
   const json = argv.at(-1) === "--json";
   if (json) argv.pop();
   if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
   if (
     ["run", "test", "check", "inspect", "build"].includes(argv[0]) &&
-    (!argv[1] || ["--entry", "-o", "--target"].includes(argv[1]))
+    (!argv[1] ||
+      [
+        "--entry",
+        "-o",
+        "--target",
+        "--targets",
+        "--case",
+        "--timeout-ms",
+      ].includes(argv[1]))
   )
     argv.splice(1, 0, "main.yavr");
   const [mode, file, ...rest] = argv;
-  const usage = `YAVR 0.1.0-alpha.7
+  const usage = `YAVR 0.1.0-alpha.8
   yavr FILE.yavr [arguments...]
   yavr new DIRECTORY
   yavr run FILE [--json] [-- arguments...]
   yavr check|test|inspect FILE [--json]
+  yavr test [FILE] --targets native,wasm [--case TITLE] [--call N] [--timeout-ms N] [--json]
   yavr call FILE FUNCTION INTEGER [--json]
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
-  yavr build [FILE] --target wasm|lib [-o OUTPUT]
-  yavr doctor [--json]
+  yavr build [FILE] --target wasm|lib|header [-o OUTPUT]
+  yavr doctor [--verify] [--json]
 
 Omit FILE for main.yavr in run, test, check, inspect or build.`;
   if (!mode || mode === "--help") return ok(usage + "\n");
-  if (mode === "--version") return ok("0.1.0-alpha.7\n");
+  if (mode === "--version") return ok("0.1.0-alpha.8\n");
+  if (
+    mode === "doctor" &&
+    file === "--verify" &&
+    !rest.length &&
+    separator < 0
+  ) {
+    const source = {
+      source:
+        'pub fn add(a,b) = a+b\ntest "compiler and runtime":\n    assert add(40,2) == 42',
+      file: "doctor.yavr",
+    };
+    try {
+      const check = crossTest(
+        source,
+        "doctor.yavr",
+        ["--targets", "native,wasm"],
+        host,
+        json,
+      );
+      if (check.code) return check;
+      const report = {
+        version: "0.1.0-alpha.8",
+        platform: host.platform,
+        compiler: host.cc,
+        found: true,
+        verified: ["interpreter", "native", "wasm"],
+        wasmEngine: host.wasmEngine,
+      };
+      return ok(
+        json
+          ? JSON.stringify(report) + "\n"
+          : "PASS interpreter, native and wasm · " +
+              host.platform +
+              " · " +
+              host.wasmEngine +
+              "\n",
+      );
+    } catch (error) {
+      const { code, message } = error;
+      return {
+        code: 2,
+        text:
+          (json ? JSON.stringify({ code, message }) : code + " " + message) +
+          "\n",
+      };
+    }
+  }
   if (mode === "doctor" && !file) {
     const report = {
-      version: "0.1.0-alpha.7",
+      version: "0.1.0-alpha.8",
       platform: host.platform,
       compiler: host.cc,
+      wasmEngine: host.wasmEngine,
       found: host.hasCompiler(),
     };
     return ok(
@@ -148,6 +207,15 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
             .join("");
       } else if (mode === "inspect" && !rest.length && json) {
         result = prepare(source).inspect();
+      } else if (mode === "test" && rest.length) {
+        if (file === "-")
+          throw Object.assign(
+            Error(
+              "Save a module before cross-target testing so that every case can be replayed.",
+            ),
+            { code: "E203" },
+          );
+        return crossTest(source, file, rest, host, json);
       } else if (mode === "test" && !rest.length && json) {
         result = execute(source, "test-json");
       } else if (mode === "build") {
@@ -156,7 +224,14 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           const key = rest[i],
             value = rest[i + 1];
           if (
-            !["--entry", "-o", "--target"].includes(key) ||
+            ![
+              "--entry",
+              "-o",
+              "--target",
+              "--targets",
+              "--case",
+              "--timeout-ms",
+            ].includes(key) ||
             !value ||
             value.startsWith("-") ||
             options.has(key)
@@ -166,7 +241,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         }
         const target = options.get("--target") ?? "native";
         if (
-          !["native", "wasm", "lib"].includes(target) ||
+          !["native", "wasm", "lib", "header"].includes(target) ||
           (target !== "native" && options.has("--entry"))
         )
           invalid();
@@ -176,23 +251,32 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
             { code: "E201" },
           );
         const ext =
-          target === "wasm"
-            ? ".wasm"
-            : target === "lib"
-              ? ".so"
-              : host.windows
-                ? ".exe"
-                : "";
+          target === "header"
+            ? ".h"
+            : target === "wasm"
+              ? ".wasm"
+              : target === "lib"
+                ? ".so"
+                : host.windows
+                  ? ".exe"
+                  : "";
         const dest =
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
           invalid();
         const code =
-          target === "wasm"
-            ? emitWasm(source)
-            : emitC(source, options.get("--entry") ?? "main", target === "lib");
+          target === "header"
+            ? emitHeader(source)
+            : target === "wasm"
+              ? emitWasm(source)
+              : emitC(
+                  source,
+                  options.get("--entry") ?? "main",
+                  target === "lib",
+                );
         try {
-          if (target === "wasm") host.bytes(dest, code.buffer);
+          if (target === "header") host.create(dest, code);
+          else if (target === "wasm") host.bytes(dest, code.buffer);
           else host.compile(code, dest, target === "lib");
         } catch (e) {
           throw Object.assign(Error(e.message), { code: "E201" });

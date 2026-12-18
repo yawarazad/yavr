@@ -1,9 +1,9 @@
-import { textFunctions } from "./docs/standard.mjs?v=alpha7";
+import { textFunctions } from "./docs/standard.mjs?v=alpha8";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha7";
-import { portable } from "./docs/portable.mjs?v=alpha7";
-import { prepare } from "./docs/yavr.mjs";
+import { variants } from "./docs/check.mjs?v=alpha8";
+import { portable } from "./docs/portable.mjs?v=alpha8";
+import { prepare } from "./docs/yavr.mjs?v=alpha8";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -300,10 +300,46 @@ const libraryPrelude = String.raw`
 static _Thread_local jmp_buf fault_target;
 static void fault(int line, const char *message) { longjmp(fault_target, 1); }
 `;
+// Scalar ABI 1 uses only fixed-width values and caller-owned output storage.
+export function emitHeader(source) {
+  const program = prepare(source);
+  const { api } = portable(program);
+  const prototypes = api.map(({ key, name, arity }) => {
+    const args = Array.from({ length: arity }, (_, i) => "int64_t a" + i);
+    return (
+      "/* " +
+      program.functions.get(key).result +
+      " */ int32_t yavr_" +
+      name +
+      "(" +
+      [...args, "int64_t *result"].join(", ") +
+      ");"
+    );
+  });
+  return `/* YAVR scalar ABI 1. Status 0 writes result, 1 arithmetic fault, 2 null output. */
+#include <stdint.h>
+#ifndef YAVR_SCALAR_ABI
+#define YAVR_SCALAR_ABI 1
+#elif YAVR_SCALAR_ABI != 1
+#error "Incompatible YAVR scalar ABI"
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+${prototypes.join("\n")}
+#ifdef __cplusplus
+}
+#endif
+`;
+}
+
 export function emitC(source, entry = "main", library = false) {
   const program = prepare(source);
+  return emitCheckedC(program, entry, library ? portable(program) : undefined);
+}
+export function emitCheckedC(program, entry, exports) {
   const { enums, entry: resolveEntry, command } = program;
-  const exports = library ? portable(program) : undefined;
+  const library = !!exports;
   const functions = library ? exports.selected : program.functions;
   const entryName = resolveEntry(entry);
   // Generate inner types first so every union stores complete values.

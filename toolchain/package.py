@@ -15,7 +15,7 @@ def main():
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SystemExit("The current download targets Linux x86-64 only.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
-    if version != "0.1.0-alpha.7":
+    if version != "0.1.0-alpha.8":
         raise SystemExit("Review the release version and build requirements before packaging.")
     name = f"yavr-{version}-linux-x86_64"
     OUT.mkdir(exist_ok=True)
@@ -24,6 +24,7 @@ def main():
         "yavr": BIN,
         "LICENSE": ROOT / "LICENSE",
         "QuickJS-LICENSE.txt": ROOT / "toolchain/QuickJS-LICENSE.txt",
+        "Wasm3-LICENSE.txt": ROOT / "toolchain/Wasm3-LICENSE.txt",
         "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",
         "signal.yavr": ROOT / "examples/portable/signal.yavr",

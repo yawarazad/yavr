@@ -65,6 +65,7 @@ test("Linux release archive passes standalone checks and emits the same bytes as
   for (const [file, path] of Object.entries({
     LICENSE: "LICENSE",
     "QuickJS-LICENSE.txt": "toolchain/QuickJS-LICENSE.txt",
+    "Wasm3-LICENSE.txt": "toolchain/Wasm3-LICENSE.txt",
     "README.txt": "toolchain/README.txt",
     "repeat.yavr": "examples/commands/repeat.yavr",
     "hello.yavr": "examples/hello.yavr",
@@ -81,5 +82,54 @@ test("Linux release archive passes standalone checks and emits the same bytes as
       env: { PATH: "" },
     });
     assert.deepEqual(new Uint8Array(readFileSync(output)), emitWasm(source));
+  }
+});
+
+test("both CLI timing datasets reproduce the reported statistics and match the downloads", () => {
+  const page = readFileSync("docs/verification.html", "utf8");
+  const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+  for (const [file, rounds] of [
+    ["cli-alpha8-first.json", 31],
+    ["cli-alpha8.json", 101],
+  ]) {
+    const report = JSON.parse(readFileSync("docs/" + file));
+    assert.ok(page.includes('href="' + file + '"'));
+    assert.equal(report.rounds, rounds);
+    for (const [file, hash] of Object.entries(report.sources))
+      assert.equal(sha256(readFileSync(file)), hash);
+    for (const [release, pkg] of Object.entries(report.packages)) {
+      const name = "yavr-0.1.0-" + release + "-linux-x86_64";
+      const path = "docs/downloads/" + name + ".tar.xz";
+      const bytes = readFileSync(path);
+      assert.equal(sha256(bytes), pkg.archive_sha256);
+      assert.equal(bytes.length, pkg.archive_bytes);
+      assert.ok(page.includes(pkg.archive_bytes.toLocaleString("en-US")));
+      assert.ok(page.includes(pkg.binary_bytes.toLocaleString("en-US")));
+    }
+    assert.equal(Object.keys(report.workloads).length, 6);
+    for (const [task, job] of Object.entries(report.workloads)) {
+      assert.equal(job.first.length, rounds);
+      const versions = task === "cross" ? ["alpha.8"] : ["alpha.7", "alpha.8"];
+      assert.deepEqual(Object.keys(job.samples_ns), versions);
+      const row = page.split('data-task="' + task + '"')[1].split("</tr>")[0];
+      const shown = [...row.matchAll(/<b>([\d.]+)<\/b>\s*<small>p95 ([\d.]+)<\/small>/g)];
+      assert.equal(shown.length, versions.length);
+      for (const [index, release] of versions.entries()) {
+        const sorted = job.samples_ns[release].toSorted((a, b) => a - b);
+        assert.equal(sorted.length, rounds);
+        assert.ok(sorted.every((ns) => Number.isSafeInteger(ns) && ns > 0));
+        const median = sorted[(rounds - 1) / 2] / 1e6;
+        const tail = sorted[Math.ceil(0.95 * rounds) - 1] / 1e6;
+        const stats = job.stats[release];
+        assert.ok(Math.abs(median - stats.median_ms) < 0.000501);
+        assert.ok(Math.abs(tail - stats.p95_ms) < 0.000501);
+        if (rounds === 101) {
+          assert.equal(shown[index][1], stats.median_ms.toFixed(3));
+          assert.equal(shown[index][2], stats.p95_ms.toFixed(3));
+        } else if (task === "test") {
+          assert.ok(page.includes(stats.p95_ms.toFixed(3)));
+        }
+      }
+    }
   }
 });

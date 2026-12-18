@@ -1,7 +1,7 @@
 // Scalar YAVR to WebAssembly 1.0. No JavaScript glue, WASI, linear memory
 // or compiler toolchain is needed at load time. Int and Bool use i64.
-import { prepare } from "./yavr.mjs?v=alpha7";
-import { portable } from "./portable.mjs?v=alpha7";
+import { prepare } from "./yavr.mjs?v=alpha8";
+import { portable } from "./portable.mjs?v=alpha8";
 
 function size(n) {
   const bytes = [];
@@ -211,7 +211,9 @@ function compile(fn, indices, helper) {
 }
 
 export function emitWasm(source) {
-  const { selected, api } = portable(prepare(source));
+  return emitCheckedWasm(portable(prepare(source)));
+}
+export function emitCheckedWasm({ selected, api }) {
   const indices = new Map([...selected.keys()].map((name, i) => [name, i]));
   const helpers = new Map();
   function helper(op) {

@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Test YAVR on Linux and WebAssembly | Alpha 8 CLI Benchmarks</title>
+    <meta
+      name="description"
+      content="Run your YAVR tests across native Linux and WebAssembly, replay one failing call and compare measured Alpha 7 and Alpha 8 command times."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/verification.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="Test YAVR on Linux and WebAssembly | Alpha 8 CLI Benchmarks" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/verification.html" />
+    <meta
+      property="og:description"
+      content="Run your YAVR tests across native Linux and WebAssembly, replay one failing call and compare measured Alpha 7 and Alpha 8 command times."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha8" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Test YAVR on Linux and WebAssembly | Alpha 8 CLI Benchmarks",
+        "url": "https://yawarazad.github.io/yavr/verification.html",
+        "description": "Run your YAVR tests across native Linux and WebAssembly, replay one failing call and compare measured Alpha 7 and Alpha 8 command times.",
+        "inLanguage": "en",
+        "author": {
+          "@type": "Person",
+          "name": "Yawar Azad",
+          "url": "https://www.yawar.in/"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "YAVR",
+          "url": "https://yawarazad.github.io/yavr/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html">Roadmap</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#start">Run your first check</a>
+          <a href="#replay">Replay a call</a>
+          <a href="#coverage">What we tested</a>
+          <a href="#timings">CLI benchmarks</a>
+          <a href="#data">Reproduce the run</a>
+          <hr />
+          <a href="platforms.html#install">Install on Linux</a>
+          <a href="lab.html#split">Try the bill splitter</a>
+          <a href="https://github.com/yawarazad/yavr/blob/main/spec/cross-target-tests.md"
+            >Test protocol</a
+          >
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / <a href="platforms.html">Tools</a> / Testing</div>
+          <h1>One test, two targets</h1>
+          <p>
+            Split ten dollars three ways. Who gets the extra cent? Write the rule once in YAVR and check that
+            a native app and a web page give the same answer.
+          </p>
+          <div class="proof">
+            <div class="kicker">Bill splitter &nbsp; / &nbsp; Guest 1 of 3</div>
+            <code>share(1000, 0, 3, 0)</code>
+            <div class="targets">
+              <div>Interpreter<strong>$3.34</strong></div>
+              <div>Linux<strong>$3.34</strong></div>
+              <div>WebAssembly<strong>$3.34</strong></div>
+            </div>
+            <a href="lab.html#split">Try another bill →</a>
+          </div>
+          <h2 id="start">Run your first check</h2>
+          <p>
+            Extract the <a href="platforms.html#install">Alpha 8 Linux x86-64 download</a>. Use GCC or Clang
+            as <code>cc</code> or set <code>CC</code> to the compiler path. Run these commands in the
+            extracted folder.
+          </p>
+          <pre>
+./yavr doctor --verify
+./yavr test split.yavr --targets native,wasm</pre
+          >
+          <p>
+            The first command compiles and runs a tiny example. The second runs the two tests in
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/portable/split.yavr">split.yavr</a>.
+            They call <code>share</code> twice and <code>tip</code> once.
+          </p>
+          <pre>
+PASS three people share ten dollars · 2 exported calls
+PASS tip rounds half a cent up · 1 exported call
+Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
+          >
+          <p>
+            The interpreter runs the assertions. YAVR sends the inputs from each public call to a compiled
+            Linux library and a WebAssembly module. Separate workers return their answers. The CLI compares
+            both with the interpreter’s result. It embeds wasm3 0.5.0, so you can do this offline without a
+            browser, Node.js or Python.
+          </p>
+          <p>
+            Use <code>pub fn</code> with integer arguments and an integer or boolean result. The
+            <a href="platforms.html#limits">portable subset</a> excludes text, lists, recursion and I/O. Run
+            ordinary <code>yavr test</code> to test the whole interpreter language.
+          </p>
+          <h2 id="replay">Replay one call</h2>
+          <p>
+            Choose a test by its exact name and count exported calls from one. YAVR still runs the whole
+            selected test. Only the selected call goes to the compiled targets.
+          </p>
+          <pre>
+./yavr test split.yavr --targets native,wasm \
+  --case "three people share ten dollars" \
+  --call 1 --json</pre
+          >
+          <p>
+            To check that a real error is easy to find, we made a
+            <a href="https://github.com/yawarazad/yavr/blob/main/toolchain/test_targets.py"
+              >test-only compiler fixture</a
+            >
+            return one cent too little on Linux. The report points to line 12, column 12 and includes these
+            fields.
+          </p>
+          <pre>
+{
+  "code": "T002",
+  "function": "share",
+  "arguments": ["1000", "0", "3", "0"],
+  "expected": "334",
+  "actual": { "native": "333", "wasm": "334" },
+  "different": ["native"]
+}</pre
+          >
+          <p>
+            With that fixture, the replay reproduced the disagreement. The regular download passes. Editors
+            and AI tools can use the report’s <code>replay</code> argument list and read exact 64-bit values
+            as strings. Successful JSON goes to standard output and failures go to standard error.
+          </p>
+          <p>
+            A failed assertion stops the reference test. A different answer gives <code>T002</code>. A
+            compiled call that traps or times out gives <code>R005</code>. The default deadline is one second
+            per call. Use <code>--timeout-ms</code> to change it. See the
+            <a href="https://github.com/yawarazad/yavr/blob/main/spec/cross-target-tests.md"
+              >full report format</a
+            >.
+          </p>
+          <h2 id="coverage">What we tested</h2>
+          <p>
+            Each run checks only the calls your tests reach. Tests that never call an export are marked as
+            skipped for this check. If none of the tests reaches an export, the command fails.
+          </p>
+          <div class="milestone">
+            <div class="kicker">Independent browser run &nbsp; / &nbsp; 19 December 2026</div>
+            <h3>95,082 matching results</h3>
+            <p>
+              We compared native Linux with Chromium 158.0.8127.0 on all 4,608 single taps in
+              <a href="lab.html">Signal</a>, the lamp and win states, nine starting levels, and the tips and
+              guest shares for 13,130 sample bills. The modules downloaded from the playground matched the CLI
+              output byte for byte.
+            </p>
+            <p>
+              <a href="https://github.com/yawarazad/yavr/blob/main/toolchain/browser.py"
+                >Read the browser check →</a
+              >
+            </p>
+          </div>
+          <h2 id="timings">How fast is the CLI?</h2>
+          <p>
+            Alpha 8 compiles its frontend once when we build the tool. Each new process skips parsing that
+            source. On this Linux machine, median time fell <strong>44–64%</strong> across the five commands
+            shared with Alpha 7. These short runs include startup. Long-running application speed needs
+            separate measurements.
+          </p>
+          <table class="timings">
+            <caption>
+              Elapsed milliseconds per command · 101 runs · lower is faster
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Command</th>
+                <th scope="col">Alpha 7</th>
+                <th scope="col">Alpha 8</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-task="hello">
+                <th scope="row">Run hello</th>
+                <td><b>9.565</b> <small>p95 12.654</small></td>
+                <td><b>3.399</b> <small>p95 4.655</small></td>
+              </tr>
+              <tr data-task="check">
+                <th scope="row">Check Signal</th>
+                <td><b>10.331</b> <small>p95 13.977</small></td>
+                <td><b>4.768</b> <small>p95 7.103</small></td>
+              </tr>
+              <tr data-task="inspect">
+                <th scope="row">Inspect split</th>
+                <td><b>9.522</b> <small>p95 12.406</small></td>
+                <td><b>3.850</b> <small>p95 4.942</small></td>
+              </tr>
+              <tr data-task="test">
+                <th scope="row">Test Signal</th>
+                <td><b>13.578</b> <small>p95 18.628</small></td>
+                <td><b>7.612</b> <small>p95 11.008</small></td>
+              </tr>
+              <tr data-task="wasm">
+                <th scope="row">Build Wasm</th>
+                <td><b>11.489</b> <small>p95 17.077</small></td>
+                <td><b>5.324</b> <small>p95 7.651</small></td>
+              </tr>
+              <tr data-task="cross">
+                <th scope="row">Test both</th>
+                <td>—</td>
+                <td><b>103.994</b> <small>p95 131.182</small></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Bold numbers are medians. The p95 value is the time at or below which 95% of runs finished. The
+            new two-target command includes native compilation and six calls per target. Alpha 7 had no
+            equivalent.
+          </p>
+          <p>
+            In the first 31 rounds, the p95 for ordinary Signal tests rose from 16.989 to 20.626 ms. In the
+            longer run it fell from 18.628 to 11.008 ms. Both runs are available below. Slow runs can vary
+            with system load.
+          </p>
+          <p>
+            The compressed download grew by 2,488 bytes, from 455,048 to 457,536. The extracted executable
+            shrank from 1,204,416 to 1,179,304 bytes.
+          </p>
+          <h2 id="data">Reproduce the run</h2>
+          <p>
+            We used an AMD EPYC 9V74, x86-64 Linux 6.18.64, glibc 2.41 and GCC 14.2.0. The benchmark verifies
+            both archives and checks every command’s output, including the emitted WebAssembly. It launches a
+            fresh process each time, warms up three times per command and version, then shuffles the order
+            within each pair using seed 818.
+          </p>
+          <p>
+            From the <a href="https://github.com/yawarazad/yavr">repository</a> on compatible Linux, use
+            Python 3 with XZ support and a C compiler. The script uses both published downloads in the
+            checkout.
+          </p>
+          <pre>python3 bench/cli.py --rounds 101 &gt; results.json</pre>
+          <p>
+            <a href="cli-alpha8.json">101-round data</a> ·
+            <a href="cli-alpha8-first.json">First 31 rounds</a> ·
+            <a href="https://github.com/yawarazad/yavr/blob/main/bench/cli.py">Benchmark source</a>
+          </p>
+          <p>
+            For a different question, see how
+            <a href="benchmarks.html">Alpha 6 ran four short programs alongside 19 other implementations</a>.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha8"></script>
+  </body>
+</html>

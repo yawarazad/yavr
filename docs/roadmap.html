@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha7" />
+    <link rel="stylesheet" href="style.css?v=alpha8" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 7 · 18 December 2026</div>
+            <div class="kicker">Alpha 8 · 19 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -165,36 +165,35 @@
             <a href="benchmarks.html">initial benchmarks</a> cover 20 implementations and four workloads.
           </p>
           <h2 id="phase1">1 · Standalone tools</h2>
-          <p class="phase complete">Complete in Alpha 7</p>
+          <p class="phase complete">Linux x86-64 verified</p>
           <p>
             <strong>Available</strong> — A single Linux command runs programs and tests, checks types and
             builds WebAssembly without Node.js. Input declarations give a command its help text and JSON
             Schema. The <a href="platforms.html">download</a> includes examples and license notices.
           </p>
           <p>
-            <strong>Verified on Linux x86-64</strong> — A clean Debian 13 rebuild matched the published
+            <strong>Alpha 7 baseline</strong> — A clean Debian 13 rebuild matched the published
             package byte for byte. The packaged CLI also passed the
             <a href="https://github.com/yawarazad/yavr/actions/runs/50314187854">automated Ubuntu checks</a>
             in both test jobs.
           </p>
           <h2 id="phase2">2 · Web and native</h2>
-          <p class="phase active">In progress</p>
+          <p class="phase complete">Scalar targets verified</p>
           <p>
-            <strong>Available</strong> — Export integer functions with <code>pub fn</code>. The
-            <a href="https://github.com/yawarazad/yavr/blob/main/targets.test.mjs">cross-platform tests</a>
-            compare native and web results for 4,608 possible lamp moves and 13,130 sample bills. The
-            interfaces still use platform code.
+            A <a href="verification.html">single test command</a> now checks the exported calls in your
+            tests on Linux and WebAssembly. If a result differs, the report includes the input, source
+            location and both answers. A deliberate error in the test suite verifies that replay works.
           </p>
           <p>
-            <strong>Next check</strong> — Run the same user-written tests on both targets with
-            <a href="https://github.com/yawarazad/yavr/blob/main/spec/cross-target-tests.md">one command</a>.
-            If an input gives two answers, report the exact example, location and results to the developer or
-            AI assistant. Extend the interface to more types only after errors and memory use are predictable.
+            The <a href="https://github.com/yawarazad/yavr/blob/main/spec/cross-target-tests.md">test protocol</a>
+            covers integer arguments and integer or boolean results. A separate browser run checked 95,082
+            results against native Linux. Text and collections still need rules for sharing and releasing
+            memory. Host code supplies the controls in the <a href="lab.html">two demos</a>.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
           <p class="phase">Planned</p>
           <p>
-            Design records, maps, real numbers, packages and long-lived memory management. Add files, JSON,
+            Start with records and field access, then add maps, more number types, packages and memory management for long-running programs. Add files, JSON,
             concurrency and networking. Build a small HTTP service and client, measure memory under load and
             repeat the build from locked dependencies.
           </p>
@@ -222,7 +221,7 @@
           <h2 id="spec">Specification and progress</h2>
           <p>
             The
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 7 specification</a> defines
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 8 specification</a> defines
             current behaviour. The
             <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">phase checklist</a> tracks
             remaining work and acceptance tests. Follow <a href="releases.html">shipped changes</a> or read
@@ -255,6 +254,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha7"></script>
+    <script src="ui.js?v=alpha8"></script>
   </body>
 </html>

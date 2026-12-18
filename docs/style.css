@@ -1992,3 +1992,63 @@ td.bars {
 .milestone p:last-child{margin-bottom:0}
 .binary-links{display:flex;align-items:center;column-gap:22px;row-gap:12px;margin:26px 0;flex-wrap:wrap}
 .prose h1{text-wrap:balance}
+
+/* Portable test example and CLI measurements */
+.proof {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(16px, 3vw, 28px);
+  margin: 26px 0;
+}
+.prose .proof > code {
+  background: none;
+  display: block;
+  font-size: clamp(15px, 2vw, 20px);
+  padding: 8px 0 18px;
+  color: var(--ink);
+}
+.proof .targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  font-size: 14px;
+  color: var(--soft);
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+  margin-bottom: 16px;
+}
+.proof strong {
+  color: #116046;
+  display: block;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -.035em;
+}
+.timings :is(th,td) {
+  width: 33.333%;
+  vertical-align: middle;
+}
+.timings td, .timings thead th:not(:first-child) {
+  text-align: right;
+}
+.timings td:last-child b {
+  color: var(--deep);
+}
+.timings small {
+  display: block;
+  color: var(--soft);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .proof .targets {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 12px 0;
+  }
+  .proof .targets div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .proof strong {
+    font-size: 18px;
+  }
+}

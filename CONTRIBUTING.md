@@ -14,6 +14,12 @@ Submit a minimal change against main. Please explain what you tested and where t
 
 Read the [specification](SPEC.md) and update the [phase checklist](ROADMAP.md) with evidence for any completed work. Keep the website roadmap, release notes, core.ebnf and llms.txt current. The public example tests compare CLI files and browser examples byte for byte.
 
-On Linux use Python 3.9+, tar, XZ, a C compiler, a C++17 compiler and Node.js 22 or 24 for the contributor suite. Build with `python3 toolchain/build.py`. Supply `--archive PATH` for the pinned QuickJS source tarball when offline. Run `python3 toolchain/check.py` to check the standalone host and `node --test` for the full suite. The [portable tests](targets.test.mjs) exercise arithmetic boundaries, rejected code, web modules and C library calls.
+On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compiler and Node.js 22 or 24 for the contributor suite. Build with `python3 toolchain/build.py`. The build verifies SHA-256 digests of pinned QuickJS and wasm3 archives, compiles independent objects in parallel and reuses unchanged outputs. For an offline build supply `--archive QUICKJS_TAR_XZ --wasm3-archive WASM3_TAR_GZ`. Use `--clean` to force a rebuild. Run `python3 toolchain/check.py` to check the standalone host and `node --test` for the full suite. The [portable tests](targets.test.mjs) exercise arithmetic boundaries, rejected code, web modules and C library calls.
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
+
+## Reproducing the Alpha 8 checks
+
+- Run `node --test cross.test.mjs targets.test.mjs distribution.test.mjs` for both command implementations, the examples and a deliberately faulty compiler fixture. The packaged CLI runs without Node.js or Python on its PATH.
+- With Python Playwright and Chromium installed, run `python3 toolchain/browser.py --chromium /path/to/chromium` after building the CLI. This serves the docs locally, compares Linux and browser outputs, checks downloaded modules and exercises both demos at three widths.
+- Use `python3 bench/cli.py --rounds 101 > /tmp/yavr-cli.json` to time both archived Linux builds including launch. Review CPU, versions, inputs, samples and outputs before comparing. Keep the published measurements unchanged.

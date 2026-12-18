@@ -9,8 +9,8 @@
 | Phase | Status | Exit condition |
 | --- | --- | --- |
 | 0 · Language foundations | Complete through Alpha 6 | One checked language works in a browser, in a terminal and as a Linux executable. |
-| 1 · Standalone tools | Complete in Alpha 7 | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
-| 2 · Web and native | In progress | Build the same module for two targets and verify results and errors using one command. |
+| 1 · Standalone tools | Linux x86-64 verified | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
+| 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Planned | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
@@ -36,18 +36,19 @@ Evidence includes the [Alpha 6 source](https://github.com/yawarazad/yavr/tree/dd
 
 [Build from source](toolchain/build.py) · [Standalone smoke tests](toolchain/check.py) · [Packaged CLI tests](distribution.test.mjs) · [Linux download](https://yawarazad.github.io/yavr/platforms.html#install)
 
-The standalone CLI embeds QuickJS and shares the same frontend as the browser. A self-hosted compiler is a separate research question. Building native executables may require system tools while packaging matures.
+The standalone CLI embeds QuickJS and shares the same frontend as the browser. A self-hosted compiler is a separate research question. Alpha 8 precompiles the frontend, caches unchanged build outputs and embeds wasm3. Native builds need GCC or Clang. See the [CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) and [Alpha 7 Ubuntu checks](https://github.com/yawarazad/yavr/actions/runs/50314187854).
 
 ## Phase 2 · Web and native
 
 - [x] Export public scalar functions by name. Compile directly to a browser-loadable WebAssembly module without relying on compiler-internal function numbers.
 - [x] Run the same game rules and bill calculations in native Linux and WebAssembly builds. Check every board and a documented range of amounts and group sizes.
-- [ ] Add one user command to run a module's own tests across targets. On a difference, report function, arguments, target, expected and actual values, and the source location in human-readable and JSON form.
-- [ ] Stabilize the native library interface and WebAssembly error contract. Check invalid inputs, recursion, division, overflow, Unicode and collection lifetimes before extending the types that can cross the boundary.
+- [x] Add one user command to run a module's own tests across targets. On a difference, report function, arguments, target, expected and actual values, and the source location in human-readable and JSON form.
+- [x] Define [scalar ABI v1](SPEC.md#91-portable-subset) and generate a C/C++ header. Test invalid inputs, recursive code rejection, division, overflow, the native status codes and WebAssembly traps.
+- [ ] Before widening the interface, specify who owns and releases text and collections. Test Unicode and collection lifetimes across the boundary. Both types remain excluded from scalar ABI v1.
 
 The [portable tests](targets.test.mjs) cover all 512 boards × nine taps, nine starting levels and 13 bill amounts × 101 tip percentages × ten group sizes. For each bill the suite checks the tip and each guest’s share. The [live demos](https://yawarazad.github.io/yavr/lab.html) use JavaScript controls and YAVR calculations.
 
-Acceptance requires the test command to catch an intentionally changed result and print a replayable case. A browser editor alone is insufficient evidence for web compilation.
+The [packaged CLI test](toolchain/test_targets.py) reproduces a deliberately wrong result with the reported test name and call number. It also checks a missing export, timeout and cancellation. The [browser check](toolchain/browser.py) exercises the same calculations in Chromium. See the [test contract](spec/cross-target-tests.md) for the limits of these checks.
 
 ## Phase 3 · Everyday programs
 
@@ -88,8 +89,10 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
-**Verified** · Alpha 7, 18 December 2026. A clean rebuild on Debian 13 x86-64 reproduced the published Linux archive byte for byte. [GitHub Actions on Ubuntu 26.04.1](https://github.com/yawarazad/yavr/actions/runs/50314187854) passed all 188 Alpha 7 tests on both Node.js 22 and 24 with no skips. The release tests exercise the extracted tool with an empty PATH and compare WebAssembly outputs with the source compiler. Run `node --test distribution.test.mjs targets.test.mjs` for the focused checks.
+**Alpha 8 · 19 December 2026** · On Linux x86-64, run `./yavr doctor --verify` in the extracted folder with GCC or Clang available, then `./yavr test split.yavr --targets native,wasm`. The bill splitter checks three exported calls on each target. The puzzle checks six. A separate Chromium 158 run agreed with native Linux on 95,082 outputs. [Commands, data and timings](https://yawarazad.github.io/yavr/verification.html)
 
-**Next implementation** · Implement the [Phase 2 test proposal](spec/cross-target-tests.md) for the existing test command. Start with [split.yavr](examples/portable/split.yavr). Use the existing tests, report the input that fails and prove the report can be replayed. Keep plain `yavr test` working for scripts outside the portable subset.
+**Release checks** · A clean Debian 13 x86-64 checkout with GCC 14.2.0 and the pinned archives reproduced the executable and compressed download byte for byte. The clean build took 22.43 seconds and the next unchanged build took 0.24 seconds in one local run. `node --test` passed 202 tests with no skips on Node.js 24.24.0. See [how to reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-8-checks).
+
+**Next implementation** · Start Phase 3 with records. Define named fields and type inference, read fields in a small program, reject unknown and mistyped fields with source locations, and exercise the interpreter, native program builder and inspection output. Keep portable exports restricted until the data layout and lifetime rules are tested.
 
 Each release should update this file, the [public roadmap](https://yawarazad.github.io/yavr/roadmap.html), the specification and the release notes in the same change. Include the commands and environment used for newly checked items. An item without a demonstrated result stays open.

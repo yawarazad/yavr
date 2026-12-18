@@ -5,23 +5,33 @@ import {
   writeFileSync,
   mkdirSync,
   lstatSync,
+  statSync,
 } from "node:fs";
 import { constants, accessSync } from "node:fs";
 import { join, delimiter } from "node:path";
+import { targets } from "./toolchain/source-targets.mjs";
 import { main } from "./cli.mjs";
 import { compileC } from "./native.mjs";
 const windows = process.platform === "win32";
 const cc = process.env.CC || (windows ? "gcc" : "cc");
 const result = main(process.argv.slice(2), {
+  targets,
+  wasmEngine: "V8 " + process.versions.v8,
   windows,
   platform: process.platform + " " + process.arch,
   cc,
   hasCompiler() {
-    return (process.env.PATH || "").split(delimiter).some((dir) => {
+    const cmd = windows && !cc.endsWith(".exe") ? cc + ".exe" : cc;
+    const paths = /[\\/]/.test(cmd)
+      ? [cmd]
+      : (process.env.PATH || "")
+          .split(delimiter)
+          .filter(Boolean)
+          .map((dir) => join(dir, cmd));
+    return paths.some((path) => {
       try {
-        const cmd = windows && !cc.endsWith(".exe") ? cc + ".exe" : cc;
-        accessSync(/[\\/]/.test(cmd) ? cmd : join(dir, cmd), constants.X_OK);
-        return true;
+        accessSync(path, constants.X_OK);
+        return statSync(path).isFile();
       } catch {
         return false;
       }

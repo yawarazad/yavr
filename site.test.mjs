@@ -202,7 +202,7 @@ test("the benchmark page shows the processor and measured compiler version", () 
   assert.ok(sheet.replace(/\s+/g, " ").includes(cpu));
 });
 
-test("the phase tracker and website agree on progress and the next proposal", () => {
+test("the phase tracker and website agree on progress and the shipped test protocol", () => {
   const plan = readFileSync("ROADMAP.md", "utf8");
   const roadmap = pages.get("roadmap.html");
   const rows = [...plan.matchAll(/^\| (\d+) · (.*?) \| (.*?) \|/gm)];

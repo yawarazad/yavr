@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.7   ·   Linux x86-64
+YAVR 0.1.0-alpha.8   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -11,14 +11,23 @@ GLIBCXX_3.4.32 or newer. Use trusted code. Run from the extracted directory.
   ./yavr test signal.yavr
   ./yavr build split.yavr --target wasm
 
-To create native programs or shared libraries, install GCC or Clang as cc.
+Install GCC or Clang as cc for native compilation and cross-target tests.
+The verification command builds a tiny program and checks both targets.
+
+  ./yavr doctor --verify
+  ./yavr test split.yavr --targets native,wasm
+  ./yavr test signal.yavr --targets native,wasm --json
+  ./yavr build split.yavr --target header -o split.h
 
   ./yavr build hello.yavr -o hello
   ./hello
   ./yavr build split.yavr --target lib -o split.so
 
-The executable includes QuickJS and the YAVR compiler frontend. It runs
-without a separate Node.js installation. Keep the notices with copies.
+The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0.
+It runs without separate Node.js or Python installations. The targets
+support integer arguments with Int or Bool results. See the guide at
+https://yawarazad.github.io/yavr/verification.html for limits and examples.
+Keep the notices with copies.
 To use the command from other folders in this shell, run
 
   export PATH="$PWD:$PATH"

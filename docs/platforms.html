@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha7" />
+    <link rel="stylesheet" href="style.css?v=alpha8" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -142,28 +142,28 @@
           <h1>Install YAVR</h1>
           <p>
             Try the <a href="playground.html#split">browser editor</a> without installing anything, or run the
-            same code from a Linux terminal. The standalone tool includes the compiler frontend and QuickJS.
-            It needs no separate Node.js installation.
+            same code from a Linux terminal. The standalone tool includes the precompiled frontend, QuickJS and wasm3.
+            It runs without a separate Node.js or Python installation.
           </p>
           <h2 id="install">Linux x86-64</h2>
           <p>
-            Alpha 7 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
+            Alpha 8 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
             later and libstdc++ with GLIBCXX_3.4.32 or later. On older systems,
             <a href="#source">build locally</a>.
           </p>
           <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz"
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz"
               >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+            ><a download href="downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
           </div>
           <p>
             Save both downloads in a fresh directory. In that directory, check the archive before extracting
             it. Continue if the check prints <code>OK</code>.
           </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.7-linux-x86_64.tar.xz.sha256</pre>
+          <pre>sha256sum -c yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256</pre>
           <pre>
-tar -xf yavr-0.1.0-alpha.7-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.7-linux-x86_64
+tar -xf yavr-0.1.0-alpha.8-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.8-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr test signal.yavr</pre
@@ -172,6 +172,17 @@ cd yavr-0.1.0-alpha.7-linux-x86_64
             These commands use the extracted folder. To use <code>yavr</code> in other directories in this
             shell, run <code>export PATH="$PWD:$PATH"</code> here. Removing the folder removes the
             installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
+          </p>
+          <h2 id="verify">Check both targets</h2>
+          <p>
+            With a C compiler installed, check that YAVR can compile and run a small program. Then test
+            the bill splitter on Linux and WebAssembly using its existing tests.
+          </p>
+          <pre>./yavr doctor --verify
+./yavr test split.yavr --targets native,wasm</pre>
+          <p>
+            Expect three calls on each target. Learn to <a href="verification.html">replay one call,
+            read the JSON report and reproduce the benchmarks</a>.
           </p>
           <h2 id="inputs">Command inputs</h2>
           <p>
@@ -237,17 +248,18 @@ console.log(share(1000n, 0n, 3n, 0n)) // 334n</pre
           <pre>
 ./yavr build hello.yavr -o hello
 ./hello
-./yavr build split.yavr --target lib -o split.so</pre
+./yavr build split.yavr --target lib -o split.so
+./yavr build split.yavr --target header -o split.h</pre
           >
           <p>
-            The experimental C entry point for <code>tip</code> is <code>yavr_tip</code>. Save this example as
+            The generated C/C++ header declares <code>yavr_tip</code> and defines <code>YAVR_SCALAR_ABI</code> as 1. Save this example as
             <code>client.c</code>.
           </p>
           <pre>
 #include &lt;stdint.h&gt;
 #include &lt;stdio.h&gt;
 #include &lt;inttypes.h&gt;
-int32_t yavr_tip(int64_t, int64_t, int64_t *);
+#include "split.h"
 
 int main(void) {
     int64_t cents;
@@ -280,8 +292,11 @@ cc client.c ./split.so -o client
           <h2 id="source">Build from source</h2>
           <p>
             On Linux, use Git, Python 3.9 or later with XZ support, GCC or Clang and a C++17 compiler. The
-            script downloads a pinned <a href="https://bellard.org/quickjs/">QuickJS</a> archive and verifies
-            its hash. Use <code>--archive PATH</code> for an offline copy.
+            script downloads pinned <a href="https://bellard.org/quickjs/">QuickJS</a> and
+            <a href="https://github.com/wasm3/wasm3/tree/v0.5.0">wasm3</a> sources, checks their hashes
+            and reuses unchanged build outputs. To build offline, supply
+            <code>--archive QUICKJS_TAR_XZ --wasm3-archive WASM3_TAR_GZ</code>. To force a rebuild,
+            add <code>--clean</code>.
           </p>
           <pre>
 git clone https://github.com/yawarazad/yavr.git
@@ -291,7 +306,7 @@ python3 toolchain/check.py
 .build/yavr examples/hello.yavr</pre
           >
           <p>
-            The <a href="docs.html#local">Node.js source launcher</a> remains available for contributors. See
+            The <a href="docs.html#local">Node.js source launcher</a> uses Python 3 for native test replay. See
             the <a href="roadmap.html">platform roadmap</a> and
             <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">current specification</a>.
           </p>
@@ -322,6 +337,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha7"></script>
+    <script src="ui.js?v=alpha8"></script>
   </body>
 </html>

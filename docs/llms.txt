@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.7 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.8 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -27,7 +27,7 @@ test "extra spaces":
 ## Portable functions and command inputs
 
 - To export functions, use a module with pub fn declarations and no main or top-level script. Use Int parameters, Int or Bool results, scalar expressions, if, while and for in range. Private helpers are allowed. No recursion, lists, text or I/O in exported code. Tests may use the full language.
-- Build with yavr build math.yavr --target wasm -o math.wasm or --target lib -o math.so on Linux. A WebAssembly caller passes signed 64-bit arguments as BigInt. Check E202 for unsupported code.
+- Build with yavr build math.yavr --target wasm -o math.wasm or --target lib -o math.so on Linux. Generate C/C++ declarations with --target header -o math.h (YAVR_SCALAR_ABI 1). A WebAssembly caller passes signed 64-bit arguments as BigInt. Check E202 for unsupported code.
 - For commands, put input name on its own line before script statements for a required text argument. Use input times = 1 or input loud = false for --times and --loud. Put required inputs first. Use inspect FILE --json to read the optional inputs schema without running code.
 - Desktop UI, game libraries, networking and native mobile packaging remain planned. A browser example uses host JavaScript for its controls.
 
@@ -39,12 +39,16 @@ Use the standalone Linux command (replace node yavr below with yavr) or run from
 - node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers.
 - node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
 - node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable on Linux with GCC or Clang.
+- On Linux with GCC or Clang, run yavr doctor --verify then yavr test math.yavr --targets native,wasm --json. Use the extracted CLI directly. The Node source launcher needs Python 3 for this feature.
+- Named tests run in the interpreter. Only exported calls are replayed. Read coveredTests and checked.native / checked.wasm. No covered calls is an error. Avoid inferring coverage for untested inputs.
+- For T002 (different result) or R005 (fault), read test, file, line, column, function, arguments, expected, actual and different. Preserve integer strings to avoid precision loss. Pass replay as an argument array to yavr with --json after reviewing the path and options. Use trusted code only.
 - Exit status 0 means success, 1 a failing test, 2 a rejected program or command, and 3 a runtime error.
 
 ## References
 
 - [Current language specification](https://github.com/yawarazad/yavr/blob/main/SPEC.md)
 - [Development phases](https://yawarazad.github.io/yavr/roadmap.html)
+- [Testing native and WebAssembly together](https://yawarazad.github.io/yavr/verification.html)
 - [Standalone and web builds](https://yawarazad.github.io/yavr/platforms.html)
 - [Learn YAVR](https://yawarazad.github.io/yavr/docs.html)
 - [Text and loops](https://yawarazad.github.io/yavr/text.html)

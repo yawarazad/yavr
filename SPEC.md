@@ -1,8 +1,8 @@
 # YAVR language specification
 
-**0.1.0-alpha.7 · 18 December 2026 · Experimental**
+**0.1.0-alpha.8 · 19 December 2026 · Experimental**
 
-This document describes the behaviour implemented in Alpha 7. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
+This document describes the behaviour implemented in Alpha 8. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
 [Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
@@ -132,8 +132,9 @@ An `input` declaration is contextual at the start of a top-level script. It crea
 | Native program | `build FILE -o NAME` creates a Linux executable. `--entry F` selects a pure unary integer function returning Int, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC` |
 | WebAssembly | `build FILE --target wasm` creates a self-contained module | No external linker required |
 | Linux library | `build FILE --target lib` creates a shared object | C compiler with shared-library support |
+| C/C++ header | `build FILE --target header -o NAME.h` generates declarations for the same public functions | No C compiler required |
 
-Output paths must be new. The native executable and library are generated through C11 with compiler overflow builtins. WebAssembly bytes come directly from the checked representation. Browser controls are JavaScript. The standalone CLI embeds the same compiler frontend in QuickJS. The source launcher uses Node.js 22 or 24.
+Output paths must be new. The native executable and library are generated through C11 with compiler overflow builtins. WebAssembly bytes come directly from the checked representation. Browser controls are JavaScript. The Linux x86-64 CLI embeds the shared frontend as precompiled QuickJS bytecode. The source launcher uses Node.js 22 or 24.
 
 ### 9.1 Portable subset
 
@@ -143,7 +144,15 @@ The two library targets accept the same restricted call graph. The entry file is
 - No recursion or call paths deeper than 100 functions. No collections, text, I/O, match or application runtime built-ins in the reachable graph.
 - Both interfaces use signed 64-bit values, including 0 for false and 1 for true. Callers must supply values within range. External inputs must be validated by the host. There is no execution step limit for compiled functions.
 - WebAssembly exports retain YAVR names, take `i64` arguments and return `i64`. JavaScript callers use `BigInt`. Arithmetic failures trap. The generated module imports nothing.
-- Linux exports use the prefix `yavr_`. In C, `pub fn tip(bill, percent)` becomes `int32_t yavr_tip(int64_t, int64_t, int64_t *)`. The last argument must point to writable storage. Success writes the value and returns 0. Arithmetic faults return 1 without modifying the output. A null pointer returns 2. The calling convention is experimental.
+- Linux exports use the prefix `yavr_`. In C, `pub fn tip(bill, percent)` becomes `int32_t yavr_tip(int64_t, int64_t, int64_t *)`. The last argument must point to writable storage. Success writes the value and returns 0. Arithmetic faults return 1 without modifying the output. A null pointer returns 2. The generated header defines `YAVR_SCALAR_ABI` as 1. This version covers only these value types and status codes. The caller owns the result storage. No strings, collections or pointers to YAVR objects cross the interface.
+
+### 9.2 Testing both targets
+
+`yavr doctor --verify` checks that the interpreter, native compiler and WebAssembly runtime can produce and run a small example. The packaged CLI uses wasm3 0.5.0 for WebAssembly and the source launcher uses V8. Both need a Linux C compiler for native checks. The source launcher also uses Python 3 to call the native library.
+
+`yavr test FILE --targets native,wasm` runs named tests in the reference interpreter, then checks the same exported calls in both compiled modules. Select one test using `--case TITLE` and optionally a one-based call number with `--call N`. A call inside an exported function is part of that invocation. Test code that never reaches an export counts as skipped for target coverage. Zero covered calls is an error. The command checks at most 10,000 calls. Compiled calls have a 1,000 ms deadline by default. Use `--timeout-ms N` for 1 to 30,000 ms per call.
+
+The [test protocol](spec/cross-target-tests.md) defines the JSON report, exact integer and boolean representation, failures and replay. An assertion or reference fault stops the check before replay. A WebAssembly trap alone does not identify a specific arithmetic error. Ordinary `yavr test FILE` remains available for scripts and nonportable modules.
 
 ## 10. Diagnostics and limits
 
@@ -152,12 +161,12 @@ Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` fo
 | CLI exit | Meaning |
 | --- | --- |
 | 0 | Command succeeded |
-| 1 | A named test failed (`T001`) |
-| 2 | Usage, syntax, checking, I/O or compilation error, including `E201` for a native build failure and `E202` for unsupported portable code |
-| 3 | Interpreter fault, including invalid declared input (`R004`) |
+| 1 | A named test failed (`T001`) or a compiled result disagreed (`T002`) |
+| 2 | Usage, syntax, checking, I/O or compilation error, including `E201` for a native build failure, `E202` for unsupported portable code and `E203` for invalid target checks or missing tools |
+| 3 | Interpreter fault including invalid declared input (`R004`), or a compiled call fault (`R005`) |
 
 The preview accepts 50,000 UTF-16 units per source file, 250,000 per project, 32 files, 200 tests, 64 input declarations and 65,536 bytes of standard input for `lines()`. The interpreter budgets 50,000 steps per run or test and 20,000 output units. Call depth is limited to 100. Native programs retain temporary allocations until exit with a 64 MiB cap. Interpreter budgets do not serve as a sandbox for generated code. Use trusted programs.
 
 ## 11. Conformance and change policy
 
-Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yawarazad.github.io/yavr/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.
+Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yawarazad.github.io/yavr/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.

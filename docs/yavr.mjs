@@ -1,7 +1,7 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha7";
-import { textFunctions, textOperation } from "./standard.mjs?v=alpha7";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha7";
-import { validate } from "./check.mjs?v=alpha7";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha8";
+import { textFunctions, textOperation } from "./standard.mjs?v=alpha8";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha8";
+import { validate } from "./check.mjs?v=alpha8";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -528,6 +528,8 @@ export function prepare(project) {
   function step(loc) {
     if (--budget < 0) fail("Preview step limit exceeded", loc, "R002");
   }
+  // Only cross-target mode observes test calls. Ordinary runs allocate no trace.
+  let trace;
   function call(name, args, allowed, loc) {
     if (name === "print") {
       if (!allowed) fail("print needs uses {ConsoleWrite}", loc, "E105");
@@ -572,9 +574,18 @@ export function prepare(project) {
     f.params.forEach((p, i) =>
       env.set(p.name, { v: check(args[i], p.type, loc) }),
     );
+    // A nested public call from within an export is implementation detail.
+    // Calls in the test's argument expressions finish before entering here.
+    const observer = trace?.exports.has(name) ? trace : null;
+    if (observer) trace = undefined;
     const ret = run(f.body, env, f.consoleWrite, false);
     depth--;
-    return check(ret?.v, f.result, f.loc);
+    const result = check(ret?.v, f.result, f.loc);
+    if (observer) {
+      trace = observer;
+      observer.record(name, args, result, loc, f.result);
+    }
+    return result;
   }
   function run(body, outer, allowed, test) {
     const env = new Map(outer);
@@ -794,7 +805,7 @@ export function prepare(project) {
     ...describeProject(units),
     ...(command ? { inputs: command.schema } : {}),
   });
-  function executeMode(mode) {
+  function executeMode(mode, observer) {
     if (mode === "inspect") return formatProject(inspect());
     if (mode === "check") return "OK\n";
     if (mode === "test" || mode === "test-json") {
@@ -802,6 +813,8 @@ export function prepare(project) {
       let failed = 0;
       const results = [];
       for (const [title, body] of tests) {
+        if (observer && !observer.start(title)) continue;
+        trace = observer;
         budget = 50000;
         depth = 0;
         try {
@@ -809,6 +822,10 @@ export function prepare(project) {
           results.push({ name: title, passed: true });
           output += "PASS " + title + "\n";
         } catch (e) {
+          if (observer && (e.code === "E203" || e.code?.startsWith("R"))) {
+            trace = undefined;
+            throw e;
+          }
           failed++;
           results.push({
             name: title,
@@ -832,6 +849,7 @@ export function prepare(project) {
             "\n";
         }
       }
+      trace = undefined;
       if (failed) {
         const first = results.find((t) => !t.passed);
         throw Object.assign(new Error(output.trim()), {

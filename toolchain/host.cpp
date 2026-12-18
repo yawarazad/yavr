@@ -27,6 +27,9 @@ namespace fs = std::filesystem;
 using std::string;
 using std::runtime_error;
 static int result = 2;
+#ifdef __linux__
+#include "targets.hpp"
+#endif
 
 static JSValue js(JSContext *ctx, const string &s) {
     return JS_NewStringLen(ctx, s.data(), s.size());
@@ -116,6 +119,9 @@ static void compile(const string &code, const fs::path &output, bool library) {
         throw runtime_error("Output exists. Choose a new name with -o.");
     auto cc=findCompiler();
     if (cc.empty()) throw runtime_error("Install GCC or Clang or set CC to its path to use build.");
+#ifdef __linux__
+    targets::Interrupts watch;
+#endif
     Scratch temp;
     const auto source=temp.dir/"program.c";
     writeNew(source,code);
@@ -132,22 +138,30 @@ static void compile(const string &code, const fs::path &output, bool library) {
     pid_t pid=fork();
     if (pid<0) throw runtime_error("Cannot start compiler");
     if (!pid) {
+#ifdef __linux__
+        setpgid(0,0);
+        signal(SIGINT,SIG_DFL); signal(SIGTERM,SIG_DFL);
+#endif
         if (library)
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3","-shared","-fPIC",source.c_str(),"-o",target.c_str(),(char*)nullptr);
         else
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-o",target.c_str(),(char*)nullptr);
         _exit(127);
     }
+#ifdef __linux__
+    targets::awaitCompiler(pid);
+#else
     int status=0;
     pid_t waited;
     do {waited=waitpid(pid,&status,0);} while (waited<0 && errno==EINTR);
     if (waited!=pid || !WIFEXITED(status) || WEXITSTATUS(status)!=0)
         throw runtime_error("C compilation failed");
 #endif
+#endif
     fs::copy_file(target,output);
 }
 
-enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes };
+enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets };
 static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int action) {
     try {
         auto arg=[&](int k){return utf8(ctx,args[k]);};
@@ -163,6 +177,30 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             result=code;
             return JS_UNDEFINED;
         }
+#ifdef __linux__
+        if(action==Targets){
+            Scratch tmp;
+            const auto file=fs::absolute(tmp.dir/"module.so");
+            compile(arg(0),file,true);
+            targets::Interrupts watch;
+            const auto wire=arg(2);
+            int32_t ms=1000;
+            JS_ToInt32(ctx,&ms,args[3]);
+            size_t size=0;
+            auto *bytes=JS_GetArrayBuffer(ctx,&size,args[1]);
+            if(!bytes)return JS_EXCEPTION;
+            const auto native=targets::isolated([&](int fd){
+                targets::Native engine(file);targets::replay(engine,fd,wire,ms);
+            });
+            const auto web=targets::isolated([&](int fd){
+                targets::Web engine(bytes,size);targets::replay(engine,fd,wire,ms);
+            });
+            JSValue pair=JS_NewArray(ctx);
+            JS_SetPropertyUint32(ctx,pair,0,js(ctx,native));
+            JS_SetPropertyUint32(ctx,pair,1,js(ctx,web));
+            return pair;
+        }
+#endif
         if (action==Compile) {
             compile(arg(0),fs::u8path(arg(1)),JS_ToBool(ctx,args[2]));
             return JS_UNDEFINED;
@@ -238,6 +276,10 @@ int main(int argc,char **argv) {
     fn("mkdir",1,Mkdir);
     fn("create",2,Create);
     fn("compile",3,Compile);
+#ifdef __linux__
+    fn("targets",4,Targets);
+    JS_SetPropertyStr(ctx,api,"wasmEngine",js(ctx,"wasm3 " M3_VERSION));
+#endif
     fn("bytes",2,Bytes);
     fn("finish",2,Finish);
     fn("encode",1,Encode);
@@ -247,7 +289,9 @@ int main(int argc,char **argv) {
     JS_SetPropertyStr(ctx,global,"__host",api);
     JS_SetPropertyStr(ctx,global,"__args",args);
     JS_FreeValue(ctx,global);
-    JSValue value=JS_Eval(ctx,bundle,sizeof(bundle)-1,"yavr",JS_EVAL_TYPE_GLOBAL);
+    // Only the frontend produced at build time is loaded as bytecode.
+    JSValue value=JS_ReadObject(ctx,bundle,sizeof(bundle),JS_READ_OBJ_BYTECODE);
+    if(!JS_IsException(value))value=JS_EvalFunction(ctx,value);
     if (JS_IsException(value)) {
         JSValue err=JS_GetException(ctx);
         JSValue stack=JS_GetPropertyStr(ctx,err,"stack");

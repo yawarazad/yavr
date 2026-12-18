@@ -1,27 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://yawarazad.github.io/yavr/</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/playground.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/docs.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/projects.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/match.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/text.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/tools.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/benchmarks.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/releases.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/roadmap.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/platforms.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
   <url><loc>https://yawarazad.github.io/yavr/lab.html</loc>
-    <lastmod>2026-12-18</lastmod></url>
+    <lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://yawarazad.github.io/yavr/verification.html</loc>
+    <lastmod>2026-12-19</lastmod></url>
 </urlset>

@@ -14,6 +14,11 @@ const field = dialog.querySelector("input");
 const hits = dialog.querySelector("#hits");
 const pages = [
   [
+    "Test on Linux and WebAssembly",
+    "verification.html",
+    "verify, targets, wasm, native, doctor, replay, mismatch, tests, JSON, timings, benchmarks",
+  ],
+  [
     "Development roadmap",
     "roadmap.html",
     "features, phases, game, desktop, servers, mobile, progress, status",
