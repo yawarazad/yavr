@@ -80,6 +80,11 @@ test("playground uses the CLI examples verbatim and they run in their default mo
     option: "apple\nEmpty",
     compass: "E",
     welcome: "Hello, Ada!",
+    slug: "a-walk-by-the-sea",
+    playlist: "RAIN\nDAWN\nSTARS",
+    parse: "42",
+    countdown: "3\n2\n1\nGo!",
+    filter: "Rain\nDawn",
     numbers: "Total 42",
     lines: "1. red\n2. blue\n3. green",
   };
@@ -104,7 +109,7 @@ test("playground uses the CLI examples verbatim and they run in their default mo
 });
 
 test("benchmark table is available without script and matches the recorded trials", () => {
-  const { languages, trials, cases } = JSON.parse(read("alpha5.json"));
+  const { languages, trials, cases } = JSON.parse(read("alpha6.json"));
   const sheet = pages.get("benchmarks.html");
   const names = [...sheet.matchAll(/<summary>(.*?)<\/summary>/g)].map(
     (m) => m[1],
@@ -157,4 +162,29 @@ test("project downloads keep source bytes and reject paths", async () => {
     src,
   );
   assert.throws(() => projectZip(new Map([["../example.yavr", ""]])));
+});
+
+test("the language takes priority and the testing tool remains available", () => {
+  assert.match(
+    pages.get("index.html"),
+    /general-purpose language for people and AI coding tools/,
+  );
+  assert.doesNotMatch(pages.get("index.html"), /id="compareBtn"/);
+  assert.match(pages.get("tools.html"), /id="compareBtn"/);
+  assert.match(pages.get("playground.html"), /value="inspect-json"/);
+  assert.equal(
+    execute(examples.welcome, "inspect").includes(
+      "pub fn greet(name: Text) -> Text",
+    ),
+    true,
+  );
+  const snippet = read("llms.txt").split("```yavr\n")[1].split("```")[0];
+  assert.equal(execute(snippet), "a-walk-by-the-sea\n");
+  assert.match(execute(snippet, "test"), /^PASS/);
+});
+test("the benchmark page shows the processor and measured compiler version", () => {
+  const { languages, cpu } = JSON.parse(read("alpha6.json"));
+  const sheet = pages.get("benchmarks.html");
+  assert.ok(sheet.includes(languages.YAVR.version.split(" / ")[0]));
+  assert.ok(sheet.replace(/\s+/g, " ").includes(cpu));
 });

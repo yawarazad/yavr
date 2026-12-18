@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>YAVR Programming Language — Simple Scripts to Native Programs</title>
+    <title>YAVR — Open-Source Programming Language for People and AI Tools</title>
     <meta
       name="description"
-      content="Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program."
+      content="Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -14,26 +14,26 @@
     <meta name="author" content="Yawar Azad" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="YAVR" />
-    <meta property="og:title" content="YAVR Programming Language — Simple Scripts to Native Programs" />
+    <meta property="og:title" content="YAVR — Open-Source Programming Language for People and AI Tools" />
     <meta property="og:url" content="https://yawarazad.github.io/yavr/" />
     <meta
       property="og:description"
-      content="Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program."
+      content="Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha5" />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "YAVR Programming Language — Simple Scripts to Native Programs",
+        "name": "YAVR — Open-Source Programming Language for People and AI Tools",
         "url": "https://yawarazad.github.io/yavr/",
-        "description": "Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program.",
+        "description": "Learn YAVR, a general-purpose programming language by Yawar Azad. Run scripts online, build native programs and inspect code with AI development tools.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.5"
+          "version": "0.1.0-alpha.6"
         }
       }
     </script>
@@ -54,7 +54,7 @@
       <nav class="wrap">
         <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
         <div id="navlinks">
-          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="./#compare">Compare</a
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
           ><a href="benchmarks.html">Benchmarks</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.5</span> What’s new
+              ><span>v0.1.0-alpha.6</span> What’s new
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -142,10 +142,10 @@
                 <path d="M4 12h16M14 6l6 6-6 6" /></svg
             ></a>
             <h1>YAVR<span class="sr"> programming language</span></h1>
-            <p class="lead">A general-purpose language that starts with one line.</p>
+            <p class="lead">A general-purpose language for people and AI coding tools.</p>
             <p>
-              Write a script, test a change and build a native program. YAVR figures out the types as you
-              write. It’s open source and runs right here.
+              Start with one line. YAVR infers types, runs your tests and compiles scripts into native
+              programs. Try it here or get the open-source tools.
             </p>
             <div class="actions">
               <a href="docs.html" class="primary"
@@ -204,6 +204,11 @@
                     <option value="welcome">welcome</option>
                     <option value="numbers">numbers.yavr</option>
                     <option value="lines">lines.yavr</option>
+                    <option value="slug">slug.yavr</option>
+                    <option value="playlist">playlist.yavr</option>
+                    <option value="filter">filter.yavr</option>
+                    <option value="parse">parse.yavr</option>
+                    <option value="countdown">countdown.yavr</option>
                   </select>
                 </div>
                 <button data-copy="program" aria-label="Copy code" title="Copy code">
@@ -334,7 +339,21 @@ for n in [1, 2, 3]:
                       <option value="run">Run program</option>
                       <option value="test">Run tests</option>
                       <option value="check">Check types</option>
+                      <option value="inspect">Inspect project</option>
+                      <option value="inspect-json">Project JSON</option>
                     </select></label
+                  ><button class="copyout" data-copy="output" aria-label="Copy output" title="Copy output">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      fill="none"
+                    >
+                      <path d="M8 8h12v13H8zM4 16V3h11" /></svg
+                    ><span>Copy</span></button
                   ><span id="status">Ready</span>
                 </div>
                 <pre id="output" aria-live="polite">Press Run to start.</pre>
@@ -345,9 +364,9 @@ for n in [1, 2, 3]:
               >
             </section>
             <div class="below">
-              Edit the example and press Run.
-              <a href="playground.html"
-                >Open playground
+              Edit the code and press Run.
+              <a id="expand" href="playground.html#double"
+                >More examples
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
@@ -365,7 +384,7 @@ for n in [1, 2, 3]:
       </div>
       <section class="wrap paths">
         <h2 class="sr">Explore YAVR</h2>
-        <a class="route" href="projects.html"
+        <a class="route" href="text.html"
           ><div class="pic">
             <svg
               aria-hidden="true"
@@ -379,10 +398,13 @@ for n in [1, 2, 3]:
               <path d="m4 6 6 6-6 6m9 0h7" />
             </svg>
           </div>
-          <h3>Start with one line</h3>
-          <p>Read arguments, filter lines of text and share a function between files.</p>
+          <h3>Write a useful script</h3>
+          <p>
+            Clean up text, split a playlist into songs or skip empty lines in a file. Try the code as you
+            read.
+          </p>
           <span
-            >Build a small tool
+            >Explore text and loops
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -393,7 +415,7 @@ for n in [1, 2, 3]:
               fill="none"
             >
               <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
-        ><a class="route" href="./#compare"
+        ><a class="route" href="projects.html"
           ><div class="pic">
             <svg
               aria-hidden="true"
@@ -404,15 +426,15 @@ for n in [1, 2, 3]:
               stroke-linejoin="round"
               fill="none"
             >
-              <path
-                d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
-              />
+              <path d="M12 2 3 7v10l9 5 9-5V7l-9-5zM3 7l9 5 9-5m-9 5v10" />
             </svg>
           </div>
-          <h3>Check an edit</h3>
-          <p>Run two versions of a function on the same inputs. Save a changed answer as a test.</p>
+          <h3>Build a command-line tool</h3>
+          <p>
+            Start a project, share functions across files and turn your script into a native Linux executable.
+          </p>
           <span
-            >Compare functions
+            >Start a project
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -423,7 +445,7 @@ for n in [1, 2, 3]:
               fill="none"
             >
               <path d="M4 12h16M14 6l6 6-6 6" /></svg></span></a
-        ><a class="route" href="benchmarks.html"
+        ><a class="route" href="tools.html"
           ><div class="pic">
             <svg
               aria-hidden="true"
@@ -434,13 +456,15 @@ for n in [1, 2, 3]:
               stroke-linejoin="round"
               fill="none"
             >
-              <path d="M3 17a10 10 0 1 1 18 0M12 15l5-6M4 17h16" />
+              <path d="M14 2H5v20h14V7l-5-5v6h5M9 12h6m-6 4h4" />
             </svg>
           </div>
-          <h3>Build a native program</h3>
-          <p>Compile the same script on Linux. Explore timings and source code for 20 languages.</p>
+          <h3>Work with AI tools</h3>
+          <p>
+            Give a coding assistant the types, imports and tests in your project without running the program.
+          </p>
           <span
-            >See benchmarks
+            >Inspect a project
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -453,50 +477,17 @@ for n in [1, 2, 3]:
               <path d="M4 12h16M14 6l6 6-6 6" /></svg></span
         ></a>
       </section>
-      <section class="compare" id="compare">
+      <section class="tour">
         <div class="wrap">
-          <div class="kicker">Interactive example</div>
-          <h2>When does a new page start?</h2>
-          <p>
-            A gallery fits ten images on a page. One version adds a blank page when the last row is full.
-            Compare both functions, or enter a function of your own.
-          </p>
-          <div class="pair">
-            <label
-              >Original function<textarea
-                spellcheck="false"
-                autocapitalize="off"
-                id="before"
-                aria-label="Original function"
-              >
-fn pages(items) = (items + 9) / 10</textarea
-              >
-            </label>
-            <label
-              >Proposed edit<textarea
-                spellcheck="false"
-                autocapitalize="off"
-                id="after"
-                aria-label="Proposed edit"
-              >
-fn pages(items) = items / 10 + 1</textarea
-              >
-            </label>
-          </div>
-          <div class="row selection">
-            <label
-              >Function
-              <input
-                id="func"
-                value="pages"
-                spellcheck="false"
-                autocomplete="off"
-                autocapitalize="off" /></label
-            ><label>From <input type="number" id="lo" value="1" step="1" /></label
-            ><label>To <input id="hi" type="number" value="30" step="1" /></label>
-          </div>
-          <div class="row">
-            <button class="primary" id="compareBtn">
+          <div class="tour-text">
+            <div class="kicker">From script to program</div>
+            <h2>Try a two-file project.</h2>
+            <p>
+              One file reads a name. The other builds a greeting and tests it. See what YAVR can tell you
+              about the project, then change it in your browser.
+            </p>
+            <a href="playground.html#welcome"
+              >Open both files
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -506,40 +497,57 @@ fn pages(items) = items / 10 + 1</textarea
                 stroke-linejoin="round"
                 fill="none"
               >
-                <path
-                  d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
-                />
-              </svg>
-              Compare</button
-            ><button class="secondary" id="restore">Reset</button>
+                <path d="M4 12h16M14 6l6 6-6 6" /></svg
+            ></a>
           </div>
-          <div id="comparison" aria-live="polite">The answers differ for 10, 20 and 30 images.</div>
-          <div id="choice" hidden>
-            <div class="row">
-              <label
-                >Changed input
-                <select aria-label="Changed input" id="changed"></select></label
-              ><span id="question"></span>
+          <div class="terminal-demo">
+            <div class="tour-actions" role="group" aria-label="Example commands">
+              <button data-step="source" aria-pressed="true">Source</button>
+              <button data-step="run" aria-pressed="false">Run</button>
+              <button data-step="inspect" aria-pressed="false">Inspect</button>
+              <button data-step="test" aria-pressed="false">Test</button>
+              <button data-step="build" aria-pressed="false">Build</button>
             </div>
-            <div class="row">
-              <button id="old" class="secondary"></button><button id="new" class="secondary"></button>
-            </div>
-            <div id="generated" hidden>
-              <pre id="testcode"></pre>
-              <button class="primary" id="send">
-                Run test on edit
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                >
-                  <path d="M4 12h16M14 6l6 6-6 6" />
-                </svg>
-              </button>
+            <div class="terminal-body" aria-live="polite">
+              <div data-panel="source">
+                <span>examples/hello_app/main.yavr</span>
+                <pre><code>from greetings import greet
+
+print greet(arg(0, &quot;world&quot;))</code></pre>
+                <span>greetings.yavr</span>
+                <pre><code>pub fn greet(name) = &quot;Hello, &quot; + name + &quot;!&quot;</code></pre>
+              </div>
+              <div data-panel="run" hidden>
+                <span>Command</span>
+                <pre><code>node yavr examples/hello_app/main.yavr Ada</code></pre>
+                <span>Output</span>
+                <pre><code>Hello, Ada!</code></pre>
+              </div>
+              <div data-panel="inspect" hidden>
+                <span>Command</span>
+                <pre><code>node yavr inspect examples/hello_app/main.yavr</code></pre>
+                <span>Project</span>
+                <pre><code>main.yavr
+  from greetings import greet
+  top-level script
+greetings.yavr
+  pub fn greet(name: Text) -&gt; Text
+  test &quot;greeting&quot;</code></pre>
+              </div>
+              <div data-panel="test" hidden>
+                <span>Command</span>
+                <pre><code>node yavr test examples/hello_app/main.yavr</code></pre>
+                <span>Result</span>
+                <pre><code>PASS greetings.yavr / greeting</code></pre>
+              </div>
+              <div data-panel="build" hidden>
+                <span>Linux with GCC or Clang</span>
+                <pre><code>node yavr build examples/hello_app/main.yavr -o hello
+./hello Ada</code></pre>
+                <span>Output</span>
+                <pre><code>Built hello
+Hello, Ada!</code></pre>
+              </div>
             </div>
           </div>
         </div>
@@ -597,7 +605,7 @@ fn pages(items) = items / 10 + 1</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha5"></script>
-    <script type="module" src="play.mjs?v=alpha5"></script>
+    <script src="ui.js?v=alpha6"></script>
+    <script type="module" src="play.mjs?v=alpha6"></script>
   </body>
 </html>

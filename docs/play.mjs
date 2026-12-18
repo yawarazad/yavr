@@ -1,5 +1,6 @@
-import { execute, compare, regression } from "./yavr.mjs?v=alpha5";
-import { examples } from "./examples.mjs?v=alpha5";
+import { execute, prepare } from "./yavr.mjs?v=alpha6";
+import { textFunctions } from "./standard.mjs?v=alpha6";
+import { examples } from "./examples.mjs?v=alpha6";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -14,7 +15,7 @@ let current = names.includes(location.hash.slice(1))
   ? location.hash.slice(1)
   : select.value;
 const keywords = new Set(
-  "from import as fn pub enum match let var if else uses return test assert for in and or not true false".split(
+  "from import as fn pub enum match let var if else while break continue uses return test assert for in and or not true false".split(
     " ",
   ),
 );
@@ -48,7 +49,7 @@ function paint() {
                       "arg",
                       "args",
                       "lines",
-                    ].includes(part)
+                    ].includes(part) || textFunctions.has(part)
                   ? "function"
                   : "";
     if (!cls) {
@@ -74,13 +75,14 @@ function scroll() {
 }
 function show(text, state) {
   out.textContent = text;
+  out.scrollTop = 0;
   out.dataset.state = state;
   el("#status").textContent =
     state === "pass" ? "Success" : state === "error" ? "Error" : "Ready";
   el("#status").dataset.state = state;
 }
 const entry = "main.yavr";
-const lab = !el("#compareBtn");
+const lab = Boolean(el(".labgrid"));
 const argsField = el("#arguments"),
   inputField = el("#stdin");
 const newFile = el("#newFile"),
@@ -120,16 +122,17 @@ function runCode() {
   const modules = Object.fromEntries(files);
   delete modules[entry];
   try {
-    const output = execute(
-      {
-        source: files.get(entry),
-        file: entry,
-        modules,
-        args,
-        input: inputField.value,
-      },
-      modes.value,
-    );
+    const request = {
+      source: files.get(entry),
+      file: entry,
+      modules,
+      args,
+      input: inputField.value,
+    };
+    const output =
+      modes.value === "inspect-json"
+        ? JSON.stringify(prepare(request).inspect(), null, 2)
+        : execute(request, modes.value);
     show(output.trimEnd() || "Finished.", "pass");
   } catch (e) {
     if (e.file && files.has(e.file) && e.file !== project.active)
@@ -157,7 +160,9 @@ function load(name, reset = false) {
       input: inputField.value,
       open: inputs.open,
     });
+  const firstLoad = !project;
   current = name;
+  if (!lab) el("#expand").href = "playground.html#" + name;
   if (reset || !drafts.has(name)) {
     const {
       source,
@@ -181,6 +186,15 @@ function load(name, reset = false) {
     if (link.hash === "#" + name) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   }
+  const requested = new URLSearchParams(location.search).get("mode");
+  if (
+    firstLoad &&
+    lab &&
+    ["inspect", "inspect-json", "check", "test"].includes(requested)
+  ) {
+    project.mode = requested;
+    project.open = false;
+  }
   modes.value = project.mode;
   argsField.value = project.argsText;
   inputField.value = project.input;
@@ -188,6 +202,7 @@ function load(name, reset = false) {
   inputs.open = project.open;
   newFile.hidden = true;
   setActive(project.active);
+  if (!firstLoad) syncView();
   runCode();
 }
 el("#addFile").onclick = () => {
@@ -224,7 +239,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha5")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha6")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
@@ -275,11 +290,20 @@ editor.onkeydown = (e) => {
     runCode();
   }
 };
-select.onchange = () => {
-  load(select.value);
-  if (!el("#compareBtn")) history.replaceState(null, "", "#" + current);
+// Share the selected example and view, never the local code or input.
+function syncView() {
+  if (!lab) return;
+  const url = new URL(location.href);
+  url.hash = current;
+  if (modes.value === "run") url.searchParams.delete("mode");
+  else url.searchParams.set("mode", modes.value);
+  history.replaceState(null, "", url);
+}
+select.onchange = () => load(select.value);
+modes.onchange = () => {
+  syncView();
+  ready();
 };
-modes.onchange = () => show("Run to see the result.", "ready");
 run.onclick = runCode;
 el("#reset").onclick = () => load(current, true);
 load(current, true);
@@ -287,112 +311,6 @@ addEventListener("hashchange", () => {
   const name = location.hash.slice(1);
   if (names.includes(name)) {
     load(name);
-    if (!el("#compareBtn")) el("#play").scrollIntoView({ block: "nearest" });
+    if (lab) el("#play").scrollIntoView({ block: "nearest" });
   }
 });
-
-if (el("#compareBtn")) {
-  const left = el("#before"),
-    right = el("#after"),
-    note = el("#comparison");
-  const choice = el("#choice"),
-    changed = el("#changed"),
-    generated = el("#generated");
-  const func = el("#func"),
-    lo = el("#lo"),
-    hi = el("#hi");
-  const fields = [left, right, func, lo, hi];
-  const initial = fields.map((f) => f.value);
-  let changes = [];
-  function update() {
-    const change = changes[Number(changed.value)];
-    generated.hidden = true;
-    el("#question").textContent = "Which answer should the test expect?";
-    for (const [id, key] of [
-      ["#old", "before"],
-      ["#new", "after"],
-    ]) {
-      const button = el(id);
-      button.textContent =
-        (key === "before" ? "Original" : "Edit") + " · " + change[key];
-      button.onclick = () => {
-        el("#testcode").textContent = regression(
-          func.value.trim(),
-          change,
-          key,
-        );
-        generated.hidden = false;
-      };
-    }
-  }
-  function review() {
-    note.className = "";
-    choice.hidden = true;
-    try {
-      const from = lo.valueAsNumber,
-        to = hi.valueAsNumber;
-      const name = func.value.trim();
-      if (!name)
-        throw Error("Enter the function name shared by both versions.");
-      const result = compare(left.value, right.value, name, from, to);
-      changes = result.changes;
-      note.textContent =
-        changes.length +
-        " of " +
-        result.checked +
-        (result.checked === 1 ? " answer changed." : " answers changed.");
-      if (!changes.length) {
-        note.textContent += " Both versions agree on this range.";
-        return;
-      }
-      const ticks = document.createElement("div");
-      ticks.style.gridTemplateColumns =
-        "repeat(" + Math.min(100, result.checked) + ", 1fr)";
-      ticks.className = "ticks";
-      ticks.setAttribute("aria-hidden", "true");
-      const differences = new Set(changes.map((c) => c.input));
-      for (let i = from; i <= to; i++) {
-        const tick = document.createElement("span");
-        if (differences.has(i)) tick.className = "hit";
-        tick.title = String(i);
-        ticks.append(tick);
-      }
-      note.append(ticks);
-      changed.replaceChildren(
-        ...changes.map((c, i) => new Option(String(c.input), String(i))),
-      );
-      choice.hidden = false;
-      update();
-    } catch (e) {
-      note.className = "bad";
-      note.textContent =
-        (e.side === "after" ? "Edit · " : "") +
-        (e.line ? "line " + e.line + " · " : "") +
-        e.message;
-    }
-  }
-  changed.onchange = update;
-  el("#compareBtn").onclick = review;
-  el("#restore").onclick = () => {
-    fields.forEach((field, i) => (field.value = initial[i]));
-    review();
-  };
-  for (const field of fields)
-    field.oninput = () => {
-      note.className = "";
-      choice.hidden = true;
-      note.textContent = "Run the comparison again to check this edit.";
-    };
-
-  el("#send").onclick = () => {
-    examples.review = {
-      source: right.value + "\n\n" + el("#testcode").textContent,
-      mode: "test",
-    };
-    if (!select.querySelector("[value=review]"))
-      select.add(new Option("review.yavr", "review"));
-    load("review", true);
-    el("#play").scrollIntoView({ block: "center" });
-  };
-  review();
-}

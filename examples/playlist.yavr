@@ -1,0 +1,4 @@
+titles = "Rain | Dawn | Stars"
+
+for title in split(titles, "|"):
+    print upper(trim(title))

@@ -69,4 +69,29 @@ export const examples = {
     input: "red\n\nblue\ngreen\n",
     mode: "run",
   },
+  slug: {
+    source:
+      'fn slug(title) = join(words(lower(title)), "-")\n\nprint slug("  A Walk   by the Sea  ")\n\ntest "extra spaces":\n    assert slug("Hello   World") == "hello-world"',
+    mode: "run",
+  },
+  playlist: {
+    source:
+      'titles = "Rain | Dawn | Stars"\n\nfor title in split(titles, "|"):\n    print upper(trim(title))',
+    mode: "run",
+  },
+  filter: {
+    source:
+      'for line in lines():\n    text = trim(line)\n    if text == "stop":\n        break\n    if text == "" or starts_with(text, "#"):\n        continue\n    print text',
+    mode: "run",
+    input: "  Rain  \n# ideas\n\nDawn\nstop\nStars",
+  },
+  parse: {
+    source:
+      'total = 0\n\nfor text in ["10", "skip", "32"]:\n    match parse_int(text) {\n        Some(number) => { total += number },\n        None => { continue }\n    }\n\nprint total',
+    mode: "run",
+  },
+  countdown: {
+    source: 'n = 3\nwhile n > 0:\n    print n\n    n -= 1\n\nprint "Go!"',
+    mode: "run",
+  },
 };

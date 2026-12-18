@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha5" />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -64,7 +64,7 @@
         <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
         <div id="navlinks">
           <a href="docs.html" aria-current="page">Docs</a><a href="playground.html">Playground</a
-          ><a href="./#compare">Compare</a><a href="benchmarks.html">Benchmarks</a
+          ><a href="tools.html">AI tools</a><a href="benchmarks.html">Benchmarks</a
           ><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
@@ -139,12 +139,14 @@
         <aside>
           <div class="kicker">On this page</div>
           <a href="#code">Names and numbers</a><a href="#values">Lists</a
-          ><a href="#decisions">Decisions and loops</a><a href="#functions">Functions</a
-          ><a href="#tests">Tests</a><a href="#local">Run locally</a><a href="#native">Build a program</a
+          ><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
+          ><a href="#functions">Functions</a><a href="#tests">Tests</a><a href="#local">Run locally</a
+          ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
           ><a href="#preview">Current limits</a><a href="#help">Contribute</a>
           <hr />
-          <a href="docs.html">Getting started</a><a href="projects.html">Projects and input</a
+          <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
+          ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
           ><a href="match.html">Pattern matching</a
           ><a href="playground.html"
             >Open playground
@@ -218,6 +220,21 @@ else:
           <p>
             Use <code>range(3)</code> to count from zero through two. Start a comment with <code>#</code>.
           </p>
+          <h2 id="loops">Repeat a step</h2>
+          <p>
+            Use <code>while</code> to repeat a block as long as its condition is true. This countdown stops
+            when the number reaches zero.
+          </p>
+          <pre><code>n = 3
+while n &gt; 0:
+    print n
+    n -= 1
+
+print &quot;Go!&quot;</code></pre>
+          <p>
+            Use <code>continue</code> to skip to the next pass and <code>break</code> to stop.
+            <a href="text.html">Try these with text and lists</a>.
+          </p>
           <h2 id="functions">Write a function</h2>
           <p>
             Give a calculation a name. An expression after the equals sign becomes the answer automatically.
@@ -287,10 +304,16 @@ node yavr build examples/double.yavr -o double
             YAVR generates C11 and uses the C compiler to produce the executable. Set <code>CC</code> to
             select a different GCC or Clang executable.
           </p>
+          <h2 id="inspect">Inspect a project</h2>
+          <p>
+            Run <code>node yavr inspect examples/hello_app/main.yavr</code> to see the inferred types of
+            functions, imports and tests across files. Editors and coding assistants can
+            <a href="tools.html">request JSON output</a>.
+          </p>
           <h2 id="review">Compare two versions</h2>
           <p>
-            Try the <a href="./#compare">interactive comparison</a>. The command below checks each number from
-            1 through 30. The two versions give different answers at 10, 20 and 30.
+            Try the <a href="tools.html#compare">interactive comparison</a>. The command below checks each
+            number from 1 through 30. The two versions give different answers at 10, 20 and 30.
           </p>
           <pre>
 node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 --json</pre
@@ -379,6 +402,6 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha5"></script>
+    <script src="ui.js?v=alpha6"></script>
   </body>
 </html>

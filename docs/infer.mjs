@@ -1,3 +1,4 @@
+import { textFunctions } from "./standard.mjs?v=alpha6";
 // Infer missing parts of a function signature from its body and call sites.
 // Each function has one signature. validate() checks the full tree afterwards.
 export function inferSignatures(functions, tests, fail, parameters) {
@@ -105,6 +106,13 @@ export function inferSignatures(functions, tests, fail, parameters) {
         if (name === "Err") return ["Result", fresh(), args[0] ?? fresh()];
         const target = signatures.get(name);
         if (!target) {
+          if (textFunctions.has(name)) {
+            const [params, result] = textFunctions.get(name);
+            params.forEach((type, i) => {
+              if (args[i]) join(args[i], term(type), loc);
+            });
+            return term(result);
+          }
           if (name === "args" || name === "lines") return ["List", "Text"];
           if (name === "arg") {
             if (args[0]) join(args[0], "Int", loc);
@@ -182,6 +190,10 @@ export function inferSignatures(functions, tests, fail, parameters) {
           join(t, "Bool", s.loc);
           scan(s.yes, env, f, sig);
           scan(s.no, env, f, sig);
+          break;
+        case "while":
+          join(t, "Bool", s.loc);
+          scan(s.body, env, f, sig);
           break;
         case "for": {
           const item = fresh();

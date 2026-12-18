@@ -10,12 +10,12 @@ type = ID [ "<" type { "," type } ">" ]
 effects = "uses" "{" ID { "," ID } "}"
 block = braced | ":" NL INDENT statement { NL statement } DEDENT
 braced = "{" [ statement { NL statement } ] "}"
-statement = binding | assignment | branch | loop | selection | exit | assertion | output | call
+statement = binding | assignment | branch | loop | "break" | "continue" | selection | exit | assertion | output | call
 output = "print" expr { "," expr }
 binding = ( "let" | "var" ) ID [ ":" type ] "=" expr
 assignment = ID ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) expr
-branch = "if" expr block [ "else" block ]
-loop = "for" ID "in" expr block
+branch = "if" expr block [ "else" ( block | branch ) ]
+loop = "for" ID "in" expr block | "while" expr block
 selection = "match" expr "{" arm { "," arm } "}"
 arm = pattern "=>" braced
 pattern = ID ( "." ID | "(" ID ")" ) | "None"

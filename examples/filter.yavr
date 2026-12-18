@@ -1,0 +1,7 @@
+for line in lines():
+    text = trim(line)
+    if text == "stop":
+        break
+    if text == "" or starts_with(text, "#"):
+        continue
+    print text

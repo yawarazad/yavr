@@ -15,11 +15,11 @@ const json = argv.at(-1) === "--json";
 if (json) argv.pop();
 if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
 const [mode, file, ...rest] = argv;
-const usage = `YAVR 0.1.0-alpha.5
+const usage = `YAVR 0.1.0-alpha.6
   yavr FILE.yavr [arguments...]
   yavr new DIRECTORY
   yavr run FILE [--json] [-- arguments...]
-  yavr check|test FILE [--json]
+  yavr check|test|inspect FILE [--json]
   yavr call FILE FUNCTION INTEGER [--json]
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build FILE [--entry FUNCTION] -o OUTPUT`;
@@ -28,7 +28,7 @@ if (!mode || mode === "--help") {
   process.exit(0);
 }
 if (mode === "--version") {
-  console.log("0.1.0-alpha.5");
+  console.log("0.1.0-alpha.6");
   process.exit(0);
 }
 function invalid() {
@@ -130,6 +130,10 @@ try {
               name + "(" + x.input + "): " + x.before + " -> " + x.after + "\n",
           )
           .join("");
+    } else if (mode === "inspect" && !rest.length && json) {
+      result = prepare(source).inspect();
+    } else if (mode === "test" && !rest.length && json) {
+      result = execute(source, "test-json");
     } else if (mode === "build") {
       let entry = "main";
       if (rest[0] === "--entry") {
@@ -144,7 +148,7 @@ try {
       output = String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";
     else if (
       mode === "run" ||
-      (["test", "check"].includes(mode) && !rest.length)
+      (["test", "check", "inspect"].includes(mode) && !rest.length)
     )
       output = execute(source, mode);
     else invalid();
@@ -152,13 +156,13 @@ try {
   process.stdout.write(
     json ? JSON.stringify(result || { output }) + "\n" : output,
   );
-} catch ({ code = "E001", message, line, column, side, file: unit }) {
+} catch ({ code = "E001", message, line, column, side, tests, file: unit }) {
   const path = side === "after" ? rest[0] : file;
   const origin =
     unit && path && unit !== basename(path) ? join(dirname(path), unit) : path;
   console.error(
     json
-      ? JSON.stringify({ file: origin, line, column, code, message })
+      ? JSON.stringify({ file: origin, line, column, code, message, tests })
       : origin +
           ":" +
           (line || 1) +

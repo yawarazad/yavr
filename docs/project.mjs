@@ -143,5 +143,96 @@ export function link(project, parse) {
     root.symbols.get(name)?.kind === "fn"
       ? root.symbols.get(name).key
       : undefined;
-  return { functions, enums, tests, scopes, entry, fail: root.fail, options };
+  return {
+    functions,
+    enums,
+    tests,
+    scopes,
+    units: loaded,
+    entry,
+    fail: root.fail,
+    options,
+  };
+}
+
+// Export source-facing names and locations, never the AST or program values.
+export function describeProject(units) {
+  const typeName = (t) => t.replaceAll("$entry::", "").replaceAll("::", ".");
+  const position = ({ line, column }) => ({ line, column });
+  const files = [...units.values()].map((unit) => ({
+    file: unit.file,
+    imports: unit.imports.map(({ module, loc, names }) => ({
+      file: module + ".yavr",
+      ...position(loc),
+      names: names.map(({ name, alias }) => ({ name, alias })),
+    })),
+    functions: [...unit.functions].map(([name, fn]) => ({
+      name,
+      ...position(fn.loc),
+      public: unit.exports.has(name),
+      script: Boolean(fn.script),
+      parameters: fn.params.map((p) => ({
+        name: p.name,
+        type: typeName(p.type),
+      })),
+      result: typeName(fn.result),
+      consoleAllowed: fn.consoleWrite,
+    })),
+    enums: [...unit.enums].map(([name, tags]) => ({
+      name,
+      ...position(unit.enumLocations.get(name)),
+      public: unit.exports.has(name),
+      cases: tags.map((t) => t.slice(name.length + 1)),
+    })),
+    tests: [...unit.testLocations].map(([name, loc]) => ({
+      name,
+      ...position(loc),
+    })),
+  }));
+  return { schema: 1, entry: files[0].file, files };
+}
+
+export function formatProject(info) {
+  const result = [];
+  for (const { file, imports, functions, enums, tests } of info.files) {
+    result.push(file);
+    for (const item of imports)
+      result.push(
+        "  from " +
+          item.file.slice(0, -5) +
+          " import " +
+          item.names
+            .map(({ name, alias }) =>
+              alias === name ? name : name + " as " + alias,
+            )
+            .join(", "),
+      );
+    for (const e of enums)
+      result.push(
+        "  " +
+          (e.public ? "pub " : "") +
+          "enum " +
+          e.name +
+          " { " +
+          e.cases.join(", ") +
+          " }",
+      );
+    for (const f of functions) {
+      const args = f.parameters.map((p) => p.name + ": " + p.type).join(", ");
+      result.push(
+        f.script
+          ? "  top-level script"
+          : "  " +
+              (f.public ? "pub " : "") +
+              "fn " +
+              f.name +
+              "(" +
+              args +
+              ") -> " +
+              f.result,
+      );
+    }
+    for (const t of tests) result.push("  test " + JSON.stringify(t.name));
+  }
+  return result.join("\n") + "\n";
 }

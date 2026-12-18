@@ -13,6 +13,34 @@ const dialog = document.querySelector("#finder");
 const field = dialog.querySelector("input");
 const hits = dialog.querySelector("#hits");
 const pages = [
+  [
+    "AI coding tools",
+    "tools.html",
+    "assistant, editor, agent, llms.txt, model, project",
+  ],
+  [
+    "Inspect project",
+    "tools.html#inspect",
+    "inspect, project, JSON, types, signatures, editor",
+  ],
+  [
+    "Test results as JSON",
+    "tools.html#check",
+    "diagnostics, errors, agents, test --json",
+  ],
+  [
+    "Text functions",
+    "text.html#reference",
+    "strings, trim, words, split, join, lower, upper, contains, replace, starts_with, ends_with",
+  ],
+  ["While loops", "text.html#while", "while, else if, condition, repeat"],
+  ["Skip or stop", "text.html#control", "continue, break, loops, for, filter"],
+  [
+    "Safe integers",
+    "text.html#parse",
+    "parse_int, Option, invalid numbers, text",
+  ],
+  ["Make a URL slug", "playground.html#slug", "words, join, lower, text"],
   ["Get started", "docs.html", "installation, hello world, node, setup, CLI"],
   [
     "Playground",
@@ -21,7 +49,7 @@ const pages = [
   ],
   [
     "Compare functions",
-    "./#compare",
+    "tools.html#compare",
     "AI review, differences and regression tests",
   ],
   [
@@ -140,4 +168,15 @@ for (const btn of document.querySelectorAll("[data-copy]"))
       label.textContent = "Select text";
     }
     setTimeout(() => (label.textContent = "Copy"), 1800);
+  };
+
+// Keep links from older versions of the guide working.
+if (location.hash === "#compare" && document.querySelector(".hero"))
+  location.replace("tools.html#compare");
+for (const button of document.querySelectorAll("[data-step]"))
+  button.onclick = () => {
+    for (const item of document.querySelectorAll("[data-step]"))
+      item.setAttribute("aria-pressed", String(item === button));
+    for (const panel of document.querySelectorAll("[data-panel]"))
+      panel.hidden = panel.dataset.panel !== button.dataset.step;
   };

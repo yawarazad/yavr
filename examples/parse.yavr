@@ -1,0 +1,9 @@
+total = 0
+
+for text in ["10", "skip", "32"]:
+    match parse_int(text) {
+        Some(number) => { total += number },
+        None => { continue }
+    }
+
+print total

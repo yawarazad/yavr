@@ -1,0 +1,45 @@
+# YAVR
+
+> YAVR 0.1.0-alpha.6 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+
+## Write a program
+
+```yavr
+fn slug(title) = join(words(lower(title)), "-")
+
+print slug("A Walk by the Sea")
+
+test "extra spaces":
+    assert slug("Hello   World") == "hello-world"
+```
+
+- Indent each block after a colon. A line starting with # is a comment.
+- Assign with name = value. Use += or -= to update it. Variables keep their type. Use let name = value for an immutable binding.
+- Types are inferred. Annotate parameters when ambiguous, as in fn echo(s: Text) = s. Each function has one signature.
+- Use print "Hello", name for space-separated output. Join strings with +. Use str(value) to convert an integer or boolean to text.
+- Use if, else if, else, for item in items, for i in range(n), while, break, continue and return. Conditions must be boolean. Use and, or and not.
+- Integers are signed 64-bit. Division truncates toward zero. Text is Unicode. Lists hold one element type. Use len(items), sum(numbers), or items.get(i) for an Option.
+- Use trim, words, lower, upper, split, join, replace, contains, starts_with and ends_with. Case conversion and whitespace classification are ASCII. parse_int returns Option<Int>. int rejects invalid input.
+- Put program statements at the top level or define main. Only the entry script or main can call args(), arg(0, "default") and lines(). Pass data into helpers.
+- Use from greetings import greet to import pub fn greet(name) = "Hello, " + name from greetings.yavr in the same directory. Modules have declarations, imports and tests.
+- Tests use assert and cannot print. Avoid unimplemented features such as general file and network access, records, floating point or external packages.
+
+## Local tools
+
+Run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
+
+- node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, tests and source locations without executing code.
+- node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers.
+- node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
+- node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable on Linux with GCC or Clang.
+- Exit status 0 means success, 1 a failing test, 2 a rejected program or command, and 3 a runtime error.
+
+## References
+
+- [Learn YAVR](https://yawarazad.github.io/yavr/docs.html)
+- [Text and loops](https://yawarazad.github.io/yavr/text.html)
+- [Modules and input](https://yawarazad.github.io/yavr/projects.html)
+- [Enums, Option and Result](https://yawarazad.github.io/yavr/match.html)
+- [Editor and AI tooling](https://yawarazad.github.io/yavr/tools.html)
+- [Grammar](https://yawarazad.github.io/yavr/core.ebnf)
+- [Source and examples](https://github.com/yawarazad/yavr)

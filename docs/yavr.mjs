@@ -1,5 +1,6 @@
-import { link } from "./project.mjs?v=alpha5";
-import { validate } from "./check.mjs?v=alpha5";
+import { textFunctions, textOperation } from "./standard.mjs?v=alpha6";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha6";
+import { validate } from "./check.mjs?v=alpha6";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -7,11 +8,13 @@ const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
 const min = -(1n << 63n),
   max = ~min;
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in match return assert or and not true false None Int Bool Text Unit List Option Result".split(
+  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Bool Text Unit List Option Result".split(
     " ",
   ),
 );
 function parse(source, file) {
+  const testLocations = new Map(),
+    enumLocations = new Map();
   const imports = [],
     exports = new Set();
   const tokens = [],
@@ -209,8 +212,14 @@ function parse(source, file) {
       ) {
         const otherwise = tokens[at];
         pop();
-        st.no = block(otherwise);
+        st.no =
+          peek() === "if" && !nextLine() ? [statement()] : block(otherwise);
       }
+    } else if (eat("while")) {
+      st.x = expr();
+      st.body = block(loc);
+    } else if (eat("break") || eat("continue")) {
+      // A loop control statement has no expression.
     } else if (eat("match")) {
       st.x = expr();
       need("{");
@@ -302,6 +311,7 @@ function parse(source, file) {
       const title = readText();
       if (tests.size >= 200) fail("Preview limit of 200 tests");
       if (tests.has(title)) fail("Duplicate test");
+      testLocations.set(title, loc);
       tests.set(title, block(loc));
       continue;
     }
@@ -324,6 +334,7 @@ function parse(source, file) {
       const tags = seq("}", () => name + "." + id());
       if (!tags.length || new Set(tags).size !== tags.length)
         fail("An enum needs distinct cases", loc, "E104");
+      enumLocations.set(name, loc);
       enums.set(name, tags);
       continue;
     }
@@ -379,10 +390,19 @@ function parse(source, file) {
       script: true,
     });
   }
-  return { imports, exports, functions, enums, tests, fail };
+  return {
+    imports,
+    exports,
+    functions,
+    enums,
+    tests,
+    testLocations,
+    enumLocations,
+    fail,
+  };
 }
 export function prepare(project) {
-  const { functions, tests, enums, scopes, entry, fail, options } = link(
+  const { functions, tests, enums, scopes, units, entry, fail, options } = link(
     project,
     parse,
   );
@@ -529,6 +549,8 @@ export function prepare(project) {
       }
       if (n.list) return n.list.map(value);
       if (n.builtin) {
+        if (textFunctions.has(n.builtin))
+          return textOperation(n.builtin, n.args.map(value), fail, loc);
         if (n.builtin === "args") return argv;
         if (n.builtin === "lines") return inputLines(loc);
         const xs = value(n.args[0]);
@@ -603,6 +625,15 @@ export function prepare(project) {
     }
     for (const s of body) {
       step(s.loc);
+      if (s.kind === "while") {
+        while (check(value(s.x), "Bool", s.loc)) {
+          step(s.loc);
+          const signal = run(s.body, env, allowed, test);
+          if (signal?.loop === "break") break;
+          if (signal && !signal.loop) return signal;
+        }
+        continue;
+      }
       const v = s.range ? value(s.x.args[0]) : s.x ? value(s.x) : undefined;
       switch (s.kind) {
         case "let":
@@ -639,6 +670,9 @@ export function prepare(project) {
           if (r) return r;
           break;
         }
+        case "break":
+        case "continue":
+          return { loop: s.kind };
         case "for":
           if (s.range) {
             for (let i = 0n; i < v; i++) {
@@ -649,7 +683,8 @@ export function prepare(project) {
                 allowed,
                 test,
               );
-              if (ret) return ret;
+              if (ret?.loop === "break") break;
+              if (ret && !ret.loop) return ret;
             }
             break;
           }
@@ -662,7 +697,8 @@ export function prepare(project) {
               allowed,
               test,
             );
-            if (r) return r;
+            if (r?.loop === "break") break;
+            if (r && !r.loop) return r;
           }
           break;
         case "return":
@@ -698,19 +734,32 @@ export function prepare(project) {
       );
     return call(name, [range(BigInt(input), f.loc)], false, f.loc);
   }
+  const inspect = () => describeProject(units);
   function executeMode(mode) {
+    if (mode === "inspect") return formatProject(inspect());
     if (mode === "check") return "OK\n";
-    if (mode === "test") {
+    if (mode === "test" || mode === "test-json") {
       if (!tests.size) fail("No tests found");
       let failed = 0;
+      const results = [];
       for (const [title, body] of tests) {
         budget = 50000;
         depth = 0;
         try {
           run(body, new Map(), false, true);
+          results.push({ name: title, passed: true });
           output += "PASS " + title + "\n";
         } catch (e) {
           failed++;
+          results.push({
+            name: title,
+            passed: false,
+            file: e.file,
+            line: e.line,
+            column: e.column,
+            code: e.code,
+            message: e.message,
+          });
           output +=
             "FAIL " +
             title +
@@ -724,7 +773,17 @@ export function prepare(project) {
             "\n";
         }
       }
-      if (failed) fail(output.trim(), undefined, "T001");
+      if (failed) {
+        const first = results.find((t) => !t.passed);
+        throw Object.assign(new Error(output.trim()), {
+          code: "T001",
+          file: first.file,
+          line: first.line,
+          column: first.column,
+          tests: results,
+        });
+      }
+      return mode === "test-json" ? { output, tests: results } : output;
     } else {
       if (!functions.has("main"))
         fail(
@@ -734,7 +793,7 @@ export function prepare(project) {
     }
     return output;
   }
-  return { functions, enums, invoke, executeMode, entry };
+  return { functions, enums, invoke, executeMode, entry, inspect };
 }
 export function execute(source, mode = "run") {
   return prepare(source).executeMode(mode);

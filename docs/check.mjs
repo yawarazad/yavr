@@ -1,4 +1,5 @@
-import { inferSignatures } from "./infer.mjs?v=alpha5";
+import { textFunctions } from "./standard.mjs?v=alpha6";
+import { inferSignatures } from "./infer.mjs?v=alpha6";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");
@@ -64,7 +65,7 @@ export function validate(functions, tests, fail, enums, scopes) {
       fail("Duplicate name " + name, loc, "E101");
     env.set(name, { type, mutable });
   }
-  function block(body, outer, fn) {
+  function block(body, outer, fn, inLoop = false) {
     const env = new Map(outer);
     function lookup(name, loc) {
       if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
@@ -142,6 +143,21 @@ export function validate(functions, tests, fail, enums, scopes) {
             return "Unit";
           }
           const f = functions.get(name);
+          if (!f && textFunctions.has(name)) {
+            const [params, result] = textFunctions.get(name);
+            if (n.args.length !== params.length)
+              fail(
+                name +
+                  " expects " +
+                  params.length +
+                  (params.length === 1 ? " argument" : " arguments"),
+                loc,
+                "E102",
+              );
+            n.args.forEach((arg, i) => expr(arg, params[i]));
+            n.builtin = name;
+            return result;
+          }
           if (!f && ["args", "arg", "lines", "str", "int"].includes(name)) {
             if (
               ["args", "arg", "lines"].includes(name) &&
@@ -288,7 +304,7 @@ export function validate(functions, tests, fail, enums, scopes) {
               fail("Invalid pattern for " + arm.tag, arm.loc, "E104");
             const scope = new Map(env);
             if (arm.binding) bind(scope, arm.binding, payload, false, arm.loc);
-            if (!block(arm.body, scope, fn)) complete = false;
+            if (!block(arm.body, scope, fn, inLoop)) complete = false;
           }
           if (remaining.size)
             fail(
@@ -301,11 +317,21 @@ export function validate(functions, tests, fail, enums, scopes) {
         }
         case "if": {
           expr(x, "Bool");
-          const yes = block(s.yes, env, fn),
-            no = block(s.no, env, fn);
+          const yes = block(s.yes, env, fn, inLoop),
+            no = block(s.no, env, fn, inLoop);
           returns = yes && no;
           break;
         }
+        case "break":
+        case "continue":
+          if (!inLoop)
+            fail(kind + " belongs inside a for or while loop", loc, "E106");
+          returns = true;
+          break;
+        case "while":
+          expr(x, "Bool");
+          block(s.body, env, fn, true);
+          break;
         case "for": {
           const scope = new Map(env);
           let t;
@@ -318,7 +344,7 @@ export function validate(functions, tests, fail, enums, scopes) {
           } else t = expr(x);
           if (!isList(t)) fail("Expected a list", loc, "E102");
           bind(scope, name, t.slice(5, -1), false, loc);
-          block(s.body, scope, fn);
+          block(s.body, scope, fn, true);
           break;
         }
       }

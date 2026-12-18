@@ -1,0 +1,6 @@
+fn slug(title) = join(words(lower(title)), "-")
+
+print slug("  A Walk   by the Sea  ")
+
+test "extra spaces":
+    assert slug("Hello   World") == "hello-world"

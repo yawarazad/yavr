@@ -1,3 +1,4 @@
+import { textFunctions } from "./docs/standard.mjs?v=alpha6";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
 import {
@@ -10,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { variants } from "./docs/check.mjs?v=alpha5";
+import { variants } from "./docs/check.mjs?v=alpha6";
 import { prepare } from "./docs/yavr.mjs";
 
 const prelude = String.raw`
@@ -91,15 +92,23 @@ static void read_lines(int line){
     start=i+1;
   }
 }
-static int64_t parse_int(const char *s,int line){
+static int read_decimal(const char *s,int64_t *value){
   const char *p=s;
   if(*p=='+' || *p=='-')p++;
-  if(!*p)fault(line,"Expected a decimal integer");
-  for(;*p;p++)if(*p<'0'||*p>'9')fault(line,"Expected a decimal integer");
+  if(!*p)return 0;
+  for(;*p;p++)if(*p<'0'||*p>'9')return 0;
   errno=0;
   intmax_t v=strtoimax(s,NULL,10);
-  if(errno || v<INT64_MIN || v>INT64_MAX)fault(line,"Integer overflow");
-  return (int64_t)v;
+  if(errno || v<INT64_MIN || v>INT64_MAX)return -1;
+  *value=(int64_t)v;
+  return 1;
+}
+static int64_t parse_int(const char *s,int line){
+  int64_t value=0;
+  int status=read_decimal(s,&value);
+  if(status==0)fault(line,"Expected a decimal integer");
+  if(status<0)fault(line,"Integer overflow");
+  return value;
 }
 static const char *decimal(int64_t n,int line){
   char *s=allocate(22,line);
@@ -113,6 +122,93 @@ static int64_t text_len(const char *text,int units) {
     if(units && *p>=240) ++n;
   }
   return n;
+}
+// Text helpers use bytewise literal delimiters, ASCII case and ASCII whitespace.
+// Valid UTF-8 therefore passes through unchanged outside the transformed bytes.
+static int is_space(unsigned char c){
+  return c==' ' || (c>=9 && c<=13);
+}
+static char *copy_span(const char *start,size_t size,int line){
+  char *out=allocate(size+1,line);
+  memcpy(out,start,size);
+  out[size]=0;
+  return out;
+}
+static const char *trim_text(const char *s,int line){
+  while(is_space(*s))s++;
+  size_t n=strlen(s);
+  while(n && is_space(s[n-1])) n--;
+  return s[n]?copy_span(s,n,line):s;
+}
+static const char *case_text(const char *s,int upper,int line){
+  char *out=copy_span(s,strlen(s),line);
+  for(char *p=out;*p;p++){
+    if(upper && *p>='a' && *p<='z') *p-='a'-'A';
+    if(!upper && *p>='A' && *p<='Z') *p+='a'-'A';
+  }
+  return out;
+}
+static int ends_text(const char *s,const char *suffix){
+  size_t n=strlen(s),m=strlen(suffix);
+  return m<=n && !memcmp(s+n-m,suffix,m);
+}
+typedef struct {int64_t length; const char **items;} text_parts;
+static text_parts split_text(const char *s,const char *sep,int line){
+  if(sep && !*sep)fault(line,"Use a nonempty separator");
+  size_t width=sep?strlen(sep):0,n=strlen(s);
+  char *buf=copy_span(s,n,line);
+  size_t count=0;
+  if(sep){
+    count=1;
+    for(const char *p=buf;(p=strstr(p,sep));p+=width) count++;
+  }else{
+    for(size_t i=0;i<n;i++)
+      if(!is_space(buf[i]) && (!i || is_space(buf[i-1])))count++;
+  }
+  const char **items=allocate(sizeof(*items)*count,line);
+  size_t j=0;
+  char *p=buf;
+  if(sep){
+    char *next;
+    while((next=strstr(p,sep))){
+      items[j++]=p;
+      *next=0;
+      p=next+width;
+    }
+    items[j++]=p;
+  }else{
+    while(*p){
+      while(is_space(*p))p++;
+      if(!*p)break;
+      items[j++]=p;
+      while(*p && !is_space(*p))p++;
+      if(*p)*p++=0;
+    }
+  }
+  return (text_parts){(int64_t)j,items};
+}
+static const char *join_parts(int64_t count,const char **items,const char *sep,int line){
+  if(!count)return "";
+  int64_t units=(count-1)*text_len(sep,1);
+  size_t width=strlen(sep), bytes=(size_t)(count-1)*width;
+  for(int64_t i=0;i<count;i++){
+    units+=text_len(items[i],1);
+    if(units>50000)fault(line,"Text limit exceeded");
+    bytes+=strlen(items[i]);
+  }
+  char *out=allocate(bytes+1,line), *p=out;
+  for(int64_t i=0;i<count;i++){
+    if(i){memcpy(p,sep,width);p+=width;}
+    size_t n=strlen(items[i]);
+    memcpy(p,items[i],n);
+    p+=n;
+  }
+  *p=0;
+  return out;
+}
+static const char *replace_text(const char *s,const char *sep,const char *with,int line){
+  text_parts parts=split_text(s,sep,line);
+  return join_parts(parts.length,parts.items,with,line);
 }
 static const char *join_text(const char *a,const char *b,int line) {
   if(text_len(a,1)+text_len(b,1)>50000) fault(line,"Text limit exceeded");
@@ -360,6 +456,46 @@ export function emitC(source, entry = "main") {
       return v;
     }
     if (n.builtin) {
+      if (textFunctions.has(n.builtin)) {
+        const [a, b, c] = n.args.map(expr);
+        const l = loc.line;
+        switch (n.builtin) {
+          case "trim":
+            return temp(t, `trim_text(${a},${l})`);
+          case "lower":
+          case "upper":
+            return temp(
+              t,
+              `case_text(${a},${Number(n.builtin === "upper")},${l})`,
+            );
+          case "contains":
+            return temp(t, `strstr(${a},${b})!=NULL`);
+          case "starts_with":
+            return temp(t, `!strncmp(${a},${b},strlen(${b}))`);
+          case "ends_with":
+            return temp(t, `ends_text(${a},${b})`);
+          case "replace":
+            return temp(t, `replace_text(${a},${b},${c},${l})`);
+          case "join":
+            return temp(t, `join_parts(${a}.length,${a}.items,${b},${l})`);
+          case "words":
+          case "split": {
+            const parts = "parts" + uid++;
+            emit(`text_parts ${parts}=split_text(${a},${b ?? "NULL"},${l});`);
+            return temp(
+              t,
+              `(${ctype(t)}){.length=${parts}.length,.items=${parts}.items}`,
+            );
+          }
+          case "parse_int": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
+            emit(
+              `if(read_decimal(${a},&${v}.data.p_Some)==1) ${v}.tag=${caseNumber(t, "Some")};`,
+            );
+            return v;
+          }
+        }
+      }
       if (n.builtin === "args") {
         return temp(
           t,
@@ -485,9 +621,20 @@ export function emitC(source, entry = "main") {
       return temp(t, (op === "!=" ? "!" : "") + equal(n.a.t, a, b));
     return temp(t, a + " " + op + " " + b);
   }
-  function block(body) {
+  function block(body, loopEnd) {
     for (const s of body) {
       const v = "v_" + s.name;
+      // A loop guard must recompute all its temporaries on every iteration.
+      // Use a label for break because a match emits its own C switch.
+      if (s.kind === "while") {
+        const end = "end" + uid++;
+        emit("for(;;){");
+        const condition = expr(s.x);
+        emit("if(!(" + condition + "))break;");
+        block(s.body, end);
+        emit("} " + end + ":;");
+        continue;
+      }
       const val = s.range
         ? temp("Int", expr(s.x.args[0]))
         : s.x
@@ -523,7 +670,7 @@ export function emitC(source, entry = "main") {
                   ";",
               );
             }
-            block(arm.body);
+            block(arm.body, loopEnd);
             emit("break; }");
           }
           emit("default: fault(" + s.loc.line + ', "Invalid case"); }');
@@ -531,12 +678,19 @@ export function emitC(source, entry = "main") {
         }
         case "if":
           emit("if (" + val + ") {");
-          block(s.yes);
+          block(s.yes, loopEnd);
           emit("} else {");
-          block(s.no);
+          block(s.no, loopEnd);
           emit("}");
           break;
-        case "for":
+        case "break":
+          emit("goto " + loopEnd + ";");
+          break;
+        case "continue":
+          emit("continue;");
+          break;
+        case "for": {
+          const end = "end" + uid++;
           if (!s.range) {
             const items = temp(s.x.t, val),
               i = "i" + uid++;
@@ -561,16 +715,17 @@ export function emitC(source, entry = "main") {
                 i +
                 "];",
             );
-            block(s.body);
-            emit("}");
+            block(s.body, end);
+            emit("} " + end + ":;");
             break;
           }
           emit(
             "for(int64_t " + v + "=0; " + v + "<" + val + "; ++" + v + ") {",
           );
-          block(s.body);
-          emit("}");
+          block(s.body, end);
+          emit("} " + end + ":;");
           break;
+        }
       }
     }
   }

@@ -6,7 +6,7 @@
     <title>YAVR Playground — Run and Test Code Online</title>
     <meta
       name="description"
-      content="Edit and execute YAVR programs in your browser. Try 13 examples, edit multiple files, pass arguments and run tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/playground.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/playground.html" />
     <meta
       property="og:description"
-      content="Edit and execute YAVR programs in your browser. Try 13 examples, edit multiple files, pass arguments and run tests without installing tools."
+      content="Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha5" />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": "YAVR Playground — Run and Test Code Online",
         "url": "https://yawarazad.github.io/yavr/playground.html",
-        "description": "Edit and execute YAVR programs in your browser. Try 13 examples, edit multiple files, pass arguments and run tests without installing tools.",
+        "description": "Edit and execute YAVR programs in your browser. Try 18 examples, edit multiple files, inspect types and run tests without installing tools.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -64,7 +64,7 @@
         <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
         <div id="navlinks">
           <a href="docs.html">Docs</a><a href="playground.html" aria-current="page">Playground</a
-          ><a href="./#compare">Compare</a><a href="benchmarks.html">Benchmarks</a
+          ><a href="tools.html">AI tools</a><a href="benchmarks.html">Benchmarks</a
           ><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
@@ -167,6 +167,11 @@
                   <option value="welcome">welcome</option>
                   <option value="numbers">numbers</option>
                   <option value="lines">lines</option>
+                  <option value="slug">slug</option>
+                  <option value="playlist">playlist</option>
+                  <option value="filter">filter</option>
+                  <option value="parse">parse</option>
+                  <option value="countdown">countdown</option>
                 </select>
               </div>
               <button data-copy="program" aria-label="Copy code" title="Copy code">
@@ -294,7 +299,21 @@ print &quot;Hello, world!&quot;</textarea
                     <option value="run">Run program</option>
                     <option value="test">Run tests</option>
                     <option value="check">Check types</option>
+                    <option value="inspect">Inspect project</option>
+                    <option value="inspect-json">Project JSON</option>
                   </select></label
+                ><button class="copyout" data-copy="output" aria-label="Copy output" title="Copy output">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    fill="none"
+                  >
+                    <path d="M8 8h12v13H8zM4 16V3h11" /></svg
+                  ><span>Copy</span></button
                 ><span id="status">Ready</span>
               </div>
               <pre id="output" aria-live="polite">Press Run to start.</pre>
@@ -307,21 +326,36 @@ print &quot;Hello, world!&quot;</textarea
           <aside>
             <h2>Try an example</h2>
             <a href="#hello">Say hello</a><a href="#double">Double numbers</a
-            ><a href="#welcome">Share a function</a><a href="#numbers">Add arguments</a
-            ><a href="#lines">Number lines</a><a href="#greet">Join text</a><a href="#cart">Add prices</a
+            ><a href="#countdown">Count down</a><a href="#slug">Make a URL slug</a
+            ><a href="#playlist">Split a playlist</a><a href="#filter">Filter text</a
+            ><a href="#parse">Skip invalid numbers</a><a href="#welcome">Share a function</a
+            ><a href="#numbers">Add arguments</a><a href="#lines">Number lines</a
+            ><a href="#greet">Join text</a><a href="#cart">Add prices</a
             ><a href="#light">Choose day or night</a><a href="#total">Loop over a list</a
             ><a href="#pages">Count pages</a><a href="#theme">Switch themes</a
             ><a href="#option">Handle an empty list</a><a href="#compass">Name a direction</a>
             <h2>Editor tips</h2>
             <p>
-              Use the output menu to run tests or check types. Run starts from main.yavr. Download your code
-              before reloading.
+              Use the output menu to check types, inspect a project or run tests. Run starts from main.yavr.
+              Download your code before reloading.
             </p>
             <p>
               Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run. Switching examples keeps your
               edits in this tab until you reload.
             </p>
-            <a href="projects.html"
+            <a href="tools.html"
+              >AI tools
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              >
+                <path d="M4 12h16M14 6l6 6-6 6" /></svg></a
+            ><a href="projects.html"
               >Projects and input
               <svg
                 aria-hidden="true"
@@ -374,7 +408,7 @@ print &quot;Hello, world!&quot;</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha5"></script>
-    <script type="module" src="play.mjs?v=alpha5"></script>
+    <script src="ui.js?v=alpha6"></script>
+    <script type="module" src="play.mjs?v=alpha6"></script>
   </body>
 </html>

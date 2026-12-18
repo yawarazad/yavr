@@ -1774,3 +1774,173 @@ td.bars {
     font-size: 16px;
   }
 }
+/* A small, reproducible tour of the same project in the CLI and playground. */
+.tour {
+  background: linear-gradient(111deg, #fff6ee 0%, #fcfaf9 52%, #f2f6fb 100%);
+  border-block: 1px solid var(--line);
+}
+.tour .wrap {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 7%;
+  align-items: center;
+  padding-block: 80px;
+}
+.tour-text p {
+  font-size: 17px;
+  line-height: 1.7;
+  max-width: 43ch;
+  margin: 18px 0 24px;
+}
+.tour-text a {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 620;
+}
+.terminal-demo {
+  background: #fff;
+  border: 1px solid #dce0e7;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 18px 42px -22px #54331e30;
+  min-width: 0;
+}
+.tour-actions {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  background: #f9fafc;
+  padding: 0 12px;
+  overflow-x: auto;
+}
+.tour-actions button {
+  border-bottom: 2px solid transparent;
+  font-weight: 590;
+  padding: 16px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.tour-actions button:hover,
+.tour-actions button[aria-pressed="true"] {
+  color: var(--deep);
+  border-color: var(--orange);
+}
+.tour-actions button:focus-visible {
+  outline-offset: -4px;
+}
+.terminal-body {
+  padding: 24px 26px;
+  min-height: 265px;
+}
+.terminal-body span {
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--soft);
+}
+.terminal-body pre {
+  margin: 7px 0 18px;
+  line-height: 1.65;
+  font: 14px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #1c448c;
+}
+.terminal-body pre:last-child {
+  margin-bottom: 0;
+}
+.terminal-body div:not([data-panel="source"]) pre:last-child {
+  color: #11633e;
+}
+.terminal-body code {
+  font: inherit;
+}
+.copyout {
+  margin-left: auto;
+  margin-right: 21px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  font-weight: 540;
+}
+.copyout svg {
+  width: 15px;
+  height: 15px;
+}
+.copyout:hover {
+  color: var(--deep);
+}
+.reference {
+  margin: 24px 0;
+}
+.reference dt {
+  font: 550 14px/1.65 var(--mono);
+  color: #174990;
+  overflow-wrap: anywhere;
+}
+.reference dd {
+  margin: 6px 0 0;
+  padding-bottom: 18px;
+}
+.reference dd + dt {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+#outcome {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 16px;
+}
+#outcome[data-state="pass"] {
+  color: #11633e;
+}
+.labgrid aside a {
+  padding-block: 4px;
+}
+.labgrid #output {
+  max-height: 260px;
+}
+@media (max-width: 900px) {
+  .tour .wrap {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-block: 56px;
+  }
+  .tour-text p {
+    max-width: 60ch;
+  }
+}
+@media (max-width: 580px) {
+  .tour-actions {
+    padding: 0 5px;
+    justify-content: space-evenly;
+  }
+  .tour-actions button {
+    padding: 14px 6px;
+    font-size: 13px;
+  }
+  .terminal-body {
+    padding: 18px;
+    min-height: 250px;
+  }
+  .terminal-body pre {
+    font-size: 12px;
+  }
+  .copyout {
+    margin-right: 9px;
+  }
+  .copyout span {
+    display: none;
+  }
+  .copyout svg {
+    width: 17px;
+    height: 17px;
+  }
+  .statusbar label {
+    min-width: 0;
+  }
+  .statusbar select {
+    max-width: 125px;
+  }
+}

@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR for AI Coding Tools — Project Inspection, Types and Tests</title>
+    <meta
+      name="description"
+      content="Inspect a YAVR project without running its code. Get inferred types, imports, test results and source locations in JSON for editors and AI coding tools."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/tools.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR for AI Coding Tools — Project Inspection, Types and Tests" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/tools.html" />
+    <meta
+      property="og:description"
+      content="Inspect a YAVR project without running its code. Get inferred types, imports, test results and source locations in JSON for editors and AI coding tools."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "name": "YAVR for AI Coding Tools — Project Inspection, Types and Tests",
+        "url": "https://yawarazad.github.io/yavr/tools.html",
+        "description": "Inspect a YAVR project without running its code. Get inferred types, imports, test results and source locations in JSON for editors and AI coding tools.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "item": "https://yawarazad.github.io/yavr/",
+              "name": "YAVR"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "AI tools",
+              "item": "https://yawarazad.github.io/yavr/tools.html"
+            }
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a
+          ><a href="tools.html" aria-current="page">AI tools</a><a href="benchmarks.html">Benchmarks</a
+          ><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#inspect">Inspect a project</a><a href="#json">Read JSON</a
+          ><a href="#check">Check an edit</a><a href="#testing">Regression tests</a
+          ><a href="#compare">Try a comparison</a>
+          <hr />
+          <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
+          ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
+          ><a href="match.html">Pattern matching</a
+          ><a href="playground.html"
+            >Open playground
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / AI tools</div>
+          <h1>YAVR for AI coding tools</h1>
+          <p>
+            Give your editor or coding assistant the same information the compiler uses. YAVR can list the
+            functions in a project, show the types it inferred and point to a failing test. These commands run
+            locally without a model or an API key.
+          </p>
+          <p>
+            <a href="llms.txt">Read the language reference for coding assistants</a> ·
+            <a href="playground.html?mode=inspect#welcome">Inspect a project online</a>
+          </p>
+          <h2 id="inspect">Understand a project</h2>
+          <p>
+            A small program imports a greeting from a second file. You can see the signature of
+            <code>greet</code> even though the author left out the types. From the
+            <a href="docs.html#local">YAVR repository</a>, run this command.
+          </p>
+          <pre><code>node yavr inspect examples/hello_app/main.yavr</code></pre>
+          <pre><code>main.yavr
+  from greetings import greet
+  top-level script
+greetings.yavr
+  pub fn greet(name: Text) -&gt; Text
+  test &quot;greeting&quot;</code></pre>
+          <p>
+            Inspection parses the entry file, follows imports and checks types. It does not run the program,
+            read its input or execute tests. It lists only the files reachable from the entry file.
+          </p>
+          <h2 id="json">Get a machine-readable result</h2>
+          <pre><code>node yavr inspect examples/hello_app/main.yavr --json</code></pre>
+          <p>
+            Schema 1 includes <code>entry</code> and <code>files</code>. Each file describes its imports,
+            functions, enums and tests. This is the entry for <code>greet</code> from the example.
+          </p>
+          <pre><code>{
+  &quot;name&quot;: &quot;greet&quot;,
+  &quot;line&quot;: 1,
+  &quot;column&quot;: 1,
+  &quot;public&quot;: true,
+  &quot;script&quot;: false,
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;name&quot;,
+      &quot;type&quot;: &quot;Text&quot;
+    }
+  ],
+  &quot;result&quot;: &quot;Text&quot;,
+  &quot;consoleAllowed&quot;: false
+}</code></pre>
+          <p>
+            Line and column numbers begin at one. <code>public</code> means the function can be imported.
+            <code>script</code> marks the implicit main function created from top-level statements.
+            <code>consoleAllowed</code> indicates permission to print. Types in imported modules can include
+            their module name.
+          </p>
+          <a href="playground.html?mode=inspect-json#welcome">View and copy the complete JSON →</a>
+          <h2 id="check">Check a proposed edit</h2>
+          <p>
+            Start with a small change, such as making the greeting uppercase. Ask your assistant to update the
+            tests for the new behavior. Check the types, then run the tests for code you trust.
+          </p>
+          <pre>
+node yavr check examples/hello_app/main.yavr --json
+node yavr test examples/hello_app/main.yavr --json</pre
+          >
+          <p>
+            On success, read standard output. The test command includes a <code>tests</code> array with a name
+            and <code>passed</code> flag for each test. On failure, read standard error. A failed test also
+            includes the location and reason. Fix the first reported error and run the command again.
+          </p>
+          <dl class="reference">
+            <dt>Exit 0</dt>
+            <dd>Command completed successfully.</dd>
+            <dt>Exit 1</dt>
+            <dd>One or more tests failed. Use the individual results to find the failures.</dd>
+            <dt>Exit 2</dt>
+            <dd>Check the command, input file, syntax, imports or types.</dd>
+            <dt>Exit 3</dt>
+            <dd>The running program hit a runtime error, such as division by zero.</dd>
+          </dl>
+          <p>
+            Use <code>check</code> and <code>inspect</code> before executing generated code. A successful type
+            check still leaves the behavior for you to verify. YAVR is an alpha for trusted code.
+          </p>
+          <h2 id="testing">Save a regression test</h2>
+          <p>
+            When changing an existing function, try the optional comparison below. Choose the intended result
+            and run the generated test against the edit. A finite set of inputs can reveal a mistake, but
+            cannot prove two functions equivalent.
+          </p>
+          <p>See <a href="docs.html#review">the command-line comparison</a> for usage and limits.</p>
+        </article>
+      </div>
+      <section class="compare" id="compare">
+        <div class="wrap">
+          <div class="kicker">Optional testing tool</div>
+          <h2>Compare two versions</h2>
+          <p>
+            A gallery fits ten images on a page. One version adds a blank page when the last row is full.
+            Compare both functions, or enter a function of your own.
+          </p>
+          <div class="pair">
+            <label
+              >Original function<textarea
+                spellcheck="false"
+                autocapitalize="off"
+                id="before"
+                aria-label="Original function"
+              >
+fn pages(items) = (items + 9) / 10</textarea
+              >
+            </label>
+            <label
+              >Proposed edit<textarea
+                spellcheck="false"
+                autocapitalize="off"
+                id="after"
+                aria-label="Proposed edit"
+              >
+fn pages(items) = items / 10 + 1</textarea
+              >
+            </label>
+          </div>
+          <div class="row selection">
+            <label
+              >Function
+              <input
+                id="func"
+                value="pages"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off" /></label
+            ><label>From <input type="number" id="lo" value="1" step="1" /></label
+            ><label>To <input id="hi" type="number" value="30" step="1" /></label>
+          </div>
+          <div class="row">
+            <button class="primary" id="compareBtn">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              >
+                <path
+                  d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 4v12h6m-3-3 3 3-3 3m11-5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0 0V5h-6m3-3-3 3 3 3"
+                />
+              </svg>
+              Compare</button
+            ><button class="secondary" id="restore">Reset</button>
+          </div>
+          <div id="comparison" aria-live="polite">The answers differ for 10, 20 and 30 images.</div>
+          <div id="choice" hidden>
+            <div class="row">
+              <label
+                >Changed input
+                <select aria-label="Changed input" id="changed"></select></label
+              ><span id="question"></span>
+            </div>
+            <div class="row">
+              <button id="old" class="secondary"></button><button id="new" class="secondary"></button>
+            </div>
+            <div id="generated" hidden>
+              <pre id="testcode"></pre>
+              <button class="primary" id="send">
+                Run test on edit
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                >
+                  <path d="M4 12h16M14 6l6 6-6 6" />
+                </svg>
+              </button>
+              <pre id="outcome" aria-live="polite" hidden></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha6"></script>
+    <script type="module" src="review.mjs?v=alpha6"></script>
+  </body>
+</html>

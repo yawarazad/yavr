@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YAVR Text and Loops — Split, Join, Search and Parse</title>
+    <meta
+      name="description"
+      content="Use YAVR to clean a title, filter text, handle invalid numbers, repeat a task with while and stop a loop with break. Try every example online."
+    />
+    <link rel="canonical" href="https://yawarazad.github.io/yavr/text.html" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="author" content="Yawar Azad" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YAVR" />
+    <meta property="og:title" content="YAVR Text and Loops — Split, Join, Search and Parse" />
+    <meta property="og:url" content="https://yawarazad.github.io/yavr/text.html" />
+    <meta
+      property="og:description"
+      content="Use YAVR to clean a title, filter text, handle invalid numbers, repeat a task with while and stop a loop with break. Try every example online."
+    />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "name": "YAVR Text and Loops — Split, Join, Search and Parse",
+        "url": "https://yawarazad.github.io/yavr/text.html",
+        "description": "Use YAVR to clean a title, filter text, handle invalid numbers, repeat a task with while and stop a loop with break. Try every example online.",
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
+        "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "item": "https://yawarazad.github.io/yavr/",
+              "name": "YAVR"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Text and loops",
+              "item": "https://yawarazad.github.io/yavr/text.html"
+            }
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <div id="navlinks">
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
+          ><a href="benchmarks.html">Benchmarks</a><a href="releases.html">Releases</a>
+        </div>
+        <div class="utilities">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+            ><span>Search</span><kbd>⌘ K</kbd>
+          </button>
+          <a href="https://github.com/yawarazad/yavr" aria-label="GitHub repository" class="git"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.7-3.92-1.38-3.92-1.38-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.55-2.58-.3-5.3-1.29-5.3-5.76 0-1.27.46-2.31 1.2-3.12-.11-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.61.23 2.79.12 3.09.75.81 1.2 1.85 1.2 3.12 0 4.48-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
+            ><span>GitHub</span></a
+          >
+          <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <dialog id="finder" aria-label="Search the YAVR website">
+      <div class="findbox">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5" /></svg
+        ><input aria-label="Search YAVR" placeholder="Search docs and examples" type="search" /><button
+          aria-label="Close search"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          >
+            <path d="M5 5l14 14M5 19 19 5" />
+          </svg>
+        </button>
+      </div>
+      <div id="hits"></div>
+    </dialog>
+    <main id="content">
+      <div class="wrap docgrid">
+        <aside>
+          <div class="kicker">On this page</div>
+          <a href="#split">Split a string</a><a href="#find">Find and replace</a
+          ><a href="#while">While loops</a><a href="#control">Skip or stop</a
+          ><a href="#parse">Invalid numbers</a><a href="#reference">Text reference</a>
+          <hr />
+          <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
+          ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
+          ><a href="match.html">Pattern matching</a
+          ><a href="playground.html"
+            >Open playground
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </aside>
+        <article class="prose">
+          <div class="crumb"><a href="./">YAVR</a> / Text and loops</div>
+          <h1>Work with text and loops</h1>
+          <p>
+            Turn a title into a short name for a web address. The result is <code>a-walk-by-the-sea</code>.
+          </p>
+          <pre><code>fn slug(title) = join(words(lower(title)), &quot;-&quot;)
+
+print slug(&quot;  A Walk   by the Sea  &quot;)
+
+test &quot;extra spaces&quot;:
+    assert slug(&quot;Hello   World&quot;) == &quot;hello-world&quot;</code></pre>
+          <p>
+            <code>lower</code> changes capital letters to lowercase. <code>words</code> makes a list of words.
+            <code>join</code> puts a dash between them. The test checks that extra spaces produce only one
+            dash.
+          </p>
+          <a href="playground.html#slug">Edit the title →</a>
+          <h2 id="split">Split a string</h2>
+          <p>
+            Use <code>split</code> when there is a specific separator. In this playlist, the separator is a
+            vertical bar. Each time through the loop, <code>trim</code> removes spaces from the ends of one
+            title.
+          </p>
+          <pre><code>titles = &quot;Rain | Dawn | Stars&quot;
+
+for title in split(titles, &quot;|&quot;):
+    print upper(trim(title))</code></pre>
+          <pre><code>RAIN
+DAWN
+STARS</code></pre>
+          <a href="playground.html#playlist">Try the playlist →</a>
+          <h2 id="find">Find and replace</h2>
+          <pre><code>file = &quot;photos/beach.jpg&quot;
+if ends_with(file, &quot;.jpg&quot;):
+    print replace(file, &quot;.jpg&quot;, &quot;.webp&quot;)</code></pre>
+          <p>
+            This prints a new filename. The program only changes text. It does not read or convert an image.
+          </p>
+          <h2 id="while">Repeat while a condition holds</h2>
+          <pre><code>n = 3
+while n &gt; 0:
+    print n
+    n -= 1
+
+print &quot;Go!&quot;</code></pre>
+          <p>
+            The condition runs before every pass. The countdown prints 3, 2, 1 and Go! Change the starting
+            value to zero and the loop body never runs. Use <code>else if</code> to check another condition
+            when an earlier one is false.
+          </p>
+          <a href="playground.html#countdown">Change the countdown →</a>
+          <h2 id="control">Skip or stop</h2>
+          <p>
+            Imagine a list of names with comments, blank rows and a final line that says stop.
+            <code>continue</code> skips the current row. <code>break</code> leaves the nearest loop.
+          </p>
+          <pre><code>for line in lines():
+    text = trim(line)
+    if text == &quot;stop&quot;:
+        break
+    if text == &quot;&quot; or starts_with(text, &quot;#&quot;):
+        continue
+    print text</code></pre>
+          <a href="playground.html#filter">Filter lines in the playground →</a>
+          <h2 id="parse">Handle invalid numbers</h2>
+          <p>
+            <code>int(text)</code> stops on invalid input. Use <code>parse_int(text)</code> when you want to
+            decide what happens next. A valid integer gives <code>Some(number)</code>. Invalid or out-of-range
+            text gives <code>None</code>.
+          </p>
+          <pre><code>total = 0
+
+for text in [&quot;10&quot;, &quot;skip&quot;, &quot;32&quot;]:
+    match parse_int(text) {
+        Some(number) =&gt; { total += number },
+        None =&gt; { continue }
+    }
+
+print total</code></pre>
+          <p>
+            The answer is <code>42</code>. For more on these two cases, see
+            <a href="match.html#option">Option and matching</a>.
+          </p>
+          <a href="playground.html#parse">Try changing a number →</a>
+          <h2 id="reference">Text reference</h2>
+          <dl class="reference">
+            <dt>trim(text)</dt>
+            <dd>Remove whitespace from both ends.</dd>
+            <dt>lower(text) · upper(text)</dt>
+            <dd>Convert ASCII letters. Other characters pass through unchanged.</dd>
+            <dt>words(text)</dt>
+            <dd>
+              Split on runs of ASCII whitespace and skip empty fields. Whitespace includes spaces, tabs and
+              line breaks.
+            </dd>
+            <dt>split(text, separator)</dt>
+            <dd>
+              Split on a literal separator and keep empty fields. Splitting <code>"red,,blue"</code> on a
+              comma gives three items.
+            </dd>
+            <dt>join(items, separator)</dt>
+            <dd>Join a list of strings. An empty list produces empty text.</dd>
+            <dt>contains(text, part) · starts_with(text, part) · ends_with(text, part)</dt>
+            <dd>Check for an exact, case-sensitive match anywhere, at the start or at the end.</dd>
+            <dt>replace(text, part, replacement)</dt>
+            <dd>
+              Replace each non-overlapping occurrence from left to right. Both arguments are literal text.
+            </dd>
+            <dt>parse_int(text)</dt>
+            <dd>
+              Read a signed 64-bit decimal integer as <code>Option&lt;Int&gt;</code>. To allow spaces around
+              it, use <code>parse_int(trim(text))</code>.
+            </dd>
+          </dl>
+          <p>
+            The separator for <code>split</code> and the search text for <code>replace</code> must be
+            nonempty. Joined and replaced results are limited to 50,000 UTF-16 code units.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
+        <p>Created by <a href="https://www.yawar.in/">Yawar Azad</a></p>
+        <div>
+          <a href="license.txt">Apache 2.0</a
+          ><a href="https://github.com/yawarazad/yavr/blob/main/CONTRIBUTING.md">Contribute</a
+          ><a href="sitemap.xml">Sitemap</a
+          ><a href="https://github.com/yawarazad/yavr"
+            >GitHub
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            >
+              <path d="M6 18 18 6M7 6h11v11" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+    <script src="ui.js?v=alpha6"></script>
+  </body>
+</html>

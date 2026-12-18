@@ -6,7 +6,7 @@
     <title>YAVR Releases — Changes, Examples and Source Code</title>
     <meta
       name="description"
-      content="Try YAVR alpha 5 with local modules, arguments, piped input and a multi-file playground. See the release notes and download the source."
+      content="Try YAVR alpha 6 with while loops, text processing and project inspection for editors and AI tools. See the release notes and download the source."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/releases.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/releases.html" />
     <meta
       property="og:description"
-      content="Try YAVR alpha 5 with local modules, arguments, piped input and a multi-file playground. See the release notes and download the source."
+      content="Try YAVR alpha 6 with while loops, text processing and project inspection for editors and AI tools. See the release notes and download the source."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha5" />
+    <link rel="stylesheet" href="style.css?v=alpha6" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "name": "YAVR Releases — Changes, Examples and Source Code",
         "url": "https://yawarazad.github.io/yavr/releases.html",
-        "description": "Try YAVR alpha 5 with local modules, arguments, piped input and a multi-file playground. See the release notes and download the source.",
+        "description": "Try YAVR alpha 6 with while loops, text processing and project inspection for editors and AI tools. See the release notes and download the source.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -63,7 +63,7 @@
       <nav class="wrap">
         <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="" />YAVR</a>
         <div id="navlinks">
-          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="./#compare">Compare</a
+          <a href="docs.html">Docs</a><a href="playground.html">Playground</a><a href="tools.html">AI tools</a
           ><a href="benchmarks.html">Benchmarks</a><a href="releases.html" aria-current="page">Releases</a>
         </div>
         <div class="utilities">
@@ -137,11 +137,12 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a><a href="#source">Get the source</a
-          ><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a><a href="#alpha1">Alpha 1</a
-          ><a href="#roadmap">What comes next</a>
+          <a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
+          ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
+          ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
           <hr />
-          <a href="docs.html">Getting started</a><a href="projects.html">Projects and input</a
+          <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
+          ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
           ><a href="match.html">Pattern matching</a
           ><a href="playground.html"
             >Open playground
@@ -164,6 +165,34 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha6">0.1.0-alpha.6</h2>
+          <p class="date">18 December 2026</p>
+          <p>
+            Make a web address from a title, filter a text stream or inspect a project without running it.
+          </p>
+          <pre><code>fn slug(title) = join(words(lower(title)), &quot;-&quot;)
+
+print slug(&quot;  A Walk   by the Sea  &quot;)</code></pre>
+          <ul>
+            <li>
+              Write <code>while</code> loops, use <code>break</code> and <code>continue</code> in loops and
+              chain conditions with <code>else if</code>. Rename any variables or functions that previously
+              used the three new keywords.
+            </li>
+            <li>
+              Use <a href="text.html">11 text functions</a> to split, join, search, replace and format strings
+              or handle invalid integers with <code>parse_int</code>.
+            </li>
+            <li>
+              Use <code>node yavr inspect</code> to read project signatures. Add <code>--json</code> to get
+              <a href="tools.html">structured results for editors and AI coding tools</a>. The test runner
+              also reports individual results in JSON.
+            </li>
+            <li>
+              Explore 18 runnable programs and copy the output from the
+              <a href="playground.html">playground</a>.
+            </li>
+          </ul>
           <h2 id="alpha5">0.1.0-alpha.5</h2>
           <p class="date">18 December 2026</p>
           <p>Write a tool that takes input and share its functions across files.</p>
@@ -211,7 +240,7 @@ print greet(arg(0, &quot;world&quot;))</code></pre>
             </li>
             <li>
               Explore ten runnable <a href="playground.html">examples</a>. Compare your own function and input
-              range in the <a href="./#compare">comparison tool</a>.
+              range in the <a href="tools.html#compare">comparison tool</a>.
             </li>
           </ul>
           <h2 id="source">Get the source</h2>
@@ -289,6 +318,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha5"></script>
+    <script src="ui.js?v=alpha6"></script>
   </body>
 </html>
