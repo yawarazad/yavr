@@ -1637,3 +1637,140 @@ td.bars {
     height: 76px;
   }
 }
+/* Project files and program input */
+#files,
+#newFile,
+#tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#files,
+#newFile,
+#inputs {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--soft);
+  background: var(--light);
+  padding: 0 15px;
+}
+#files,
+#newFile {
+  border-bottom: 1px solid var(--line);
+}
+#tabs {
+  position: relative;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+#files button,
+#newFile button {
+  padding: 10px 9px;
+  flex: none;
+  white-space: nowrap;
+}
+#tabs button {
+  font: 500 13px var(--mono);
+  border-bottom: 2px solid transparent;
+  padding: 12px 10px;
+}
+#tabs button[aria-pressed="true"] {
+  color: var(--deep);
+  border-color: var(--orange);
+}
+#files button:hover,
+#newFile button:hover {
+  color: var(--deep);
+  background: var(--peach);
+}
+#files button:focus-visible {
+  outline-offset: -3px;
+}
+#saveProject {
+  margin-left: auto;
+}
+#newFile label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 14px var(--mono);
+  min-width: 0;
+}
+#newFile input,
+#inputs textarea {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 9px;
+  background: var(--paper);
+  border: 1px solid #cdd6e3;
+  border-radius: 6px;
+  color: var(--ink);
+  font: 14px/1.45 var(--mono);
+}
+#inputs {
+  border-top: 1px solid var(--line);
+  padding: 0 21px;
+}
+#inputs summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+#inputs summary::marker {
+  color: var(--orange);
+}
+#inputs > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 0 0 14px;
+}
+#inputs label {
+  min-width: 0;
+}
+#inputs span {
+  font-weight: 400;
+  margin-left: 4px;
+  color: var(--soft);
+  font-size: 12px;
+}
+#inputs textarea {
+  resize: vertical;
+  margin-top: 4px;
+}
+.labgrid .source {
+  height: clamp(230px, 35vh, 480px);
+}
+.labgrid .editor:has(#inputs[open]) .source {
+  height: clamp(165px, 24vh, 300px);
+}
+.labgrid aside a[aria-current] {
+  color: var(--deep);
+  font-weight: 650;
+}
+@media (max-width: 550px) {
+  #files,
+  #newFile {
+    padding: 0 5px;
+  }
+  #files button,
+  #newFile button {
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+  #inputs {
+    padding: 0 13px;
+  }
+  #inputs > div {
+    gap: 9px;
+  }
+  #inputs span {
+    display: block;
+    margin-left: 0;
+  }
+  #newFile input,
+  #inputs textarea {
+    font-size: 16px;
+  }
+}

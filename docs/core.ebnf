@@ -1,5 +1,7 @@
 program = item { item }
-item = declaration | statement
+item = import | declaration | statement
+import = "from" ID "import" imported { "," imported }
+imported = ID [ "as" ID ]
 declaration = [ "pub" ] ( function | enumeration ) | "test" TEXT block
 enumeration = "enum" ID "{" ID { "," ID } "}"
 function = "fn" ID "(" [ param { "," param } ] ")" [ "->" type ] [ effects ] ( block | "=" expr )

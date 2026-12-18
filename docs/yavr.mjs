@@ -1,4 +1,5 @@
-import { validate } from "./check.mjs?v=alpha4";
+import { link } from "./project.mjs?v=alpha5";
+import { validate } from "./check.mjs?v=alpha5";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -10,7 +11,9 @@ const reserved = new Set(
     " ",
   ),
 );
-export function prepare(source) {
+function parse(source, file) {
+  const imports = [],
+    exports = new Set();
   const tokens = [],
     functions = new Map(),
     enums = new Map(),
@@ -18,14 +21,13 @@ export function prepare(source) {
   if (source.includes("\0") || /\r(?!\n)/.test(source))
     throw Object.assign(new Error("Invalid control character"), {
       code: "E001",
+      file,
     });
   let line = 1,
-    at = 0,
-    budget = 50000,
-    output = "",
-    depth = 0;
+    at = 0;
   function fail(message, loc = tokens[at], code = "E001") {
     throw Object.assign(new Error(message), {
+      file: loc?.file ?? file,
       line: loc?.line || line,
       column: loc?.column || 1,
       code,
@@ -40,6 +42,7 @@ export function prepare(source) {
     else if (!s.startsWith("//") && !s.startsWith("#"))
       tokens.push({
         s,
+        file,
         line,
         column: m.index - source.lastIndexOf("\n", m.index - 1),
       });
@@ -270,6 +273,30 @@ export function prepare(source) {
   const script = [];
   while (peek()) {
     const loc = tokens[at];
+    if (
+      peek() === "from" &&
+      !["=", "+=", "-=", "*=", "/=", "%=", "("].includes(tokens[at + 1]?.s)
+    ) {
+      pop();
+      if (indent(loc) > 0 || !/^[a-zA-Z_]\w*$/.test(peek() || ""))
+        fail(
+          "Use a sibling module name, as in from tools import double",
+          loc,
+          "E107",
+        );
+      const module = pop();
+      if (!eat("import"))
+        fail("Expected import after the module name", loc, "E107");
+      const names = [];
+      do {
+        const loc = tokens[at],
+          name = id();
+        names.push({ name, loc, alias: eat("as") ? id() : name });
+      } while (eat(","));
+      if (!nextLine()) fail("Put each import on its own line", loc, "E107");
+      imports.push({ module, names, loc });
+      continue;
+    }
     if (eat("test")) {
       if (!/^["']/.test(peek() || "")) fail("Expected test title");
       const title = readText();
@@ -283,9 +310,10 @@ export function prepare(source) {
       script.push(statement());
       continue;
     }
-    eat("pub");
+    const shared = eat("pub");
     if (eat("enum")) {
       const name = id();
+      if (shared) exports.add(name);
       if (
         enums.has(name) ||
         functions.has(name) ||
@@ -301,6 +329,7 @@ export function prepare(source) {
     }
     need("fn");
     const name = id();
+    if (shared) exports.add(name);
     need("(");
     const params = seq(")", () => {
       const name = id();
@@ -350,7 +379,46 @@ export function prepare(source) {
       script: true,
     });
   }
-  validate(functions, tests, fail, enums);
+  return { imports, exports, functions, enums, tests, fail };
+}
+export function prepare(project) {
+  const { functions, tests, enums, scopes, entry, fail, options } = link(
+    project,
+    parse,
+  );
+  let budget = 50000,
+    output = "",
+    depth = 0;
+  validate(functions, tests, fail, enums, scopes);
+  const argv = options.args ?? [];
+  if (
+    !Array.isArray(argv) ||
+    argv.some((s) => typeof s !== "string" || s.includes("\0"))
+  )
+    fail("Arguments must be text without NUL bytes", undefined, "R003");
+  let lines;
+  function inputLines(loc) {
+    if (lines) return lines;
+    const text =
+      typeof options.input === "function"
+        ? options.input()
+        : (options.input ?? "");
+    if (
+      typeof text !== "string" ||
+      text.includes("\0") ||
+      new TextEncoder().encode(text).length > 65536
+    )
+      fail(
+        "Expected up to 65,536 bytes of text without NUL bytes",
+        loc,
+        "R003",
+      );
+    lines = text === "" ? [] : text.split("\n");
+    if (text.endsWith("\n")) lines.pop();
+    return (lines = lines.map((line) =>
+      line.endsWith("\r") ? line.slice(0, -1) : line,
+    ));
+  }
   function check(value, t, loc) {
     // Tags and payload types have already been validated statically.
     if (enums.has(t) || t.startsWith("Option<") || t.startsWith("Result<")) {
@@ -403,7 +471,7 @@ export function prepare(source) {
           });
           write("]");
         } else if (v?.tag) {
-          write(v.tag);
+          write(v.tag.split("::").at(-1));
           if (v.payload !== undefined) {
             write("(");
             display(v.payload);
@@ -461,7 +529,21 @@ export function prepare(source) {
       }
       if (n.list) return n.list.map(value);
       if (n.builtin) {
+        if (n.builtin === "args") return argv;
+        if (n.builtin === "lines") return inputLines(loc);
         const xs = value(n.args[0]);
+        if (n.builtin === "arg") {
+          const fallback = n.args[1] ? value(n.args[1]) : "";
+          return xs >= 0n && xs < BigInt(argv.length)
+            ? argv[Number(xs)]
+            : fallback;
+        }
+        if (n.builtin === "int") {
+          if (!/^[+-]?[0-9]+$/.test(xs))
+            fail("Expected a decimal integer", loc, "R003");
+          return range(BigInt(xs), loc);
+        }
+        if (n.builtin === "str") return String(xs);
         if (n.builtin === "len")
           return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
         return xs.reduce((acc, item) => {
@@ -600,6 +682,7 @@ export function prepare(source) {
     }
   }
   function invoke(name, input) {
+    name = entry(name);
     const f = functions.get(name);
     if (
       !f ||
@@ -629,7 +712,16 @@ export function prepare(source) {
         } catch (e) {
           failed++;
           output +=
-            "FAIL " + title + " · line " + e.line + " · " + e.message + "\n";
+            "FAIL " +
+            title +
+            (e.file && e.file !== (options.file || "main.yavr")
+              ? " · " + e.file
+              : "") +
+            " · line " +
+            e.line +
+            " · " +
+            e.message +
+            "\n";
         }
       }
       if (failed) fail(output.trim(), undefined, "T001");
@@ -642,7 +734,7 @@ export function prepare(source) {
     }
     return output;
   }
-  return { functions, enums, invoke, executeMode };
+  return { functions, enums, invoke, executeMode, entry };
 }
 export function execute(source, mode = "run") {
   return prepare(source).executeMode(mode);

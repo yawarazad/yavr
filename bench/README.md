@@ -9,7 +9,7 @@ python3 bench/run.py --out new-run.json
 
 The first command needs Node.js 22+, cc, gcc and Python. The second runs every available implementation. Missing version commands are recorded. Missing secondary tools, build failures and incorrect answers stop the run. The output file is written only after all answers pass. Run in a fresh directory or choose an unused output name.
 
-[Explore the reference run](https://yawarazad.github.io/yavr/benchmarks.html) · [Alpha 4 samples](../docs/alpha4.json)
+[Explore the reference run](https://yawarazad.github.io/yavr/benchmarks.html) · [Alpha 5 samples](../docs/alpha5.json)
 
 ## Workloads
 
@@ -36,4 +36,4 @@ Check the TOOLS mapping in run.py for exact executable names. Use the version co
 
 ## Historical data
 
-The archived [alpha 2](../docs/results.json) and [alpha 3](../docs/alpha3.json) datasets used a different fourth task. Compare only equivalent workloads and pay attention to compiler versions, host load and variation between runs. The byte filter first appears in alpha 4.
+The archived [alpha 2](../docs/results.json) and [alpha 3](../docs/alpha3.json) datasets used a different fourth task. Compare only equivalent workloads and pay attention to compiler versions, host load and variation between runs. The byte filter first appears in [alpha 4](../docs/alpha4.json).

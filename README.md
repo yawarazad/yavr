@@ -43,6 +43,48 @@ node yavr examples/double.yavr
 echo 'print 6 * 7' | node yavr -
 ```
 
+## Take input
+
+Start with one line. If you leave out the name, the program greets the world.
+
+```yavr
+print "Hello, " + arg(0, "world") + "!"
+```
+
+[Add numbers from arguments](https://yawarazad.github.io/yavr/playground.html#numbers) or [number nonempty lines](https://yawarazad.github.io/yavr/playground.html#lines).
+
+```sh
+node yavr examples/numbers.yavr 10 12 20
+printf 'red\n\nblue\ngreen\n' | node yavr examples/lines.yavr
+```
+
+## Start a project
+
+```sh
+node yavr new welcome
+node yavr welcome/main.yavr Ada
+node yavr test welcome/main.yavr
+```
+
+The new folder contains two files. In **main.yavr** you can read input and call a function.
+
+```yavr
+from greetings import greet
+
+print greet(arg(0, "world"))
+```
+
+In **greetings.yavr** you can share a function with `pub` and test it where you wrote it.
+
+```yavr
+pub fn greet(name) = "Hello, " + name + "!"
+
+test "greeting":
+    assert greet("Ada") == "Hello, Ada!"
+```
+
+[Edit both files online](https://yawarazad.github.io/yavr/playground.html#welcome) · [Projects and input](https://yawarazad.github.io/yavr/projects.html)
+
 ## Test an idea
 
 ```yavr
@@ -71,19 +113,20 @@ node yavr build examples/double.yavr -o double
 node --test
 ```
 
-## Alpha 4
+## Alpha 5
 
+- Read arguments and standard input. Share functions and enums between sibling files.
 - Write top-level statements, indented blocks and short functions. Explicit types, braced blocks and main functions remain available.
 - Use integers, text, booleans, lists, enums, Option and Result in the interpreter and native builds.
 - Test and compare functions. Review a changed input before making it a permanent test.
 
-Use trusted programs. Each function has one signature. Add a type when the checker cannot infer one. Native list and string allocations use a 64 MiB arena released at exit. File access, networking and modules are future work. See the [current limits](https://yawarazad.github.io/yavr/docs.html#preview).
+Use trusted programs. Each function has one signature. Add a type when the checker cannot infer one. Native list and string allocations use a 64 MiB arena released at exit. Imports are local. General file access, networking and package management are future work. See the [current limits](https://yawarazad.github.io/yavr/docs.html#preview).
 
 ## Performance and development
 
 [20 implementations · 4 workloads · 30 timed trials](https://yawarazad.github.io/yavr/benchmarks.html)
 
-All 2,400 outputs matched the reference. Fresh-process wall time includes startup and excludes builds. Read the [methodology](bench/README.md) and [raw data](docs/alpha4.json) before drawing conclusions about other programs.
+All 2,400 outputs matched the reference. Fresh-process wall time includes startup and excludes builds. Read the [methodology](bench/README.md) and [raw data](docs/alpha5.json) before drawing conclusions about other programs.
 
 Run `node --test` with Node.js and a C compiler. GitHub Pages publishes the docs directory from main.
 

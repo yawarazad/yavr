@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { variants } from "./docs/check.mjs?v=alpha4";
+import { variants } from "./docs/check.mjs?v=alpha5";
 import { prepare } from "./docs/yavr.mjs";
 
 const prelude = String.raw`
@@ -21,8 +21,9 @@ const prelude = String.raw`
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+static const char *source_file="main.yavr";
 static void fault(int line, const char *message) {
-  fprintf(stderr,"line %d: %s\n",line,message);
+  fprintf(stderr,"%s, line %d: %s\n",source_file,line,message);
   exit(3);
 }
 // Immutable lists and joined strings live until the process exits.
@@ -50,6 +51,60 @@ static void *allocate(size_t bytes, int line) {
   block->prev=allocations;
   allocations=block;
   return block->data;
+}
+static int arg_count;
+static char **arg_values;
+static const char **all_args;
+static const char *argument(int64_t index,const char *fallback){
+  return index>=0 && index<arg_count?arg_values[index]:fallback;
+}
+static const char **arguments(int line){
+  if(!all_args && arg_count){
+    all_args=allocate(sizeof(*all_args)*(size_t)arg_count,line);
+    for(int i=0;i<arg_count;i++)all_args[i]=arg_values[i];
+  }
+  return all_args;
+}
+static int64_t line_count;
+static const char **line_values;
+static void read_lines(int line){
+  if(line_values)return;
+  char *buf=allocate(65537,line);
+  size_t size=0;
+  int ch;
+  while((ch=getchar())!=EOF){
+    if(size==65536 || ch==0)fault(line,"Expected up to 65,536 bytes of text without NUL bytes");
+    buf[size++]=(char)ch;
+  }
+  if(ferror(stdin))fault(line,"Cannot read standard input");
+  buf[size]=0;
+  size_t count=1;
+  for(size_t i=0;i<size;i++)if(buf[i]=='\n')count++;
+  line_values=allocate(count*sizeof(*line_values),line);
+  for(size_t start=0,i=0;i<=size;i++){
+    if(i<size && buf[i]!='\n')continue;
+    if(start<size){
+      if(i>start && buf[i-1]=='\r')buf[i-1]=0;
+      buf[i]=0;
+      line_values[line_count++]=buf+start;
+    }
+    start=i+1;
+  }
+}
+static int64_t parse_int(const char *s,int line){
+  const char *p=s;
+  if(*p=='+' || *p=='-')p++;
+  if(!*p)fault(line,"Expected a decimal integer");
+  for(;*p;p++)if(*p<'0'||*p>'9')fault(line,"Expected a decimal integer");
+  errno=0;
+  intmax_t v=strtoimax(s,NULL,10);
+  if(errno || v<INT64_MIN || v>INT64_MAX)fault(line,"Integer overflow");
+  return (int64_t)v;
+}
+static const char *decimal(int64_t n,int line){
+  char *s=allocate(22,line);
+  snprintf(s,22,"%" PRId64,n);
+  return s;
 }
 static int64_t text_len(const char *text,int units) {
   int64_t n=0;
@@ -91,7 +146,8 @@ function abort(message, loc) {
   throw Object.assign(new Error(message), { line: loc?.line, code: "E201" });
 }
 export function emitC(source, entry = "main") {
-  const { functions, enums } = prepare(source);
+  const { functions, enums, entry: resolveEntry } = prepare(source);
+  const entryName = resolveEntry(entry);
   // Generate inner types first so every union stores complete values.
   const types = new Map(),
     declarations = [];
@@ -168,7 +224,7 @@ export function emitC(source, entry = "main") {
     }
     return "(" + checks.join(" && ") + ")";
   }
-  const target = functions.get(entry);
+  const target = functions.get(entryName);
   if (!target) abort("Missing entry " + entry);
   if (
     entry !== "main" &&
@@ -220,7 +276,13 @@ export function emitC(source, entry = "main") {
       const subject = enums.has(t) ? v : v + ".tag";
       emit("switch(" + subject + "){");
       for (const [tag, payload] of variants(t, enums)) {
-        emit("case " + caseNumber(t, tag) + ': { fputs("' + tag + '",stdout);');
+        emit(
+          "case " +
+            caseNumber(t, tag) +
+            ': { fputs("' +
+            tag.split("::").at(-1) +
+            '",stdout);',
+        );
         if (payload) {
           emit("putchar('(');");
           display(payload, v + ".data.p_" + tag);
@@ -231,6 +293,12 @@ export function emitC(source, entry = "main") {
       emit("}");
     }
   }
+  const sourceName = (file) =>
+    '"' +
+    [...Buffer.from(file || "main.yavr")]
+      .map((x) => "\\" + x.toString(8).padStart(3, "0"))
+      .join("") +
+    '"';
   function expr(n) {
     const { op, loc, t } = n;
     if (n.tag) {
@@ -292,8 +360,40 @@ export function emitC(source, entry = "main") {
       return v;
     }
     if (n.builtin) {
+      if (n.builtin === "args") {
+        return temp(
+          t,
+          "(" +
+            ctype(t) +
+            "){.length=arg_count,.items=arguments(" +
+            loc.line +
+            ")}",
+        );
+      }
+      if (n.builtin === "lines") {
+        emit("read_lines(" + loc.line + ");");
+        return temp(
+          t,
+          "(" + ctype(t) + "){.length=line_count,.items=line_values}",
+        );
+      }
       const arg = n.args[0],
         v = expr(arg);
+      if (n.builtin === "arg") {
+        const fallback = n.args[1] ? expr(n.args[1]) : '""';
+        return temp("Text", "argument(" + v + "," + fallback + ")");
+      }
+      if (n.builtin === "int")
+        return temp("Int", "parse_int(" + v + "," + loc.line + ")");
+      if (n.builtin === "str") {
+        if (arg.t === "Text") return v;
+        return temp(
+          "Text",
+          arg.t === "Bool"
+            ? v + ' ? "true" : "false"'
+            : "decimal(" + v + "," + loc.line + ")",
+        );
+      }
       if (n.builtin === "len")
         return temp(
           "Int",
@@ -334,13 +434,16 @@ export function emitC(source, entry = "main") {
         emit("putchar(10);");
         return "0";
       }
-      return temp(
+      const result = temp(
         t,
         names.get(n.name) +
           "(depth + 1" +
           args.map((x) => ", " + x).join("") +
           ")",
       );
+      if (functions.get(n.name).loc.file !== loc.file)
+        emit("source_file=" + sourceName(loc.file) + ";");
+      return result;
     }
     if (n.name) return "v_" + n.name;
     if (typeof n.value === "string")
@@ -474,6 +577,7 @@ export function emitC(source, entry = "main") {
   for (const pair of functions) {
     const f = pair[1];
     emit(signature(pair) + " {");
+    emit("source_file=" + sourceName(f.loc.file) + ";");
     emit(
       "if(depth > 100) fault(" + f.loc.line + ',"Recursion limit exceeded");',
     );
@@ -482,15 +586,17 @@ export function emitC(source, entry = "main") {
     emit("}");
   }
   emit("int main(int argc,char **argv) {");
-  if (entry === "main") emit(names.get(entry) + "(1);");
-  else {
+  if (entry === "main") {
+    emit("arg_count=argc-1; arg_values=argv+1;");
+    emit(names.get(entryName) + "(1);");
+  } else {
     emit(
       "if(argc!=2) return 2; char *end; errno=0; intmax_t n=strtoimax(argv[1],&end,10);",
     );
     emit(
       "if(errno || *end || end==argv[1] || n>INT64_MAX || n<INT64_MIN) return 2;",
     );
-    const result = names.get(entry) + "(1,n)";
+    const result = names.get(entryName) + "(1,n)";
     if (target.result === "Int")
       emit('printf("%" PRId64 "\\n",' + result + ");");
     else if (target.result === "Bool")

@@ -1,0 +1,147 @@
+// One project loader is shared by the browser, the CLI and the C backend.
+// Only the host decides where files come from. Imports are sibling identifiers.
+const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);
+export function link(project, parse) {
+  const options = typeof project === "string" ? { source: project } : project;
+  const { source, file = "main.yavr", modules = {}, resolve } = options;
+  const loaded = new Map(),
+    stack = [];
+  let size = 0;
+  function load(filename, source, edge) {
+    const parent = edge?.owner;
+    function problem(message) {
+      parent.fail(message, edge.loc, "E107");
+    }
+    if (stack.includes(filename))
+      problem("Circular import: " + [...stack, filename].join(" → "));
+    if (loaded.has(filename)) return loaded.get(filename);
+    if (loaded.size >= 32) problem("A project can contain up to 32 files");
+    if (edge) {
+      try {
+        source = resolve
+          ? resolve(filename)
+          : Object.hasOwn(modules, filename)
+            ? modules[filename]
+            : undefined;
+      } catch (err) {
+        problem("Cannot open " + filename + ". " + err.message);
+      }
+      if (typeof source !== "string")
+        problem(
+          "Missing module " + filename + ". Put it beside the entry file.",
+        );
+    }
+    size += source.length;
+    if (size > 250000 && parent) problem("Project limit is 250,000 characters");
+    const unit = parse(source, filename);
+    unit.file = filename;
+    if (edge && unit.functions.has("main"))
+      unit.fail(
+        "Imported files can contain declarations and tests only. Move executable statements to the entry file.",
+        unit.functions.get("main").loc,
+        "E107",
+      );
+    loaded.set(filename, unit);
+    stack.push(filename);
+    const symbols = new Map();
+    for (const name of [...unit.functions.keys(), ...unit.enums.keys()]) {
+      const key =
+        !edge && (!unit.imports.length || name === "main")
+          ? name
+          : (edge ? filename.slice(0, -5) : "$entry") + "::" + name;
+      symbols.set(name, { key, kind: unit.enums.has(name) ? "enum" : "fn" });
+    }
+    unit.symbols = symbols;
+    for (const entry of unit.imports) {
+      const { module, names, loc } = entry;
+      const other = load(module + ".yavr", undefined, { owner: unit, loc });
+      for (const { name, alias, loc } of names) {
+        if (!other.exports.has(name))
+          unit.fail(
+            other.file +
+              " does not export " +
+              name +
+              ". Add pub before its declaration to share it.",
+            loc,
+            "E107",
+          );
+        if (symbols.has(alias) || fixed.has(alias))
+          unit.fail(
+            "The name " +
+              alias +
+              " is already in use. Import it with a different name using as.",
+            loc,
+            "E107",
+          );
+        symbols.set(alias, other.symbols.get(name));
+      }
+    }
+    stack.pop();
+    return unit;
+  }
+  const root = load(file, source);
+  const functions = new Map(),
+    enums = new Map(),
+    tests = new Map(),
+    scopes = new Map();
+  // Resolve only declarations, type references, tags and calls. Variable
+  // names, strings and comments never undergo textual substitution.
+  for (const unit of loaded.values()) {
+    const { symbols } = unit;
+    scopes.set(unit.file, symbols);
+    const resolve = (name, kind) =>
+      symbols.get(name)?.kind === kind ? symbols.get(name).key : name;
+    const type = (t) => t?.replace(/[A-Za-z_]\w*/g, (s) => resolve(s, "enum"));
+    const tag = (s) =>
+      s.replace(/^([A-Za-z_]\w*)\./, (_, name) => resolve(name, "enum") + ".");
+    function walk(n) {
+      if (!n) return;
+      if (n.args) {
+        if (n.name === "main" && unit !== root)
+          unit.fail(
+            "An imported module cannot call the entry file",
+            n.loc,
+            "E107",
+          );
+        n.name = resolve(n.name, "fn");
+        n.args.forEach(walk);
+      }
+      if (n.tag) n.tag = tag(n.tag);
+      if (n.list) n.list.forEach(walk);
+      for (const k of ["a", "b", "get", "index"]) if (n[k]) walk(n[k]);
+    }
+    function body(statements) {
+      for (const s of statements) {
+        if (s.type) s.type = type(s.type);
+        walk(s.x);
+        for (const k of ["body", "yes", "no"]) if (s[k]) body(s[k]);
+        for (const arm of s.arms || []) {
+          arm.tag = tag(arm.tag);
+          body(arm.body);
+        }
+      }
+    }
+    for (const [name, fn] of unit.functions) {
+      fn.params.forEach((p) => (p.type = type(p.type)));
+      fn.result = type(fn.result);
+      body(fn.body);
+      functions.set(symbols.get(name).key, fn);
+    }
+    for (const [name, values] of unit.enums)
+      enums.set(symbols.get(name).key, values.map(tag));
+    for (const [title, statements] of unit.tests) {
+      const label = unit === root ? title : unit.file + " / " + title;
+      if (tests.has(label))
+        unit.fail("Duplicate test " + label, statements[0]?.loc, "E101");
+      if (tests.size >= 200)
+        unit.fail("Project limit of 200 tests", statements[0]?.loc, "E107");
+      body(statements);
+      tests.set(label, statements);
+    }
+  }
+  const entry = (name) =>
+    root.symbols.get(name)?.kind === "fn"
+      ? root.symbols.get(name).key
+      : undefined;
+  return { functions, enums, tests, scopes, entry, fail: root.fail, options };
+}

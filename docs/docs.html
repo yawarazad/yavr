@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha4" />
+    <link rel="stylesheet" href="style.css?v=alpha5" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -144,7 +144,8 @@
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
           ><a href="#preview">Current limits</a><a href="#help">Contribute</a>
           <hr />
-          <a href="docs.html">Getting started</a><a href="match.html">Pattern matching</a
+          <a href="docs.html">Getting started</a><a href="projects.html">Projects and input</a
+          ><a href="match.html">Pattern matching</a
           ><a href="playground.html"
             >Open playground
             <svg
@@ -169,7 +170,7 @@
           <pre><code>print &quot;Hello, world!&quot;</code></pre>
           <p>
             You’ll see <code>Hello, world!</code>. The examples below work in the browser and on your
-            computer.
+            computer. Already comfortable with scripts? <a href="projects.html">Build a command-line tool</a>.
           </p>
           <h2 id="code">Use names and numbers</h2>
           <p>Write a name, an equals sign and a value. Use the same name again to update the value.</p>
@@ -305,9 +306,9 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
           </p>
           <h2 id="types">Add types when useful</h2>
           <p>
-            Each function has one consistent signature. YAVR infers it from the body and calls in the same
-            file. If the type is unclear, add a hint such as <code>fn echo(name: Text) = name</code>. An empty
-            list with no context needs a hint like <code>let names: List&lt;Text&gt; = []</code>.
+            Each function has one consistent signature. YAVR infers it from the body and calls across the
+            project. If the type is unclear, add a hint such as <code>fn echo(name: Text) = name</code>. An
+            empty list with no context needs a hint like <code>let names: List&lt;Text&gt; = []</code>.
           </p>
           <p>
             Use <code>let</code> for a name that cannot change. Bare assignments and <code>var</code> allow
@@ -325,14 +326,15 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
           <p>
             Read the line number and message first. <code>E101</code> points to a name, <code>E102</code> to a
             type, <code>E103</code> to an immutable value, <code>E104</code> to a match, <code>E105</code> to
-            console access and <code>E106</code> to a return path. Test failures exit with 1, rejected
-            programs with 2 and runtime faults with 3.
+            console access, <code>E106</code> to a return path and <code>E107</code> to imports. Test failures
+            exit with 1, rejected programs with 2 and runtime faults with 3.
           </p>
           <h2 id="preview">Current limits</h2>
           <p>
             YAVR is an alpha for trusted programs. Integers are signed 64-bit values. Integer division
             truncates toward zero. Text length counts Unicode code points. Lists have a single element type.
-            The language has no file or network operations yet.
+            You can <a href="projects.html">import local modules and read standard input</a>. General file
+            access and networking are still in development.
           </p>
           <p>
             Source files are limited to 50,000 UTF-16 code units. The interpreter allows 50,000 steps and
@@ -377,6 +379,6 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha4"></script>
+    <script src="ui.js?v=alpha5"></script>
   </body>
 </html>

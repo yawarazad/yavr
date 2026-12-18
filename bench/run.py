@@ -80,7 +80,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         temp=Path(d)
         files=[p for p in HERE.iterdir() if p.is_file() and p.suffix not in ('.md','.json')]
-        files+=[ROOT/x for x in ['yavr','package.json','native.mjs','docs/check.mjs','docs/infer.mjs','docs/yavr.mjs']]
+        files+=[ROOT/x for x in ['yavr','package.json','native.mjs','docs/check.mjs','docs/infer.mjs','docs/project.mjs','docs/yavr.mjs']]
         for p in files:
             dest=temp/(p.name if p.parent==HERE else p.relative_to(ROOT))
             dest.parent.mkdir(exist_ok=True)

@@ -48,4 +48,25 @@ export const examples = {
       'enum Direction { North, East, South, West }\n\nfn direction(degrees: Int) -> Result<Direction, Text>:\n    if degrees == 0:\n        return Ok(Direction.North)\n    if degrees == 90:\n        return Ok(Direction.East)\n    if degrees == 180:\n        return Ok(Direction.South)\n    if degrees == 270:\n        return Ok(Direction.West)\n    return Err("Unknown heading")\n\nfn describe(degrees):\n    match direction(degrees) {\n        Ok(d) => {\n            match d {\n                Direction.North => { return "N" },\n                Direction.East => { return "E" },\n                Direction.South => { return "S" },\n                Direction.West => { return "W" }\n            }\n        },\n        Err(reason) => { return reason }\n    }\n\nprint describe(90)\n\ntest "compass":\n    assert describe(0) == "N"\n    assert describe(90) == "E"\n    assert describe(180) == "S"\n    assert describe(270) == "W"\n    assert describe(45) == "Unknown heading"',
     mode: "run",
   },
+  welcome: {
+    source: 'from greetings import greet\n\nprint greet(arg(0, "world"))',
+    modules: {
+      "greetings.yavr":
+        'pub fn greet(name) = "Hello, " + name + "!"\n\ntest "greeting":\n    assert greet("Ada") == "Hello, Ada!"',
+    },
+    args: ["Ada"],
+    mode: "run",
+  },
+  numbers: {
+    source:
+      'total = 0\nfor value in args():\n    total += int(value)\n\nprint "Total", total',
+    args: ["10", "12", "20"],
+    mode: "run",
+  },
+  lines: {
+    source:
+      'count = 0\nfor line in lines():\n    if line != "":\n        count += 1\n        print str(count) + ". " + line',
+    input: "red\n\nblue\ngreen\n",
+    mode: "run",
+  },
 };

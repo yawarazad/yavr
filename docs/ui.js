@@ -40,6 +40,23 @@ const pages = [
     "docs.html#code",
     "variables, assignment, print, strings",
   ],
+  ["Start a project", "projects.html", "new, modules, files, starter, CLI"],
+  [
+    "Import a function",
+    "projects.html#modules",
+    "from, import, as, pub, enum, private, E107",
+  ],
+  [
+    "Command-line arguments",
+    "projects.html#arguments",
+    "args, arg, int, str, numbers",
+  ],
+  ["Read standard input", "projects.html#input", "lines, stdin, pipe, text"],
+  [
+    "Two-file playground",
+    "playground.html#welcome",
+    "modules, greeting, download",
+  ],
   ["Bindings and lists", "docs.html#values", "sum, len, cart, collections"],
   ["Functions", "docs.html#functions", "fn, double, parameters, returns"],
   [

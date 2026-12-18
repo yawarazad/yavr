@@ -69,31 +69,42 @@ test("every internal link, section, playground hash and page asset exists", () =
 
 test("playground uses the CLI examples verbatim and they run in their default modes", () => {
   const expected = {
-    hello:"Hello, world!",
+    hello: "Hello, world!",
     double: "1 doubled is 2\n2 doubled is 4\n3 doubled is 6",
-    greet:"Hello, Ada!\nHello, Sam!",
-    cart:"Items 3\nTotal 25",
-    light:"Day",
-    total:"60",
-    pages:"3",
-    theme:"Moon",
-    option:"apple\nEmpty",
-    compass:"E",
+    greet: "Hello, Ada!\nHello, Sam!",
+    cart: "Items 3\nTotal 25",
+    light: "Day",
+    total: "60",
+    pages: "3",
+    theme: "Moon",
+    option: "apple\nEmpty",
+    compass: "E",
+    welcome: "Hello, Ada!",
+    numbers: "Total 42",
+    lines: "1. red\n2. blue\n3. green",
   };
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(expected).sort());
   for (const [name, { source, mode }] of Object.entries(examples)) {
     assert.equal(
       source,
-      readFileSync("examples/" + name + ".yavr", "utf8").trimEnd(),
+      readFileSync(
+        "examples/" + (name === "welcome" ? "hello_app/main" : name) + ".yavr",
+        "utf8",
+      ).trimEnd(),
     );
-    assert.equal(execute(source, mode).trimEnd(), expected[name]);
+    for (const [path, text] of Object.entries(examples[name].modules || {}))
+      assert.equal(
+        text,
+        readFileSync("examples/hello_app/" + path, "utf8").trimEnd(),
+      );
+    assert.equal(execute(examples[name], mode).trimEnd(), expected[name]);
     for (const page of ["index.html", "playground.html"])
       assert.ok(pages.get(page).includes('value="' + name + '"'));
   }
 });
 
 test("benchmark table is available without script and matches the recorded trials", () => {
-  const { languages, trials, cases } = JSON.parse(read("alpha4.json"));
+  const { languages, trials, cases } = JSON.parse(read("alpha5.json"));
   const sheet = pages.get("benchmarks.html");
   const names = [...sheet.matchAll(/<summary>(.*?)<\/summary>/g)].map(
     (m) => m[1],
@@ -120,4 +131,30 @@ test("benchmark table is available without script and matches the recorded trial
       sheet.includes("<td>" + row.median_ms.bytes.toFixed(3) + "</td>"),
     );
   }
+});
+
+test("project downloads keep source bytes and reject paths", async () => {
+  const { projectZip } = await import("./docs/zip.mjs");
+  const src = 'print "Olá!"';
+  const bytes = new Uint8Array(
+    await projectZip(
+      new Map([
+        ["main.yavr", src],
+        ["tools.yavr", ""],
+      ]),
+    ).arrayBuffer(),
+  );
+  const view = new DataView(bytes.buffer);
+  const end = bytes.length - 22;
+  assert.equal(view.getUint32(end, true), 0x06054b50);
+  assert.equal(view.getUint16(end + 10, true), 2);
+  const directory = view.getUint32(end + 16, true);
+  assert.equal(view.getUint32(directory, true), 0x02014b50);
+  assert.equal(view.getUint32(0, true), 0x04034b50);
+  assert.equal(view.getUint32(14, true), view.getUint32(directory + 16, true));
+  assert.equal(
+    new TextDecoder().decode(bytes.slice(39, 39 + view.getUint32(18, true))),
+    src,
+  );
+  assert.throws(() => projectZip(new Map([["../example.yavr", ""]])));
 });

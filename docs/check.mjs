@@ -1,4 +1,4 @@
-import { inferSignatures } from "./infer.mjs?v=alpha4";
+import { inferSignatures } from "./infer.mjs?v=alpha5";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");
@@ -32,7 +32,7 @@ export function variants(t, enums) {
     ]);
   }
 }
-export function validate(functions, tests, fail, enums) {
+export function validate(functions, tests, fail, enums, scopes) {
   inferSignatures(functions, tests, fail, parameters);
   function declared(t, loc) {
     const args = parameters(t);
@@ -58,8 +58,7 @@ export function validate(functions, tests, fail, enums) {
   function bind(env, name, type, mutable, loc) {
     if (
       env.has(name) ||
-      functions.has(name) ||
-      enums.has(name) ||
+      scopes.get(loc.file)?.has(name) ||
       ["print", "range", "Some", "Ok", "Err"].includes(name)
     )
       fail("Duplicate name " + name, loc, "E101");
@@ -143,6 +142,44 @@ export function validate(functions, tests, fail, enums) {
             return "Unit";
           }
           const f = functions.get(name);
+          if (!f && ["args", "arg", "lines", "str", "int"].includes(name)) {
+            if (
+              ["args", "arg", "lines"].includes(name) &&
+              fn !== functions.get("main")
+            )
+              fail(
+                name +
+                  " is only available in the entry script. Pass the value into your function.",
+                loc,
+                "E105",
+              );
+            n.builtin = name;
+            if (name === "arg") {
+              if (n.args.length < 1 || n.args.length > 2)
+                fail(
+                  "arg expects an index and an optional fallback",
+                  loc,
+                  "E102",
+                );
+              expr(n.args[0], "Int");
+              if (n.args[1]) expr(n.args[1], "Text");
+              return "Text";
+            }
+            if (name === "args" || name === "lines") {
+              if (n.args.length)
+                fail(name + " takes no arguments", loc, "E102");
+              return "List<Text>";
+            }
+            if (n.args.length !== 1)
+              fail(name + " expects one argument", loc, "E102");
+            if (name === "int") {
+              expr(n.args[0], "Text");
+              return "Int";
+            }
+            if (!["Int", "Bool", "Text"].includes(expr(n.args[0])))
+              fail("str expects a number, a boolean or text", loc, "E102");
+            return "Text";
+          }
           if (!f && ["sum", "len"].includes(name)) {
             if (n.args.length !== 1)
               fail(name + " expects one argument", loc, "E102");

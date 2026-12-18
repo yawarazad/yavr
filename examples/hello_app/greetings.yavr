@@ -1,0 +1,4 @@
+pub fn greet(name) = "Hello, " + name + "!"
+
+test "greeting":
+    assert greet("Ada") == "Hello, Ada!"

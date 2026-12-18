@@ -1,5 +1,5 @@
-import { execute, compare, regression } from "./yavr.mjs?v=alpha4";
-import { examples } from "./examples.mjs?v=alpha4";
+import { execute, compare, regression } from "./yavr.mjs?v=alpha5";
+import { examples } from "./examples.mjs?v=alpha5";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -14,7 +14,7 @@ let current = names.includes(location.hash.slice(1))
   ? location.hash.slice(1)
   : select.value;
 const keywords = new Set(
-  "fn pub enum match let var if else uses return test assert for in and or not true false".split(
+  "from import as fn pub enum match let var if else uses return test assert for in and or not true false".split(
     " ",
   ),
 );
@@ -36,7 +36,19 @@ function paint() {
               ? "type"
               : /^[0-9]/.test(part)
                 ? "number"
-                : ["print", "main", "get", "range", "sum", "len"].includes(part)
+                : [
+                      "print",
+                      "main",
+                      "get",
+                      "range",
+                      "sum",
+                      "len",
+                      "str",
+                      "int",
+                      "arg",
+                      "args",
+                      "lines",
+                    ].includes(part)
                   ? "function"
                   : "";
     if (!cls) {
@@ -67,35 +79,169 @@ function show(text, state) {
     state === "pass" ? "Success" : state === "error" ? "Error" : "Ready";
   el("#status").dataset.state = state;
 }
+const entry = "main.yavr";
+const lab = !el("#compareBtn");
+const argsField = el("#arguments"),
+  inputField = el("#stdin");
+const newFile = el("#newFile"),
+  moduleName = el("#moduleName");
+const inputs = el("#inputs");
+let project;
+function ready() {
+  show("Run to see the result.", "ready");
+}
+function setActive(file) {
+  project.active = file;
+  editor.value = project.files.get(file);
+  editor.scrollTop = editor.scrollLeft = 0;
+  el("#files").hidden = !lab && project.files.size === 1;
+  el("#addFile").hidden = !lab || project.files.size >= 32;
+  el("#saveProject").hidden = !lab;
+  el("#tabs").replaceChildren(
+    ...Array.from(project.files.keys(), (name) => {
+      const btn = document.createElement("button");
+      btn.textContent = name;
+      btn.setAttribute("aria-pressed", String(name === file));
+      btn.onclick = () => {
+        setActive(name);
+        editor.focus();
+      };
+      return btn;
+    }),
+  );
+  const currentTab = el('#tabs [aria-pressed="true"]');
+  if (currentTab) el("#tabs").scrollLeft = currentTab.offsetLeft - 8;
+  paint();
+}
 function runCode() {
+  const { files } = project;
+  const args = argsField.value ? argsField.value.split("\n") : [];
+  if (args.at(-1) === "") args.pop();
+  const modules = Object.fromEntries(files);
+  delete modules[entry];
   try {
-    show(execute(editor.value, modes.value).trimEnd() || "Finished.", "pass");
+    const output = execute(
+      {
+        source: files.get(entry),
+        file: entry,
+        modules,
+        args,
+        input: inputField.value,
+      },
+      modes.value,
+    );
+    show(output.trimEnd() || "Finished.", "pass");
   } catch (e) {
+    if (e.file && files.has(e.file) && e.file !== project.active)
+      setActive(e.file);
+    const where = files.size > 1 && e.file ? e.file + " · " : "";
     show(
       e.code === "T001"
         ? e.message
-        : (e.code || "Error") + " · line " + (e.line || 1) + " · " + e.message,
+        : (e.code || "Error") +
+            " · " +
+            where +
+            "line " +
+            (e.line || 1) +
+            " · " +
+            e.message,
       "error",
     );
   }
 }
 function load(name, reset = false) {
-  if (!reset || name !== current)
-    drafts.set(current, { source: editor.value, mode: modes.value });
+  if (project)
+    Object.assign(project, {
+      mode: modes.value,
+      argsText: argsField.value,
+      input: inputField.value,
+      open: inputs.open,
+    });
   current = name;
-  if (reset) drafts.delete(name);
-  const { source, mode } = drafts.get(name) || examples[name];
+  if (reset || !drafts.has(name)) {
+    const {
+      source,
+      mode,
+      modules = {},
+      args = [],
+      input = "",
+    } = examples[name];
+    drafts.set(name, {
+      files: new Map([[entry, source], ...Object.entries(modules)]),
+      active: entry,
+      mode,
+      argsText: args.join("\n"),
+      input,
+      open: Boolean(args.length || input),
+    });
+  }
+  project = drafts.get(name);
   select.value = name;
-  editor.value = source;
-  modes.value = mode;
-  editor.scrollTop = editor.scrollLeft = 0;
-  paint();
+  for (const link of document.querySelectorAll(".labgrid aside a[href^='#']")) {
+    if (link.hash === "#" + name) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+  modes.value = project.mode;
+  argsField.value = project.argsText;
+  inputField.value = project.input;
+  inputs.hidden = !lab && !examples[name].args && !examples[name].input;
+  inputs.open = project.open;
+  newFile.hidden = true;
+  setActive(project.active);
   runCode();
 }
+el("#addFile").onclick = () => {
+  newFile.hidden = false;
+  moduleName.value = "";
+  moduleName.setCustomValidity("");
+  moduleName.focus();
+};
+el("#cancelFile").onclick = () => {
+  newFile.hidden = true;
+  el("#addFile").focus();
+};
+moduleName.oninput = () => moduleName.setCustomValidity("");
+moduleName.onkeydown = (e) => {
+  if (e.key === "Escape") el("#cancelFile").click();
+};
+newFile.onsubmit = (e) => {
+  e.preventDefault();
+  const file = moduleName.value + ".yavr";
+  if (project.files.has(file)) {
+    moduleName.setCustomValidity("That file already exists.");
+    moduleName.reportValidity();
+    return;
+  }
+  project.files.set(file, "");
+  newFile.hidden = true;
+  setActive(file);
+  editor.focus();
+  ready();
+};
+el("#saveProject").onclick = async () => {
+  try {
+    const { files } = project,
+      name = current;
+    const multi = files.size > 1;
+    const data = multi
+      ? (await import("./zip.mjs?v=alpha5")).projectZip(files)
+      : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(data);
+    a.download = name + (multi ? ".zip" : ".yavr");
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) {
+    show("Could not download this project. " + e.message, "error");
+  }
+};
+argsField.oninput = inputField.oninput = ready;
 editor.onscroll = scroll;
 editor.oninput = () => {
+  project.files.set(project.active, editor.value);
+  if (/\b(arg|args|lines)\s*\(/.test(editor.value)) inputs.hidden = false;
   paint();
-  show("Run to see the result.", "ready");
+  ready();
 };
 editor.onkeydown = (e) => {
   if (

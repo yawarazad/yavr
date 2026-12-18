@@ -105,6 +105,17 @@ export function inferSignatures(functions, tests, fail, parameters) {
         if (name === "Err") return ["Result", fresh(), args[0] ?? fresh()];
         const target = signatures.get(name);
         if (!target) {
+          if (name === "args" || name === "lines") return ["List", "Text"];
+          if (name === "arg") {
+            if (args[0]) join(args[0], "Int", loc);
+            if (args[1]) join(args[1], "Text", loc);
+            return "Text";
+          }
+          if (name === "int") {
+            if (args[0]) join(args[0], "Text", loc);
+            return "Int";
+          }
+          if (name === "str") return "Text";
           if (name === "range") {
             if (args.length) join(args[0], "Int", loc);
             return ["List", "Int"];

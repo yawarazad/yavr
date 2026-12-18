@@ -1,11 +1,11 @@
 # Contributing to YAVR
 
-Start with a short .yavr program, the command, expected output and actual output. Include the Node version. Avoid private data. For a patch, add a regression in preview.test.mjs and run node --test. Keep docs and examples in sync. Describe any change to semantics, effects, dependencies or performance. Distinguish a proposed rule from behavior already shipped.
+Start with a short .yavr program, the command, expected output and actual output. Include the Node version. Avoid private data. For a patch, add a regression in the relevant test file and run node --test. Keep docs and examples in sync. Describe any change to semantics, effects, dependencies or performance. Distinguish a proposed rule from behavior already shipped.
 
 For performance work include the baseline, inputs, versions, hardware, correctness checks and raw measurements. Report regressions alongside wins.
 
 ## Run a review
 
-Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter, type inference and comparison tool live under docs/ so that the browser and command line share one implementation. Native lowering is in native.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Keep docs/examples.mjs and examples/ in sync. The site tests check example output, local links, page metadata and the benchmark summary.
+Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter, type inference and comparison tool live under docs/ so that the browser and command line share one implementation. Native lowering is in native.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Use projects.test.mjs for imports, input and cross-file behavior. Keep docs/examples.mjs and examples/ in sync. The site tests check example output, local links, page metadata and the benchmark summary.
 
 Submit a minimal change against main. Please explain what you tested and where the behavior differs from the design draft. The docs directory is public. Never commit credentials, sensitive records or personal test data. For a benchmark contribution follow bench/README.md. Keep the historical data intact.

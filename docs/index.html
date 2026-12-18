@@ -20,13 +20,13 @@
       property="og:description"
       content="Try YAVR, a general-purpose, open-source programming language by Yawar Azad. Start with one line, test changes and compile a native program."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha4" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha5" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha4" />
+    <link rel="stylesheet" href="style.css?v=alpha5" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.4"
+          "version": "0.1.0-alpha.5"
         }
       }
     </script>
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.4</span> What’s new
+              ><span>v0.1.0-alpha.5</span> What’s new
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -201,6 +201,9 @@
                     <option value="theme">theme.yavr</option>
                     <option value="option">option.yavr</option>
                     <option value="compass">compass.yavr</option>
+                    <option value="welcome">welcome</option>
+                    <option value="numbers">numbers.yavr</option>
+                    <option value="lines">lines.yavr</option>
                   </select>
                 </div>
                 <button data-copy="program" aria-label="Copy code" title="Copy code">
@@ -244,6 +247,28 @@
                   Run
                 </button>
               </div>
+              <div id="files" hidden>
+                <div id="tabs" role="group" aria-label="Project files"></div>
+                <button id="addFile" title="New module">+ File</button
+                ><button id="saveProject" title="Download source code">Download</button>
+              </div>
+              <form id="newFile" hidden>
+                <label
+                  ><input
+                    type="text"
+                    id="moduleName"
+                    placeholder="tools"
+                    aria-label="Module name"
+                    required
+                    pattern="[A-Za-z_][A-Za-z_0-9]*"
+                    title="Start with a letter or underscore. Use only letters, digits and underscores."
+                    maxlength="64"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                  />.yavr</label
+                ><button type="submit">Create</button><button type="button" id="cancelFile">Cancel</button>
+              </form>
               <div class="source">
                 <div class="rail"><pre id="gutter" aria-hidden="true"></pre></div>
                 <div class="sheet">
@@ -265,6 +290,33 @@ for n in [1, 2, 3]:
                   >
                 </div>
               </div>
+              <details id="inputs" hidden>
+                <summary>Program input</summary>
+                <div>
+                  <label
+                    >Arguments <span>One per line</span
+                    ><textarea
+                      id="arguments"
+                      rows="3"
+                      maxlength="65536"
+                      spellcheck="false"
+                      autocapitalize="off"
+                      placeholder="Ada"
+                    ></textarea>
+                  </label>
+                  <label
+                    >Standard input <span>Read with lines()</span
+                    ><textarea
+                      id="stdin"
+                      rows="3"
+                      maxlength="65536"
+                      spellcheck="false"
+                      autocapitalize="off"
+                      placeholder="Paste text here"
+                    ></textarea>
+                  </label>
+                </div>
+              </details>
               <div class="console">
                 <div class="statusbar">
                   <label
@@ -313,7 +365,7 @@ for n in [1, 2, 3]:
       </div>
       <section class="wrap paths">
         <h2 class="sr">Explore YAVR</h2>
-        <a class="route" href="playground.html"
+        <a class="route" href="projects.html"
           ><div class="pic">
             <svg
               aria-hidden="true"
@@ -328,9 +380,9 @@ for n in [1, 2, 3]:
             </svg>
           </div>
           <h3>Start with one line</h3>
-          <p>Print a message, loop over a list or write a function. Try ten examples in the browser.</p>
+          <p>Read arguments, filter lines of text and share a function between files.</p>
           <span
-            >Open the playground
+            >Build a small tool
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -545,7 +597,7 @@ fn pages(items) = items / 10 + 1</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha4"></script>
-    <script type="module" src="play.mjs?v=alpha4"></script>
+    <script src="ui.js?v=alpha5"></script>
+    <script type="module" src="play.mjs?v=alpha5"></script>
   </body>
 </html>
