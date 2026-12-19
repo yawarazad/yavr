@@ -120,6 +120,8 @@ const pages = [
     "playground.html#welcome",
     "modules, greeting, download",
   ],
+  ["Records and fields", "docs.html#records", "record, type, named fields, item, receipt"],
+  ["Print a receipt", "playground.html#receipt", "record, list, receipt, items, subtotal, field"],
   ["Bindings and lists", "docs.html#values", "sum, len, cart, collections"],
   ["Functions", "docs.html#functions", "fn, double, parameters, returns"],
   [

@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha8" />
+    <link rel="stylesheet" href="style.css?v=alpha9" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -192,7 +192,7 @@ greetings.yavr
           <pre><code>node yavr inspect examples/hello_app/main.yavr --json</code></pre>
           <p>
             Schema 1 includes <code>entry</code> and <code>files</code>. Each file describes its imports,
-            functions, enums and tests. This is the entry for <code>greet</code> from the example.
+            functions, enums, records and tests. This is the entry for <code>greet</code> from the example.
           </p>
           <pre><code>{
   &quot;name&quot;: &quot;greet&quot;,
@@ -216,6 +216,12 @@ greetings.yavr
             their module name.
           </p>
           <a href="playground.html?mode=inspect-json#welcome">View and copy the complete JSON →</a>
+          <p>
+            In Alpha 9, each file also has a <code>records</code> array. Each record includes a name,
+            visibility, position and ordered <code>fields</code>. Read each field’s <code>name</code>,
+            <code>type</code>, <code>line</code> and <code>column</code>. Treat the array as empty on
+            older versions that omit it. <a href="playground.html?mode=inspect-json#receipt">Inspect a receipt →</a>
+          </p>
           <h2 id="check">Check a proposed edit</h2>
           <p>
             Start with a small change, such as making the greeting uppercase. Ask your assistant to update the
@@ -370,7 +376,7 @@ fn pages(items) = items / 10 + 1</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha8"></script>
-    <script type="module" src="review.mjs?v=alpha8"></script>
+    <script src="ui.js?v=alpha9"></script>
+    <script type="module" src="review.mjs?v=alpha9"></script>
   </body>
 </html>

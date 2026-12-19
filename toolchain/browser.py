@@ -3,6 +3,7 @@ Requires Playwright for Python and Chromium. Serve only the checked-in docs on l
 """
 import argparse
 import ctypes as c
+import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -58,7 +59,41 @@ def native(cli, folder):
     return answers
 
 
-def browser_check(browser, url, folder, answers):
+def check_records(page, url, cli, folder):
+    source = ROOT / "examples/receipt.yavr"
+    receipt = folder / "receipt"
+    subprocess.run([cli, "build", source, "-o", receipt], check=True, timeout=30)
+    expected = "Tea 50\nToast 30\nTotal 80"
+    for command in ([cli, source], [receipt]):
+        assert subprocess.check_output(command, text=True, timeout=5).strip() == expected
+    page.goto(url + "playground.html#receipt")
+    page.wait_for_selector('#output[data-state="pass"]')
+    editor, output = page.locator("#program"), page.locator("#output")
+    assert editor.input_value() == source.read_text().rstrip()
+    assert output.inner_text() == expected
+    for mode in ("test", "inspect-json", "check"):
+        page.locator("#mode").select_option(mode)
+        page.locator("#run").click()
+        if mode == "test":
+            assert output.inner_text() == "PASS two teas"
+        elif mode == "inspect-json":
+            info = json.loads(output.inner_text())["files"][0]
+            assert info["records"][0]["fields"][1]["name"] == "price"
+            assert info["functions"][0]["parameters"] == [{"name": "item", "type": "Item"}]
+        else:
+            assert output.inner_text() == "OK"
+    editor.fill(editor.input_value().replace("item.price", "item.prcie"))
+    page.locator("#run").click()
+    assert "line 7, column 26" in output.inner_text() and "prcie" in output.inner_text()
+    page.locator("#reset").click()
+    assert output.inner_text() == expected
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 850})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("Receipt verified in the browser, standalone CLI and native program, including editor diagnostics.")
+
+
+def browser_check(browser, url, folder, answers, cli):
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -103,6 +138,7 @@ def browser_check(browser, url, folder, answers):
         with page.expect_download() as download:
             page.locator("#wasm").click()
         assert download.value.path().read_bytes() == (folder / (name + ".wasm")).read_bytes()
+    check_records(page, url, cli, folder)
     assert not errors, errors
     print(f"Chromium {browser.version} and native Linux agree on {len(results):,} outputs.")
     print("Checked 4,608 taps, 9 levels, 13,130 bills, both downloads and 3 viewport sizes.")
@@ -123,7 +159,7 @@ def main():
             Thread(target=site.serve_forever, daemon=True).start()
             try:
                 browser = pw.chromium.launch(executable_path=opts.chromium, args=opts.flag)
-                browser_check(browser, f"http://127.0.0.1:{site.server_port}/", folder, answers)
+                browser_check(browser, f"http://127.0.0.1:{site.server_port}/", folder, answers, opts.binary.resolve())
                 browser.close()
             finally:
                 site.shutdown()

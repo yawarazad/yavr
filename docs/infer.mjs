@@ -1,7 +1,7 @@
-import { textFunctions } from "./standard.mjs?v=alpha8";
+import { textFunctions } from "./standard.mjs?v=alpha9";
 // Infer missing parts of a function signature from its body and call sites.
 // Each function has one signature. validate() checks the full tree afterwards.
-export function inferSignatures(functions, tests, fail, parameters) {
+export function inferSignatures(functions, tests, fail, parameters, rules) {
   if (
     ![...functions.values()].some(
       (f) => !f.result || f.params.some((p) => !p.type),
@@ -9,6 +9,7 @@ export function inferSignatures(functions, tests, fail, parameters) {
   )
     return;
   const fresh = () => ({ link: null });
+  const reads = [];
   const variable = (t) => typeof t === "object" && !Array.isArray(t);
   function resolve(t) {
     let root = t;
@@ -37,6 +38,10 @@ export function inferSignatures(functions, tests, fail, parameters) {
       if (contains(b, a))
         fail("A value cannot contain its own type", loc, "E102");
       a.link = b;
+      if (a.pending) {
+        for (const read of a.pending) reads.push(read);
+        delete a.pending;
+      }
     } else if (Array.isArray(a) && Array.isArray(b) && a[0] === b[0]) {
       for (let i = 1; i < a.length; i++) join(a[i], b[i], loc);
     }
@@ -82,6 +87,17 @@ export function inferSignatures(functions, tests, fail, parameters) {
         return { bigint: "Int", string: "Text", boolean: "Bool" }[
           typeof n.value
         ];
+      if (n.record) {
+        const record = rules.constructorFields(n);
+        for (const field of n.fields)
+          join(expr(field.x), term(record.fields[field.slot].type), field.loc);
+        return n.record;
+      }
+      if (n.field) {
+        const result = fresh();
+        reads.push({ base: expr(n.base), result, n });
+        return result;
+      }
       if (n.tag)
         return n.tag === "None" ? ["Option", fresh()] : n.tag.split(".")[0];
       if (n.list) {
@@ -235,6 +251,16 @@ export function inferSignatures(functions, tests, fail, parameters) {
     if (!sig.returns) join(sig.out, "Unit", f.loc);
   }
   for (const body of tests.values()) scan(body, new Map(), {}, { out: "Unit" });
+  // A call site or a later field read may first establish a receiver's type.
+  // Wake reads when that variable is bound, without guessing by field name.
+  for (const read of reads) {
+    const type = resolve(read.base);
+    if (variable(type)) (type.pending ??= []).push(read);
+    else {
+      const { field, loc } = read.n;
+      join(read.result, term(rules.member(type, field, loc).type), loc);
+    }
+  }
   for (const t of plus) if (variable(resolve(t))) join(t, "Int");
   const queue = [...functions.values()].filter((f) => f.consoleWrite);
   for (const f of queue)

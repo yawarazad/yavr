@@ -1,9 +1,9 @@
-import { textFunctions } from "./docs/standard.mjs?v=alpha8";
+import { textFunctions } from "./docs/standard.mjs?v=alpha9";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha8";
-import { portable } from "./docs/portable.mjs?v=alpha8";
-import { prepare } from "./docs/yavr.mjs?v=alpha8";
+import { variants } from "./docs/check.mjs?v=alpha9";
+import { portable } from "./docs/portable.mjs?v=alpha9";
+import { prepare } from "./docs/yavr.mjs?v=alpha9";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -338,7 +338,7 @@ export function emitC(source, entry = "main", library = false) {
   return emitCheckedC(program, entry, library ? portable(program) : undefined);
 }
 export function emitCheckedC(program, entry, exports) {
-  const { enums, entry: resolveEntry, command } = program;
+  const { enums, records, entry: resolveEntry, command } = program;
   const library = !!exports;
   const functions = library ? exports.selected : program.functions;
   const entryName = resolveEntry(entry);
@@ -349,6 +349,17 @@ export function emitCheckedC(program, entry, exports) {
     if (t === "Text") return "const char*";
     if (["Int", "Bool", "Unit"].includes(t) || enums.has(t)) return "int64_t";
     if (types.has(t)) return types.get(t);
+    if (records.has(t)) {
+      const fields = records
+        .get(t)
+        .fields.map((field) => ctype(field.type) + " m" + field.slot + ";");
+      const name = "Y" + types.size;
+      types.set(t, name);
+      declarations.push(
+        "typedef struct { " + fields.join(" ") + " } " + name + ";",
+      );
+      return name;
+    }
     if (t.startsWith("List<")) {
       const item = ctype(t.slice(5, -1));
       const name = "Y" + types.size;
@@ -378,6 +389,14 @@ export function emitCheckedC(program, entry, exports) {
     [...variants(type, enums).keys()].indexOf(tag);
   const listEquality = new Set();
   function equal(t, a, b) {
+    if (records.has(t)) {
+      const tests = records
+        .get(t)
+        .fields.map(({ type, slot }) =>
+          equal(type, a + ".m" + slot, b + ".m" + slot),
+        );
+      return "(" + tests.join(" && ") + ")";
+    }
     if (t.startsWith("List<")) {
       const type = ctype(t),
         fn = "eq_" + type;
@@ -451,7 +470,15 @@ export function emitCheckedC(program, entry, exports) {
     if (t === "Text") emit("fputs(" + v + ",stdout);");
     else if (t === "Bool") emit("fputs(" + v + ' ? "true" : "false",stdout);');
     else if (t === "Int") emit('printf("%" PRId64,(int64_t)(' + v + "));");
-    else if (t.startsWith("List<")) {
+    else if (records.has(t)) {
+      const record = records.get(t);
+      emit('fputs("' + record.name + '(",stdout);');
+      for (const { name, type, slot } of record.fields) {
+        emit('fputs("' + (slot ? ", " : "") + name + ': ",stdout);');
+        display(type, v + ".m" + slot);
+      }
+      emit("putchar(')');");
+    } else if (t.startsWith("List<")) {
       const i = "i" + uid++;
       emit(
         "putchar('['); for(int64_t " +
@@ -501,6 +528,12 @@ export function emitCheckedC(program, entry, exports) {
         "values[" + n.inputIndex + "]." + (n.t === "Text" ? "text" : "number")
       );
     const { op, loc, t } = n;
+    if (n.record) {
+      // Emit calls in source order. C initializer order alone cannot guarantee it.
+      const fields = n.fields.map(({ slot, x }) => ".m" + slot + "=" + expr(x));
+      return temp(t, "(" + ctype(t) + "){" + fields.join(",") + "}");
+    }
+    if (n.field) return expr(n.base) + ".m" + n.slot;
     if (n.tag) {
       const id = caseNumber(t, n.tag);
       if (enums.has(t)) return String(id);

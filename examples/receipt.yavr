@@ -1,0 +1,23 @@
+record Item {
+    name: Text,
+    price: Int,
+    count: Int
+}
+
+fn subtotal(item) = item.price * item.count
+
+cart = [
+    Item(name: "Tea", price: 25, count: 2),
+    Item(name: "Toast", price: 30, count: 1)
+]
+
+total = 0
+for item in cart:
+    print item.name, subtotal(item)
+    total += subtotal(item)
+print "Total", total
+
+test "two teas":
+    order = Item(name: "Tea",
+                 price: 25, count: 2)
+    assert subtotal(order) == 50

@@ -44,12 +44,21 @@ export function link(project, parse) {
     loaded.set(filename, unit);
     stack.push(filename);
     const symbols = new Map();
-    for (const name of [...unit.functions.keys(), ...unit.enums.keys()]) {
+    for (const name of [
+      ...unit.functions.keys(),
+      ...unit.enums.keys(),
+      ...unit.records.keys(),
+    ]) {
       const key =
         !edge && (!unit.imports.length || name === "main")
           ? name
           : (edge ? filename.slice(0, -5) : "$entry") + "::" + name;
-      symbols.set(name, { key, kind: unit.enums.has(name) ? "enum" : "fn" });
+      const kind = unit.enums.has(name)
+        ? "enum"
+        : unit.records.has(name)
+          ? "record"
+          : "fn";
+      symbols.set(name, { key, kind });
     }
     unit.symbols = symbols;
     for (const entry of unit.imports) {
@@ -82,6 +91,7 @@ export function link(project, parse) {
   const root = load(file, source);
   const functions = new Map(),
     enums = new Map(),
+    records = new Map(),
     tests = new Map(),
     scopes = new Map();
   // Resolve only declarations, type references, tags and calls. Variable
@@ -91,12 +101,41 @@ export function link(project, parse) {
     scopes.set(unit.file, symbols);
     const resolve = (name, kind) =>
       symbols.get(name)?.kind === kind ? symbols.get(name).key : name;
-    const type = (t) => t?.replace(/[A-Za-z_]\w*/g, (s) => resolve(s, "enum"));
+    const type = (t) =>
+      t?.replace(/[A-Za-z_]\w*/g, (s) => {
+        const symbol = symbols.get(s);
+        return symbol?.kind === "enum" || symbol?.kind === "record"
+          ? symbol.key
+          : s;
+      });
     const tag = (s) =>
       s.replace(/^([A-Za-z_]\w*)\./, (_, name) => resolve(name, "enum") + ".");
     function walk(n) {
       if (!n) return;
+      // Only the declaration in scope distinguishes Color.Red from item.price.
+      if (
+        n.field &&
+        n.base.name &&
+        !n.base.args &&
+        symbols.get(n.base.name)?.kind === "enum"
+      ) {
+        n.tag = n.base.name + "." + n.field;
+        delete n.base;
+        delete n.field;
+      }
+      if (n.record) {
+        if (symbols.get(n.record)?.kind !== "record")
+          unit.fail("Unknown record " + n.record, n.loc, "E102");
+        n.record = resolve(n.record, "record");
+        for (const field of n.fields) walk(field.x);
+      }
       if (n.args) {
+        if (symbols.get(n.name)?.kind === "record")
+          unit.fail(
+            "Supply every field of " + n.name + " by name",
+            n.loc,
+            "E102",
+          );
         if (n.name === "main" && unit !== root)
           unit.fail(
             "An imported module cannot call the entry file",
@@ -108,7 +147,7 @@ export function link(project, parse) {
       }
       if (n.tag) n.tag = tag(n.tag);
       if (n.list) n.list.forEach(walk);
-      for (const k of ["a", "b", "get", "index"]) if (n[k]) walk(n[k]);
+      for (const k of ["a", "b", "get", "index", "base"]) if (n[k]) walk(n[k]);
     }
     function body(statements) {
       for (const s of statements) {
@@ -129,6 +168,10 @@ export function link(project, parse) {
     }
     for (const [name, values] of unit.enums)
       enums.set(symbols.get(name).key, values.map(tag));
+    for (const [name, record] of unit.records) {
+      for (const field of record.fields) field.type = type(field.type);
+      records.set(symbols.get(name).key, record);
+    }
     for (const [title, statements] of unit.tests) {
       const label = unit === root ? title : unit.file + " / " + title;
       if (tests.has(label))
@@ -146,6 +189,7 @@ export function link(project, parse) {
   return {
     functions,
     enums,
+    records,
     tests,
     scopes,
     units: loaded,
@@ -184,6 +228,16 @@ export function describeProject(units) {
       public: unit.exports.has(name),
       cases: tags.map((t) => t.slice(name.length + 1)),
     })),
+    records: [...unit.records].map(([name, record]) => ({
+      name,
+      ...position(record.loc),
+      public: unit.exports.has(name),
+      fields: record.fields.map((field) => ({
+        name: field.name,
+        type: typeName(field.type),
+        ...position(field.loc),
+      })),
+    })),
     tests: [...unit.testLocations].map(([name, loc]) => ({
       name,
       ...position(loc),
@@ -194,7 +248,14 @@ export function describeProject(units) {
 
 export function formatProject(info) {
   const result = [];
-  for (const { file, imports, functions, enums, tests } of info.files) {
+  for (const {
+    file,
+    imports,
+    functions,
+    enums,
+    records,
+    tests,
+  } of info.files) {
     result.push(file);
     for (const item of imports)
       result.push(
@@ -217,6 +278,18 @@ export function formatProject(info) {
           e.cases.join(", ") +
           " }",
       );
+    for (const r of records) {
+      const fields = r.fields.map((f) => f.name + ": " + f.type).join(", ");
+      result.push(
+        "  " +
+          (r.public ? "pub " : "") +
+          "record " +
+          r.name +
+          " { " +
+          fields +
+          " }",
+      );
+    }
     for (const f of functions) {
       const args = f.parameters.map((p) => p.name + ": " + p.type).join(", ");
       result.push(

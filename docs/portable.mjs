@@ -47,6 +47,8 @@ export function portable(program) {
       if (
         !["Int", "Bool"].includes(n.t) ||
         n.builtin ||
+        n.record ||
+        n.field ||
         n.tag ||
         n.get ||
         n.list

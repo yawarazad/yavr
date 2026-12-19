@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.8 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.9 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -16,17 +16,18 @@ test "extra spaces":
 - Indent each block after a colon. A line starting with # is a comment.
 - Assign with name = value. Use += or -= to update it. Variables keep their type. Use let name = value for an immutable binding.
 - Types are inferred. Annotate parameters when ambiguous, as in fn echo(s: Text) = s. Each function has one signature.
+- Define record Item { name: Text, price: Int }. Construct Item(name: "Tea", price: 25) with every field exactly once. Read item.price. A parameter with no call site needs a type, as in fn price(item: Item) = item.price. Replace the whole value to change it. Share the declaration with pub record.
 - Use print "Hello", name for space-separated output. Join strings with +. Use str(value) to convert an integer or boolean to text.
 - Use if, else if, else, for item in items, for i in range(n), while, break, continue and return. Conditions must be boolean. Use and, or and not.
 - Integers are signed 64-bit. Division truncates toward zero. Text is Unicode. Lists hold one element type. Use len(items), sum(numbers), or items.get(i) for an Option.
 - Use trim, words, lower, upper, split, join, replace, contains, starts_with and ends_with. Case conversion and whitespace classification are ASCII. parse_int returns Option<Int>. int rejects invalid input.
 - Put program statements at the top level or define main. Only the entry script or main can call args(), arg(0, "default") and lines(). Pass data into helpers.
 - Use from greetings import greet to import pub fn greet(name) = "Hello, " + name from greetings.yavr in the same directory. Modules have declarations, imports and tests.
-- Tests use assert and cannot print. Avoid unimplemented features such as general file and network access, records, floating point or external packages.
+- Tests use assert and cannot print. Avoid unimplemented features such as general file and network access, maps, floating point or external packages.
 
 ## Portable functions and command inputs
 
-- To export functions, use a module with pub fn declarations and no main or top-level script. Use Int parameters, Int or Bool results, scalar expressions, if, while and for in range. Private helpers are allowed. No recursion, lists, text or I/O in exported code. Tests may use the full language.
+- To export functions, use a module with pub fn declarations and no main or top-level script. Use Int parameters, Int or Bool results, scalar expressions, if, while and for in range. Private helpers are allowed. No recursion, records, lists, text or I/O in exported code. Tests may use the full language.
 - Build with yavr build math.yavr --target wasm -o math.wasm or --target lib -o math.so on Linux. Generate C/C++ declarations with --target header -o math.h (YAVR_SCALAR_ABI 1). A WebAssembly caller passes signed 64-bit arguments as BigInt. Check E202 for unsupported code.
 - For commands, put input name on its own line before script statements for a required text argument. Use input times = 1 or input loud = false for --times and --loud. Put required inputs first. Use inspect FILE --json to read the optional inputs schema without running code.
 - Desktop UI, game libraries, networking and native mobile packaging remain planned. A browser example uses host JavaScript for its controls.
@@ -35,7 +36,7 @@ test "extra spaces":
 
 Use the standalone Linux command (replace node yavr below with yavr) or run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
 
-- node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, tests and source locations without executing code.
+- node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
 - node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers.
 - node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
 - node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable on Linux with GCC or Clang.
@@ -51,6 +52,7 @@ Use the standalone Linux command (replace node yavr below with yavr) or run from
 - [Testing native and WebAssembly together](https://yawarazad.github.io/yavr/verification.html)
 - [Standalone and web builds](https://yawarazad.github.io/yavr/platforms.html)
 - [Learn YAVR](https://yawarazad.github.io/yavr/docs.html)
+- [Records and fields](https://yawarazad.github.io/yavr/docs.html#records)
 - [Text and loops](https://yawarazad.github.io/yavr/text.html)
 - [Modules and input](https://yawarazad.github.io/yavr/projects.html)
 - [Enums, Option and Result](https://yawarazad.github.io/yavr/match.html)

@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha8" />
+    <link rel="stylesheet" href="style.css?v=alpha9" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.8"
+          "version": "0.1.0-alpha.9"
         }
       }
     </script>
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.8</span> What’s new
+              ><span>v0.1.0-alpha.9</span> New in YAVR
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -193,6 +193,7 @@
                     <option value="double" selected>double.yavr</option>
                     <option value="greet">greet.yavr</option>
                     <option value="cart">cart.yavr</option>
+                    <option value="receipt">receipt.yavr</option>
                     <option value="light">light.yavr</option>
                     <option value="total">total.yavr</option>
                     <option value="pages">pages.yavr</option>
@@ -385,11 +386,12 @@ for n in [1, 2, 3]:
       </div>
       <section class="wrap showcase" aria-labelledby="proof-title">
         <div class="proof-text">
-          <div class="kicker">Built with YAVR &nbsp; / &nbsp; Alpha 8</div>
+          <div class="kicker">Built with YAVR &nbsp; / &nbsp; Alpha 9</div>
           <h2 id="proof-title">One set of rules.<br />Two ways to run it.</h2>
           <p>Play Signal in your browser. Every move runs a YAVR function compiled to WebAssembly. The same function builds into a native Linux library.</p>
           <a class="proof-link" href="lab.html">See the game and its code <span aria-hidden="true">→</span></a>
           <a class="proof-link" href="lab.html#split">Try a bill splitter <span aria-hidden="true">→</span></a>
+          <a class="proof-link" href="verification.html">Test both targets <span aria-hidden="true">→</span></a>
         </div>
         <div class="sample-game">
           <div class="mini-board" role="group" aria-label="Signal light puzzle" id="mini-board"></div>
@@ -407,8 +409,8 @@ for n in [1, 2, 3]:
         <h2>Write it once. Check it everywhere.</h2>
         <p>Our goal is one simple language for web apps, games, desktop, mobile, servers and everyday scripts. Keep your functions and tests when you move between them.</p>
         <div class="stage-grid">
-          <a href="platforms.html"><small>Available in Alpha 8</small><h3>Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. Try the standalone Linux tool.</p><b>Build your first module →</b></a>
-          <a href="verification.html"><small>New in Alpha 8</small><h3>One test, two targets</h3><p>Check the same calculation on Linux and WebAssembly. If the answers differ, replay the exact call that failed.</p><b>Try the test command →</b></a>
+          <a href="platforms.html"><small>Available now</small><h3>Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. Try the standalone Linux tool.</p><b>Build your first module →</b></a>
+          <a href="playground.html#receipt"><small>New in Alpha 9</small><h3>Records and fields</h3><p>Keep a name, price and quantity together. Edit a cart, calculate each subtotal and run the receipt test.</p><b>Try the receipt →</b></a>
           <a href="roadmap.html#phase4"><small>Planned</small><h3>Apps, games and services</h3><p>Follow the plans for storage, networking, graphics, sound, accessible controls and mobile packaging.</p><b>Explore all phases →</b></a>
         </div>
       </div></section>
@@ -635,8 +637,8 @@ Hello, Ada!</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha8"></script>
-    <script type="module" src="play.mjs?v=alpha8"></script>
-    <script type="module" src="signal.mjs?v=alpha8"></script>
+    <script src="ui.js?v=alpha9"></script>
+    <script type="module" src="play.mjs?v=alpha9"></script>
+    <script type="module" src="signal.mjs?v=alpha9"></script>
   </body>
 </html>

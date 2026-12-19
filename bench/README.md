@@ -37,3 +37,23 @@ Check the TOOLS mapping in run.py for exact executable names. Use the version co
 ## Historical data
 
 The [alpha 5 run](../docs/alpha5.json) used a different processor. Treat each run independently. The archived [alpha 2](../docs/results.json) and [alpha 3](../docs/alpha3.json) datasets used a different fourth task. Compare only equivalent workloads and pay attention to compiler versions, host load and variation between runs. The byte filter first appears in [alpha 4](../docs/alpha4.json).
+
+## Record layout check
+
+Alpha 9 emits C structs by value. In this check a [record](records/record/main.yavr) and [two variables](records/scalar/main.yavr) both track a counter and the sum of its previous values. They take the iteration count at runtime. Both sources use the same basename and line numbers for checked arithmetic so embedded fault locations agree.
+
+From the repository root after building the standalone CLI, run the following on Linux.
+
+```sh
+result=$(mktemp -d)
+.build/yavr build bench/records/record/main.yavr -o "$result/record"
+.build/yavr build bench/records/scalar/main.yavr -o "$result/scalar"
+"$result/record" 2000000
+"$result/scalar" 2000000
+sha256sum "$result/record" "$result/scalar"
+cmp "$result/record" "$result/scalar"
+```
+
+Both runs must print `2000000 1999999000000`. For a nonnegative count *n* the second value is *n(n−1)/2*. The [regression test](../records.test.mjs) also checks the generated function for arena allocations.
+
+On 19 December 2026, the Alpha 9 Linux x86-64 CLI on Debian 13 with GCC 14.2.0 (`-std=c11 -O3`) produced two byte-identical 16,432-byte executables. Both had SHA-256 `60b97c2b780c86bfe5086ee2c9dab0d9d3990d8520515f9f77a1090003835837`. This comparison covers one two-integer loop. Other compiler versions, targets or layouts can produce different bytes. The check makes no timing claim about records containing lists or text.

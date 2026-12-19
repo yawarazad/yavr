@@ -39,6 +39,19 @@ def check(binary):
         assert run("test", "-", data='test "no":\n    assert false', status=1)
         assert run("examples.yavr", status=2)
         assert run(ROOT / "examples/lines.yavr", data="red\nblue\n") == "1. red\n2. blue\n"
+        receipt = ROOT / "examples/receipt.yavr"
+        expected = "Tea 50\nToast 30\nTotal 80\n"
+        assert run(receipt) == expected
+        assert run("test", receipt) == "PASS two teas\n"
+        info = json.loads(run("inspect", receipt, "--json"))["files"][0]
+        assert info["records"][0]["fields"][1] == {
+            "name": "price", "type": "Int", "line": 3, "column": 5}
+        assert info["functions"][0]["parameters"] == [{"name": "item", "type": "Item"}]
+        mistake = receipt.read_text().replace("item.price", "item.prcie")
+        problem = json.loads(run("check", "-", "--json", data=mistake, status=2))
+        assert (problem["code"], problem["line"], problem["column"]) == ("E102", 7, 26)
+        run("build", receipt, "-o", "receipt", cc=True)
+        assert subprocess.check_output([root / "receipt"], env={"PATH": ""}, text=True) == expected
         repeat = ROOT / "examples/commands/repeat.yavr"
         assert run(repeat, "Kai", "--times", "2", "--loud") == "KAI\nKAI\n"
         schema = json.loads(run(repeat, "--schema"))

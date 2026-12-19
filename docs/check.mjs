@@ -1,5 +1,6 @@
-import { textFunctions } from "./standard.mjs?v=alpha8";
-import { inferSignatures } from "./infer.mjs?v=alpha8";
+import { textFunctions } from "./standard.mjs?v=alpha9";
+import { inferSignatures } from "./infer.mjs?v=alpha9";
+import { recordRules } from "./records.mjs?v=alpha9";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
 const isList = (t) => t?.startsWith("List<");
@@ -33,14 +34,19 @@ export function variants(t, enums) {
     ]);
   }
 }
-export function validate(functions, tests, fail, enums, scopes) {
-  inferSignatures(functions, tests, fail, parameters);
+export function validate(functions, tests, fail, enums, scopes, records) {
   function declared(t, loc) {
     const args = parameters(t);
     if (args.length) args.forEach((arg) => declared(arg, loc));
-    else if (!enums.has(t) && !["Int", "Bool", "Text", "Unit"].includes(t))
+    else if (
+      !records.has(t) &&
+      !enums.has(t) &&
+      !["Int", "Bool", "Text", "Unit"].includes(t)
+    )
       fail("Unknown type " + t, loc, "E102");
   }
+  const rules = recordRules(records, parameters, declared, fail);
+  inferSignatures(functions, tests, fail, parameters, rules);
   function needsContext(n) {
     return (
       n.tag === "None" ||
@@ -49,11 +55,15 @@ export function validate(functions, tests, fail, enums, scopes) {
     );
   }
 
-  if (!functions.size && !tests.size && !enums.size)
+  if (!functions.size && !tests.size && !enums.size && !records.size)
     fail('Try a first line like print "Hello, world!"');
-  function requireType(got, want, loc) {
+  function requireType(got, want, loc, field) {
     if (want && got !== want)
-      fail("Expected " + want + ", found " + got, loc, "E102");
+      fail(
+        "Expected " + want + (field ? " for " + field : "") + ", found " + got,
+        loc,
+        "E102",
+      );
     return got;
   }
   function bind(env, name, type, mutable, loc) {
@@ -71,13 +81,24 @@ export function validate(functions, tests, fail, enums, scopes) {
       if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
       return env.get(name);
     }
-    function expr(n, want) {
+    function expr(n, want, field) {
       const { loc, name, op } = n;
       function infer() {
         if ("value" in n) {
           if (typeof n.value === "bigint" && n.value >= high)
             fail("Integer literal outside signed 64-bit range", loc, "E102");
           return prim[typeof n.value];
+        }
+        if (n.record) {
+          const record = rules.constructorFields(n);
+          for (const { name, slot, x } of n.fields)
+            expr(x, record.fields[slot].type, record.name + "." + name);
+          return n.record;
+        }
+        if (n.field) {
+          const field = rules.member(expr(n.base), n.field, loc);
+          n.slot = field.slot;
+          return field.type;
         }
         if (n.tag) {
           if (n.tag === "None") {
@@ -248,7 +269,7 @@ export function validate(functions, tests, fail, enums, scopes) {
         expr(n.b, "Int");
         return ["<", "<=", ">", ">="].includes(op) ? "Bool" : "Int";
       }
-      return (n.t = requireType(infer(), want, loc));
+      return (n.t = requireType(infer(), want, loc, field));
     }
     let returns = false;
     for (const s of body) {

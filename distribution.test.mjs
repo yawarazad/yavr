@@ -68,6 +68,7 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "Wasm3-LICENSE.txt": "toolchain/Wasm3-LICENSE.txt",
     "README.txt": "toolchain/README.txt",
     "repeat.yavr": "examples/commands/repeat.yavr",
+    "receipt.yavr": "examples/receipt.yavr",
     "hello.yavr": "examples/hello.yavr",
     "signal.yavr": "examples/portable/signal.yavr",
     "split.yavr": "examples/portable/split.yavr",

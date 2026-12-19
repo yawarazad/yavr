@@ -30,6 +30,10 @@ export const examples = {
       'fn greet(name):\n    print "Hello, " + name + "!"\n\ngreet("Ada")\ngreet("Sam")',
     mode: "run",
   },
+  receipt: {
+    source: "record Item {\n    name: Text,\n    price: Int,\n    count: Int\n}\n\nfn subtotal(item) = item.price * item.count\n\ncart = [\n    Item(name: \"Tea\", price: 25, count: 2),\n    Item(name: \"Toast\", price: 30, count: 1)\n]\n\ntotal = 0\nfor item in cart:\n    print item.name, subtotal(item)\n    total += subtotal(item)\nprint \"Total\", total\n\ntest \"two teas\":\n    order = Item(name: \"Tea\",\n                 price: 25, count: 2)\n    assert subtotal(order) == 50",
+    mode: "run",
+  },
   cart: {
     source:
       'prices = [12, 5, 8]\nprint "Items", len(prices)\nprint "Total", sum(prices)',

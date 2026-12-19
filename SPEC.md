@@ -1,8 +1,8 @@
 # YAVR language specification
 
-**0.1.0-alpha.8 · 19 December 2026 · Experimental**
+**0.1.0-alpha.9 · 19 December 2026 · Experimental**
 
-This document describes the behaviour implemented in Alpha 8. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
+This document describes the behaviour implemented in Alpha 9. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
 [Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
@@ -43,9 +43,35 @@ test "half a cent rounds up":
 | `List<T>` | An ordered list of one element type. A literal such as `[2, 3]` fixes its element type. Give empty lists a type when context is insufficient. |
 | `Option<T>` | Either `Some(value)` or `None`. A missing value needs a known element type. |
 | `Result<T,E>` | Either `Ok(value)` or `Err(error)`. Use a result annotation when the other case cannot be inferred. |
+| Named record | A value with distinct typed fields. Field access, equality and printing use the declaration. |
 | Named enum | A finite set of distinct, unparameterized cases declared with `enum Light { Red, Green }` and constructed with `Light.Red`. |
 
 A function has one static signature in the linked project. Arguments, operations and return expressions constrain inference before execution. Annotate a parameter or result if its type is ambiguous. There is no implicit conversion between numbers, text and booleans. Functions cannot be overloaded.
+
+### 3.1 Records
+
+```yavr
+record Item { name: Text, price: Int, count: Int }
+
+fn subtotal(item) = item.price * item.count
+
+tea = Item(name: "Tea", price: 25, count: 2)
+print tea.name, subtotal(tea)
+```
+
+The program prints `Tea 50`. The call fixes the parameter type as `Item`, and its two numeric fields give `subtotal` an `Int` result. For an uncalled function, write `fn subtotal(item: Item) = item.price * item.count`. Field names alone never select a record type.
+
+- Declare at least one field. Each field has a name and an explicit type. Records are nominal. Two declarations define distinct types, even with identical fields. Imports and aliases preserve identity. Use `pub record` to share a type and its constructor. All fields of a value are readable.
+- Supply every field by name exactly once. Initializers run once from left to right in the written order. Labels determine where the values go. A field type supplies context for `[]`, `None`, `Ok` and `Err`. Constructors have no defaults or positional form.
+- A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. A list field supports `order.items.get(0)`. The method form `.get(i)` applies to lists. A field called `get` is read without parentheses.
+- Fields are immutable. A mutable binding can receive a new value of the same record type. Existing copies retain their values. Equality compares each field using its own equality rule. Printing uses the original type name and declaration order, as in `Item(name: Tea, price: 25, count: 2)`. This display form is for people and does not quote strings.
+- Records may contain other records, enums, lists, options and results. Reject `Unit` at any depth and cycles even through a container. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. List length does not affect this count.
+- Duplicate field names produce `E101`. Unknown, missing or mistyped fields produce `E102`. For example, `tea.prcie` points to `prcie`, and `price: false` points to `false`. Assigning to a field produces `E103`.
+- Native programs store records by value. Record construction itself requires no arena allocation. Operations in an initializer, such as list creation, still follow the normal allocation rules. The layout is internal and has no foreign calling convention.
+
+**Migrating from Alpha 8** · Existing variables and functions named `record` remain valid. The word introduces a declaration when followed by a type name at the top level. Editors reading inspection schema 1 should tolerate a new `records` array and treat a missing array from older versions as empty.
+
+[Full receipt example](examples/receipt.yavr) · [Conformance cases](records.test.mjs) · [Native layout check](bench/README.md#record-layout-check)
 
 ## 4. Evaluation and control flow
 
@@ -85,7 +111,7 @@ print first(["lake"])
 
 ## 6. Modules, effects and tests
 
-`from math import double as twice` resolves the public declaration `double` in the sibling file `math.yavr`. Use `pub` before a function or enum to share it. Declarations are private by default. Each module is linked once. Resolve imports before executing top-level code. Missing files, cycles, inaccessible names, ambiguous aliases and executable statements in imported modules are errors. Imports by path and remote package resolution are outside this version.
+`from math import double as twice` resolves the public declaration `double` in the sibling file `math.yavr`. Use `pub` before a function, enum or record to share it. Declarations are private by default. Each module is linked once. Resolve imports before executing top-level code. Missing files, cycles, inaccessible names, ambiguous aliases and executable statements in imported modules are errors. Imports by path and remote package resolution are outside this version.
 
 `print` writes values separated by one space and a trailing newline. The call form `print(value)` also works. The checker infers console access for functions with inferred returns. A function with an explicit result type must declare `uses {ConsoleWrite}` to print or call a printing function. Only a main function or entry script can read arguments or standard input. Pass those values to helpers.
 
@@ -141,7 +167,7 @@ Output paths must be new. The native executable and library are generated throug
 The two library targets accept the same restricted call graph. The entry file is a declaration-only module with at least one public function. Its public functions are the exports. Other modules' exports and private helpers stay private. Only functions reachable from exports must meet the following restrictions. The whole project still has to pass ordinary type checking.
 
 - Each function accepts zero to 64 `Int` parameters and returns `Int` or `Bool`. The body is pure and uses scalar locals, expressions, calls, conditionals, `while`, `for` over `range`, `break`, `continue` and returns.
-- No recursion or call paths deeper than 100 functions. No collections, text, I/O, match or application runtime built-ins in the reachable graph.
+- No recursion or call paths deeper than 100 functions. No records, field reads, collections, text, I/O, match or application runtime built-ins in the reachable graph.
 - Both interfaces use signed 64-bit values, including 0 for false and 1 for true. Callers must supply values within range. External inputs must be validated by the host. There is no execution step limit for compiled functions.
 - WebAssembly exports retain YAVR names, take `i64` arguments and return `i64`. JavaScript callers use `BigInt`. Arithmetic failures trap. The generated module imports nothing.
 - Linux exports use the prefix `yavr_`. In C, `pub fn tip(bill, percent)` becomes `int32_t yavr_tip(int64_t, int64_t, int64_t *)`. The last argument must point to writable storage. Success writes the value and returns 0. Arithmetic faults return 1 without modifying the output. A null pointer returns 2. The generated header defines `YAVR_SCALAR_ABI` as 1. This version covers only these value types and status codes. The caller owns the result storage. No strings, collections or pointers to YAVR objects cross the interface.
@@ -156,7 +182,7 @@ The [test protocol](spec/cross-target-tests.md) defines the JSON report, exact i
 
 ## 10. Diagnostics and limits
 
-Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums and tests. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
+Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums, records and tests. Each record includes its name, visibility, declaration position and an ordered array of fields. Each field has a name, type, line and column. A module qualifier identifies types from a sibling file. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
 
 | CLI exit | Meaning |
 | --- | --- |

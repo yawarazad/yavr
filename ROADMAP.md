@@ -11,7 +11,7 @@
 | 0 · Language foundations | Complete through Alpha 6 | One checked language works in a browser, in a terminal and as a Linux executable. |
 | 1 · Standalone tools | Linux x86-64 verified | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
-| 3 · Everyday programs | Planned | Build a long-running, multi-package application with files, data and networking. |
+| 3 · Everyday programs | In progress · Records verified | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
@@ -52,7 +52,9 @@ The [packaged CLI test](toolchain/test_targets.py) reproduces a deliberately wro
 
 ## Phase 3 · Everyday programs
 
-- [ ] Specify records, maps, decimal and floating-point behaviour, generics and recoverable errors with runnable examples and migration notes.
+- [x] Specify [records](SPEC.md#31-records). Construct and read named fields, infer signatures from calls, reject missing and mistyped fields with locations, inspect declarations and run a [receipt](examples/receipt.yavr) in the playground, CLI and native Linux executable. See [tests](records.test.mjs) and [migration notes](SPEC.md#31-records).
+- [ ] Specify and implement maps, including key types, missing keys, duplicate keys, iteration order and updates.
+- [ ] Specify decimal and floating-point behaviour, generics and recoverable errors with runnable examples and migration notes.
 - [ ] Replace the process-lifetime allocation limit for long-running workloads. Define ownership at external library boundaries and test cancellation and resource cleanup.
 - [ ] Add filesystem paths, files, JSON, time, HTTP, concurrency and explicit access to platform capabilities.
 - [ ] Publish reproducible dependency resolution with a lockfile, local packages, offline builds and a documented foreign function interface.
@@ -89,10 +91,18 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
+**Alpha 9 · 19 December 2026** · The first Phase 3 milestone is verified. Run `./yavr receipt.yavr`, `./yavr test receipt.yavr` and `./yavr inspect receipt.yavr --json` in the [Linux download](https://yawarazad.github.io/yavr/platforms.html#install). Build with `./yavr build receipt.yavr -o receipt`. The browser, CLI and native executable all print `Tea 50`, `Toast 30` and `Total 80`. The checker reports a misspelled `item.prcie` at line 7, column 26. [Try the receipt](https://yawarazad.github.io/yavr/playground.html#receipt)
+
+**Checks** · On Debian 13 x86-64 with GCC 14.2.0 and Node.js 24.24.0, `node --test` passed all 235 tests with no skips. This includes 33 record tests in `node --test records.test.mjs`. A clean offline rebuild reproduced the executable and compressed download byte for byte. Run `python3 toolchain/check.py` for the standalone CLI. The [browser check](toolchain/browser.py) with Chromium 158 also confirmed the original 95,082 scalar outputs. A [two-million-update loop](bench/README.md#record-layout-check) compiled to identical Linux binaries with a two-integer record and with separate variables. Native text and list allocations still live until exit. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-9-checks)
+
+**Next implementation** · Start maps with a word-frequency example. Define text keys, value inference, duplicate keys, update semantics, absent-key handling through `Option` and deterministic iteration. Check Unicode keys, type errors, inspection and native equivalence. Keep records and maps outside portable exports until layout, ownership and lifetime rules pass their own tests.
+
+## Earlier checkpoints
+
 **Alpha 8 · 19 December 2026** · On Linux x86-64, run `./yavr doctor --verify` in the extracted folder with GCC or Clang available, then `./yavr test split.yavr --targets native,wasm`. The bill splitter checks three exported calls on each target. The puzzle checks six. A separate Chromium 158 run agreed with native Linux on 95,082 outputs. [Commands, data and timings](https://yawarazad.github.io/yavr/verification.html)
 
 **Release checks** · A clean Debian 13 x86-64 checkout with GCC 14.2.0 and the pinned archives reproduced the executable and compressed download byte for byte. The clean build took 22.43 seconds and the next unchanged build took 0.24 seconds in one local run. `node --test` passed 202 tests with no skips on Node.js 24.24.0. See [how to reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-8-checks).
 
-**Next implementation** · Start Phase 3 with records. Define named fields and type inference, read fields in a small program, reject unknown and mistyped fields with source locations, and exercise the interpreter, native program builder and inspection output. Keep portable exports restricted until the data layout and lifetime rules are tested.
+## Release policy
 
 Each release should update this file, the [public roadmap](https://yawarazad.github.io/yavr/roadmap.html), the specification and the release notes in the same change. Include the commands and environment used for newly checked items. An item without a demonstrated result stays open.

@@ -77,6 +77,7 @@ test("playground uses the CLI examples verbatim and they run in their default mo
     hello: "Hello, world!",
     double: "1 doubled is 2\n2 doubled is 4\n3 doubled is 6",
     greet: "Hello, Ada!\nHello, Sam!",
+    receipt: "Tea 50\nToast 30\nTotal 80",
     cart: "Items 3\nTotal 25",
     light: "Day",
     total: "60",
@@ -229,6 +230,6 @@ test("current specification examples execute or pass their named tests", () => {
         /^test "/m.test(source) ? "test" : "run",
       ).trimEnd(),
     ),
-    ["Hello, world!", "PASS half a cent rounds up", "12", "lake", "Ada"],
+    ["Hello, world!", "PASS half a cent rounds up", "Tea 50", "12", "lake", "Ada"],
   );
 });

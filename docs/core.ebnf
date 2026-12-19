@@ -3,7 +3,9 @@ item = import | declaration | input | statement
 input = "input" ID [ "=" ( TEXT | [ "-" ] INT | "false" ) ]
 import = "from" ID "import" imported { "," imported }
 imported = ID [ "as" ID ]
-declaration = [ "pub" ] ( function | enumeration ) | "test" TEXT block
+declaration = [ "pub" ] ( function | enumeration | record ) | "test" TEXT block
+record = "record" ID "{" field { "," field } "}"
+field = ID ":" type
 enumeration = "enum" ID "{" ID { "," ID } "}"
 function = "fn" ID "(" [ param { "," param } ] ")" [ "->" type ] [ effects ] ( block | "=" expr )
 param = ID [ ":" type ]
@@ -27,8 +29,10 @@ conjunction = comparison { "and" comparison }
 comparison = sum [ ( "==" | "!=" | "<=" | ">=" | "<" | ">" ) sum ]
 sum = product { ( "+" | "-" ) product }
 product = unary { ( "*" | "/" | "%" ) unary }
-unary = ( "-" | "not" ) unary | atom
-atom = call | variant | ID | INT | TEXT | "true" | "false" | "None" | list | "(" expr ")"
-variant = ID "." ID
-call = ID [ "." ID ] "(" [ expr { "," expr } ] ")"
+unary = ( "-" | "not" ) unary | atom { suffix }
+atom = call | constructor | ID | INT | TEXT | "true" | "false" | "None" | list | "(" expr ")"
+suffix = "." ID | "." "get" "(" expr ")"
+constructor = ID "(" initializer { "," initializer } ")"
+initializer = ID ":" expr
+call = ID "(" [ expr { "," expr } ] ")"
 list = "[" [ expr { "," expr } ] "]"

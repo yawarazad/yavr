@@ -7,7 +7,18 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 8 is available.** Run scripts in your browser or on Linux. Compile a Linux executable or share a calculation between a web page and a native app. [One test command](https://yawarazad.github.io/yavr/verification.html) now checks the public calls in your tests on both compiled targets. If a result differs, YAVR shows the input, line and result from each target and gives you a command to replay it.
+**Alpha 9 adds records.** Give related values a name and type, then use them in lists, functions and tests. The checker catches misspelled fields and wrong values before the program runs. [Print a receipt in the browser](https://yawarazad.github.io/yavr/playground.html#receipt) or build the same program for Linux.
+
+```yavr
+record Item { name: Text, price: Int, count: Int }
+
+fn subtotal(item) = item.price * item.count
+
+tea = Item(name: "Tea", price: 25, count: 2)
+print tea.name, subtotal(tea)
+```
+
+This prints `Tea 50`. YAVR infers `subtotal(item: Item) -> Int` from the call and the field types. [Learn about records](https://yawarazad.github.io/yavr/docs.html#records) · [Inspect the example as JSON](https://yawarazad.github.io/yavr/playground.html?mode=inspect-json#receipt)
 
 ## See it working
 
@@ -34,20 +45,22 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.8](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.9](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.8-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.8-linux-x86_64
+tar -xf yavr-0.1.0-alpha.9-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.9-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr receipt.yavr
+./yavr test receipt.yavr
 ./yavr test signal.yavr
 ./yavr build split.yavr --target wasm
 ```
 
-The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0. No separate Node.js or Python installation is needed. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32+. Native compilation and cross-target checks require GCC or Clang as `cc` or via `CC`. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
+The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0. No separate Node.js or Python installation is needed. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.29+. Native compilation and cross-target checks require GCC or Clang as `cc` or via `CC`. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
 
 ### One test, two compiled targets
 
@@ -75,6 +88,7 @@ In the extracted directory, create a two-file program. Build a native executable
 
 | Build or learn | Start here |
 | --- | --- |
+| Structured data | [Records and fields](https://yawarazad.github.io/yavr/docs.html#records) · [Receipt source](examples/receipt.yavr) |
 | A quick script | [Lists, functions and loops](https://yawarazad.github.io/yavr/docs.html) · [Text processing](https://yawarazad.github.io/yavr/text.html) |
 | A command-line tool | [Typed inputs, generated help and JSON Schema](https://yawarazad.github.io/yavr/platforms.html#inputs) |
 | A multi-file project | [Public functions, imports and tests](https://yawarazad.github.io/yavr/projects.html) |
@@ -83,7 +97,7 @@ In the extracted directory, create a two-file program. Build a native executable
 
 ## For editors and AI assistants
 
-Use compiler facts to guide edits. Inspect a project for imports, inferred types, inputs, tests and source locations without running the program. Then check the change and run its tests. No model, account or hosted service is required.
+Use compiler facts to guide edits. Inspect a project for imports, inferred types, record fields, inputs, tests and source locations without running the program. Then check the change and run its tests. No model, account or hosted service is required.
 
 ```sh
 ./yavr inspect welcome/main.yavr --json
@@ -95,18 +109,20 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
-**Phase 2 has passed its checks for integer functions on Linux and WebAssembly.** The next language work is records and structured data. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
+**Phase 3 is underway.** Records work in the browser interpreter, the standalone Linux CLI and native programs. Maps are next. WebAssembly and Linux library exports remain scalar. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
 
 | Area | What works today | Next milestone |
 | --- | --- | --- |
-| Language | Inferred types, functions, modules, lists, matching, loops and tests | Records, maps, more numeric types and packages |
+| Language | Inferred types, records, functions, modules, lists, matching, loops and tests | Maps, more numeric types and packages |
 | Toolchain | Standalone Linux x86-64 CLI, browser playground and source launcher | Broader installation coverage and editor support |
 | Web and native | Shared scalar functions, generated C/C++ headers and test replay | Safe text and collection exchange |
 | Apps and games | Working examples with host-provided controls | Graphics, audio, networking, native UI and mobile builds |
 
 Use trusted code. Native programs retain temporary allocations until exit with a 64 MiB cap. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
 
-[Alpha 8 CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) compare the two Linux downloads. Across five short commands, median wall time fell 44–64% on the test machine. These figures include startup and say little about long-running applications.
+In the [Alpha 9 record check](bench/README.md#record-layout-check), GCC 14.2.0 generated identical Linux executables for a loop written with a two-integer record and the same loop written with two integer variables. The result covers this example and build configuration.
+
+[Alpha 8 CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) compare the Alpha 7 and Alpha 8 Linux downloads. Across five short commands, median wall time fell 44–64% on the test machine. These figures include startup and say little about long-running applications.
 
 The [benchmark report](https://yawarazad.github.io/yavr/benchmarks.html) covers **Alpha 6** across 20 implementations and four short workloads. It includes startup and excludes compilation. See the [methodology](bench/README.md) and [raw timings](docs/alpha6.json).
 

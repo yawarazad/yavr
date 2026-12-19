@@ -18,6 +18,13 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+## Reproducing the Alpha 9 checks
+
+1. Run `node --test records.test.mjs` for construction, inference, module identity, errors, source locations, equality, generated C and the portable boundary. Run `node --test` for all regressions and the packaged download.
+2. Run `python3 toolchain/build.py` followed by `python3 toolchain/check.py`. The latter checks the receipt, its inferred signature, the location of a deliberate typo and a native build. For a second clean build, use the same pinned sources, compiler and linker, run `python3 toolchain/package.py` in the second checkout and compare both binaries and both archives with `cmp`.
+3. With Python Playwright installed, run `python3 toolchain/browser.py --chromium /path/to/chromium`. It compares the receipt across the browser, packaged frontend and native executable. It also checks the two portable demos.
+4. Reproduce the [record layout check](bench/README.md#record-layout-check). Byte identity depends on the compiler and linker. Every toolchain must produce the expected numerical results.
+
 ## Reproducing the Alpha 8 checks
 
 - Run `node --test cross.test.mjs targets.test.mjs distribution.test.mjs` for both command implementations, the examples and a deliberately faulty compiler fixture. The packaged CLI runs without Node.js or Python on its PATH.

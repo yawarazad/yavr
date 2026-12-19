@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha8" />
+    <link rel="stylesheet" href="style.css?v=alpha9" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,25 +147,27 @@
           </p>
           <h2 id="install">Linux x86-64</h2>
           <p>
-            Alpha 8 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
-            later and libstdc++ with GLIBCXX_3.4.32 or later. On older systems,
+            Alpha 9 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
+            later and libstdc++ with GLIBCXX_3.4.29 or later. On older systems,
             <a href="#source">build locally</a>.
           </p>
           <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz"
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz"
               >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+            ><a download href="downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
           </div>
           <p>
             Save both downloads in a fresh directory. In that directory, check the archive before extracting
             it. Continue if the check prints <code>OK</code>.
           </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.8-linux-x86_64.tar.xz.sha256</pre>
+          <pre>sha256sum -c yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256</pre>
           <pre>
-tar -xf yavr-0.1.0-alpha.8-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.8-linux-x86_64
+tar -xf yavr-0.1.0-alpha.9-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.9-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr receipt.yavr
+./yavr test receipt.yavr
 ./yavr test signal.yavr</pre
           >
           <p>
@@ -173,6 +175,13 @@ cd yavr-0.1.0-alpha.8-linux-x86_64
             shell, run <code>export PATH="$PWD:$PATH"</code> here. Removing the folder removes the
             installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
           </p>
+          <p>
+            The <a href="docs.html#records">receipt example</a> prints <code>Tea 50</code>,
+            <code>Toast 30</code> and <code>Total 80</code>. Inspect its fields or compile it with a C compiler installed.
+          </p>
+          <pre>./yavr inspect receipt.yavr --json
+./yavr build receipt.yavr -o receipt
+./receipt</pre>
           <h2 id="verify">Check both targets</h2>
           <p>
             With a C compiler installed, check that YAVR can compile and run a small program. Then test
@@ -284,7 +293,7 @@ cc client.c ./split.so -o client
             private helpers follow the same rules. Tests stay outside the library.
           </p>
           <p>
-            Text, lists, recursion, input and output are outside this subset. Unsupported code produces
+            Records, text, lists, recursion, input and output are outside this subset. Unsupported code produces
             <code>E202</code>. Arithmetic errors trap in WebAssembly. The library interfaces have no step
             budget. Validate inputs, keep loops bounded and use trusted source. These targets share logic.
             Interfaces and event handling still need host code.
@@ -337,6 +346,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha8"></script>
+    <script src="ui.js?v=alpha9"></script>
   </body>
 </html>

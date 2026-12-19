@@ -1,0 +1,7 @@
+# Two independent integers
+x = 0
+y = 0
+for i in range(int(arg(0))):
+    y += x
+    x += 1
+print x, y

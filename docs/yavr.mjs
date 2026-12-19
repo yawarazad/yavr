@@ -1,13 +1,19 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha8";
-import { textFunctions, textOperation } from "./standard.mjs?v=alpha8";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha8";
-import { validate } from "./check.mjs?v=alpha8";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha9";
+import { textFunctions, textOperation } from "./standard.mjs?v=alpha9";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha9";
+import { validate } from "./check.mjs?v=alpha9";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
 );
 const min = -(1n << 63n),
   max = ~min;
+const primitiveKinds = new Map([
+  ["Int", "bigint"],
+  ["Text", "string"],
+  ["Bool", "boolean"],
+  ["Unit", "undefined"],
+]);
 const reserved = new Set(
   "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Bool Text Unit List Option Result".split(
     " ",
@@ -21,6 +27,7 @@ function parse(source, file) {
   const tokens = [],
     functions = new Map(),
     enums = new Map(),
+    records = new Map(),
     tests = new Map();
   if (source.includes("\0") || /\r(?!\n)/.test(source))
     throw Object.assign(new Error("Invalid control character"), {
@@ -108,14 +115,27 @@ function parse(source, file) {
       }
       return a;
     }
+    if (peek() === "-" || peek() === "not")
+      return { unary: pop(), a: expr(rank), loc };
+    let base = atom(loc);
+    while (eat(".")) {
+      const member = tokens[at],
+        field = id();
+      if (field === "get" && eat("(")) {
+        const index = expr();
+        need(")");
+        base = { get: base, index, loc };
+      } else base = { base, field, loc: member };
+    }
+    return base;
+  }
+  function atom(loc) {
     if (eat("(")) {
       const a = expr();
       need(")");
       return a;
     }
     if (eat("[")) return { list: seq("]", () => expr()), loc };
-    if (peek() === "-" || peek() === "not")
-      return { unary: pop(), a: expr(rank), loc };
     if (/^["']/.test(peek() || "")) {
       return { value: readText(), loc };
     }
@@ -128,16 +148,18 @@ function parse(source, file) {
     if (eat("false")) return { value: false, loc };
     if (eat("None")) return { tag: "None", loc };
     const name = id();
-    if (eat(".")) {
-      const member = id();
-      if (member === "get" && eat("(")) {
-        const index = expr();
-        need(")");
-        return { get: { name, loc }, index, loc };
+    if (eat("(")) {
+      if (peek() !== ")" && tokens[at + 1]?.s === ":") {
+        const fields = seq(")", () => {
+          const loc = tokens[at],
+            name = id();
+          need(":");
+          return { name, loc, x: expr() };
+        });
+        return { record: name, fields, loc };
       }
-      return { tag: name + "." + member, loc };
+      return { name, args: seq(")", () => expr()), loc };
     }
-    if (eat("(")) return { name, args: seq(")", () => expr()), loc };
     return { name, loc };
   }
   function arm() {
@@ -192,7 +214,11 @@ function parse(source, file) {
         return (
           !next ||
           next.line !== tokens[i].line ||
-          !(next.s === "," || levels.some((ops) => ops.includes(next.s)))
+          !(
+            next.s === "," ||
+            next.s === "." ||
+            levels.some((ops) => ops.includes(next.s))
+          )
         );
       }
     }
@@ -256,6 +282,12 @@ function parse(source, file) {
     } else {
       st.kind = "call";
       st.x = expr();
+      if (st.x.field && ["=", "+=", "-=", "*=", "/=", "%="].includes(peek()))
+        fail(
+          "Record fields are immutable. Replace the whole record.",
+          st.x.loc,
+          "E103",
+        );
       if (!st.x.args) fail("Expected a function call or an assignment", loc);
     }
     if (peek() !== "}" && !nextLine()) fail("Put each statement on a new line");
@@ -367,17 +399,48 @@ function parse(source, file) {
       tests.set(title, block(loc));
       continue;
     }
-    if (!["pub", "enum", "fn"].includes(peek())) {
+    // Keep existing functions and variables named record valid.
+    const declaration =
+      peek() === "record" && /^[A-Za-z_]\w*$/.test(tokens[at + 1]?.s || "");
+    if (!declaration && !["pub", "enum", "fn"].includes(peek())) {
       if (indent(loc) > 0) fail("Unexpected indentation at the top level", loc);
       script.push(statement());
       continue;
     }
     const shared = eat("pub");
+    if (eat("record")) {
+      const name = id();
+      if (
+        records.has(name) ||
+        enums.has(name) ||
+        functions.has(name) ||
+        ["print", "range", "Some", "Ok", "Err", "main"].includes(name)
+      )
+        fail("Duplicate or reserved type " + name, loc, "E101");
+      if (shared) exports.add(name);
+      need("{");
+      const byName = new Map();
+      const fields = seq("}", () => {
+        const loc = tokens[at],
+          name = id();
+        if (byName.has(name)) fail("Duplicate field " + name, loc, "E101");
+        need(":");
+        const typeLoc = tokens[at];
+        const field = { name, type: type(), loc, typeLoc, slot: byName.size };
+        byName.set(name, field);
+        return field;
+      });
+      if (!fields.length)
+        fail("A record needs at least one field", loc, "E102");
+      records.set(name, { name, loc, fields, byName });
+      continue;
+    }
     if (eat("enum")) {
       const name = id();
       if (shared) exports.add(name);
       if (
         enums.has(name) ||
+        records.has(name) ||
         functions.has(name) ||
         ["print", "range", "Some", "Ok", "Err"].includes(name)
       )
@@ -408,6 +471,7 @@ function parse(source, file) {
     if (
       functions.has(name) ||
       enums.has(name) ||
+      records.has(name) ||
       ["print", "range", "Some", "Ok", "Err"].includes(name)
     )
       fail("Duplicate function " + name, loc);
@@ -448,6 +512,7 @@ function parse(source, file) {
     exports,
     functions,
     enums,
+    records,
     tests,
     testLocations,
     enumLocations,
@@ -455,14 +520,21 @@ function parse(source, file) {
   };
 }
 export function prepare(project) {
-  const { functions, tests, enums, scopes, units, entry, fail, options } = link(
-    project,
-    parse,
-  );
+  const {
+    functions,
+    tests,
+    enums,
+    records,
+    scopes,
+    units,
+    entry,
+    fail,
+    options,
+  } = link(project, parse);
   let budget = 50000,
     output = "",
     depth = 0;
-  validate(functions, tests, fail, enums, scopes);
+  validate(functions, tests, fail, enums, scopes, records);
   const command = commandInterface(functions.get("main")?.inputs);
   let inputValues;
   const argv = options.args ?? [];
@@ -495,6 +567,11 @@ export function prepare(project) {
     ));
   }
   function check(value, t, loc) {
+    if (typeof value === primitiveKinds.get(t)) return value;
+    if (records.has(t)) {
+      if (value?.record !== t) fail("Expected " + t, loc, "E102");
+      return value;
+    }
     // Tags and payload types have already been validated statically.
     if (enums.has(t) || t.startsWith("Option<") || t.startsWith("Result<")) {
       if (!value || typeof value.tag !== "string")
@@ -502,24 +579,14 @@ export function prepare(project) {
       return value;
     }
     if (t.startsWith("List<") && Array.isArray(value)) {
+      const item = t.slice(5, -1);
       for (const v of value) {
         step(loc);
-        check(v, t.slice(5, -1), loc);
+        check(v, item, loc);
       }
       return value;
     }
-    if (
-      typeof value !==
-        new Map([
-          ["Int", "bigint"],
-          ["Text", "string"],
-          ["Bool", "boolean"],
-          ["Unit", "undefined"],
-        ]).get(t) ||
-      t.startsWith("List")
-    )
-      fail("Expected " + t, loc, "E102");
-    return value;
+    fail("Expected " + t, loc, "E102");
   }
   function range(v, loc) {
     if (v < min || v > max) fail("Integer overflow", loc, "R001");
@@ -547,6 +614,15 @@ export function prepare(project) {
             display(item);
           });
           write("]");
+        } else if (v?.record) {
+          const record = records.get(v.record);
+          write(record.name + "(");
+          record.fields.forEach((field, i) => {
+            if (i) write(", ");
+            write(field.name + ": ");
+            display(v.values[i]);
+          });
+          write(")");
         } else if (v?.tag) {
           write(v.tag.split("::").at(-1));
           if (v.payload !== undefined) {
@@ -595,6 +671,11 @@ export function prepare(project) {
       if (a && typeof a === "object") {
         if (Array.isArray(a))
           return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
+        if (a.record)
+          return (
+            a.record === b.record &&
+            a.values.every((v, i) => same(v, b.values[i], loc))
+          );
         return a.tag === b.tag && same(a.payload, b.payload, loc);
       }
       return false;
@@ -607,6 +688,12 @@ export function prepare(project) {
         return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
       if (n.tag)
         return { tag: n.tag, payload: n.args ? value(n.args[0]) : undefined };
+      if (n.record) {
+        const values = new Array(n.fields.length);
+        for (const field of n.fields) values[field.slot] = value(field.x);
+        return { record: n.record, values };
+      }
+      if (n.field) return value(n.base).values[n.slot];
       if (n.get) {
         const items = value(n.get),
           i = value(n.index);
@@ -875,7 +962,16 @@ export function prepare(project) {
     }
     return output;
   }
-  return { functions, enums, invoke, executeMode, entry, inspect, command };
+  return {
+    functions,
+    enums,
+    records,
+    invoke,
+    executeMode,
+    entry,
+    inspect,
+    command,
+  };
 }
 export function execute(source, mode = "run") {
   return prepare(source).executeMode(mode);

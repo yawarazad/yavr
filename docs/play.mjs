@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha8";
-import { textFunctions } from "./standard.mjs?v=alpha8";
-import { examples } from "./examples.mjs?v=alpha8";
+import { execute, prepare } from "./yavr.mjs?v=alpha9";
+import { textFunctions } from "./standard.mjs?v=alpha9";
+import { examples } from "./examples.mjs?v=alpha9";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -15,7 +15,7 @@ let current = names.includes(location.hash.slice(1))
   ? location.hash.slice(1)
   : select.value;
 const keywords = new Set(
-  "input from import as fn pub enum match let var if else while break continue uses return test assert for in and or not true false".split(
+  "input from import as fn pub enum record match let var if else while break continue uses return test assert for in and or not true false".split(
     " ",
   ),
 );
@@ -146,6 +146,7 @@ function runCode() {
             where +
             "line " +
             (e.line || 1) +
+            (e.column ? ", column " + e.column : "") +
             " · " +
             e.message,
       "error",
@@ -241,7 +242,7 @@ if (lab)
     delete modules[entry];
     const source = files.get(entry);
     try {
-      const { emitWasm } = await import("./wasm.mjs?v=alpha8");
+      const { emitWasm } = await import("./wasm.mjs?v=alpha9");
       const bytes = emitWasm({ source, file: entry, modules });
       if (!WebAssembly.validate(bytes))
         throw Error("This browser could not validate the module.");
@@ -271,7 +272,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha8")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha9")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
