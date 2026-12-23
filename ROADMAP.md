@@ -11,7 +11,7 @@
 | 0 · Language foundations | Complete through Alpha 6 | One checked language works in a browser, in a terminal and as a Linux executable. |
 | 1 · Standalone tools | Linux x86-64 verified | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
-| 3 · Everyday programs | In progress · Everyday programs and a web service work in the CLI and as native executables | Build a long-running, multi-package application with files, data and networking. |
+| 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
@@ -36,8 +36,13 @@ Through Alpha 16 the language gained a feature with every release, and most of t
 | [Text adventure](examples/programs/adventure.yavr) | Reading one line at a time, state in records | Works |
 | [Notes service](examples/service/main.yavr) | Answering HTTP requests, several files, running without growing | Works |
 | [Notes client](examples/service/client.yavr) | Calling a web service, building addresses | Works |
+| [Stock list](examples/packages/stock/main.yavr) and [score board](examples/packages/scores/main.yavr) | Two projects sharing one [package](examples/packages/table/table.yavr) | Works |
+| [Folder organiser](examples/programs/organise.yavr) | Listing folders, moving files safely | Works |
+| [Reminders](examples/programs/remind.yavr) | Dates, time zones, waiting | Works |
+| [Link checker](examples/programs/links.yavr) | Several requests at once | Works |
+| [Expense tracker](examples/database/expenses.yavr) | Calling SQLite, closing what was opened | Works |
 
-Choose the next programs before choosing features. Good candidates are a folder organiser, which needs directories, a reminder, which needs dates and time, and two projects that share code, which needs packages.
+Choose the next programs before choosing features. Good candidates come from people who did not write YAVR.
 
 Each phase ends with a reproducible check. Work can begin on a later phase before every earlier item ships. A checked item needs evidence on the named target. A cross-compiled binary alone does not establish platform support.
 
@@ -82,18 +87,27 @@ The [packaged CLI test](toolchain/test_targets.py) reproduces a deliberately wro
 - [x] Specify [generic functions](SPEC.md#35-generic-functions) and migration from Alpha 13. Run [one lookup](examples/first.yavr) with integers, text, records and an empty list. Check inference, imports, diagnostics and reuse of compiled instances in the [generic function tests](generics.test.mjs).
 - [x] Specify [error propagation](SPEC.md#51-propagating-errors) and migration from Alpha 14. Check the [readings example](examples/readings.yavr) and verify early returns, matching error types and nested calls in the [propagation tests](propagation.test.mjs).
 - [x] Replace the cumulative native allocation limit with [automatic memory management](SPEC.md#101-native-memory). Verify escaping values and snapshots with [forced collections](memory.test.mjs) and [measure a million updates](bench/README.md#native-memory-check).
-- [ ] Define ownership at external library boundaries and test cancellation and resource cleanup.
+- [x] Define [ownership at library boundaries](SPEC.md#93-c-libraries). Check that `with` closes on every way out of a block, that faults close what is open and that interrupted programs leave a sound database, in the [C library tests](foreign.test.mjs) and the acceptance run.
 - [x] Specify [JSON](SPEC.md#71-json) and migration from Alpha 15. Check the [measurements example](examples/measurements.yavr), located parse errors, numeric precision, Unicode and round trips in the [JSON tests](json.test.mjs).
 - [x] Write [five everyday programs](#how-we-choose-what-to-build) and add what they need: [growing lists and sorting](SPEC.md#36-lists), [enums with values](SPEC.md#37-enums-with-values), [functions as values](SPEC.md#38-functions-as-values) and [text files](SPEC.md#72-files-and-interactive-input). Compare the interpreter with native programs in the [program tests](programs.test.mjs).
 - [x] Remove step, output and input limits from the command line and native programs. Warn about unused variables to catch misspelled assignments.
 - [x] Specify [HTTP](SPEC.md#73-http). Run a [notes service](examples/service/main.yavr) and its [client](examples/service/client.yavr) in both runners. Check 33 exact requests, slow clients, restarts and memory after warm-up in the [HTTP tests](http.test.mjs).
-- [ ] Add directories, time, concurrency and explicit access to platform capabilities.
-- [ ] Publish reproducible dependency resolution with a lockfile, local packages, offline builds and a documented foreign function interface.
+- [x] Specify [folders](SPEC.md#74-folders) and [dates and time](SPEC.md#75-dates-and-time). Check awkward names, links, refused moves, 409 times across 9,999 years and three time zones in the [file tests](files.test.mjs).
+- [x] Fetch [several addresses at once](SPEC.md#73-http) and keep their order. Check that eight run together in the [HTTP tests](http.test.mjs).
+- [x] Make running a file directly fast enough for everyday number work. Check 300 random programs with and without WebAssembly in the [speed tests](speed.test.mjs).
+- [x] Update lists, maps and text in place in native programs when nothing else can see them. Compare random programs with the interpreter under forced collection and hash clashes in the [update tests](updates.test.mjs), and [longer work with C](docs/benchmarks.html#heavy).
+- [x] Run a file at native speed with `yavr --native FILE`.
+- [x] Specify [packages](SPEC.md#61-packages) from folders and git with a lockfile, checksums and offline builds. Check moved tags, edited copies, version conflicts and hostile sources in the [package tests](packages.test.mjs) with both CLIs.
+- [x] Document [C libraries](SPEC.md#93-c-libraries) and keep [expenses in SQLite](examples/database/expenses.yavr).
+- [x] Answer waiting HTTP requests in order. The acceptance run found a client that waited 2.8 seconds under constant load.
 
-Acceptance requires a small HTTP service and a command-line client built from a clean checkout. Run a sustained load, check memory after warm-up, handle malformed input and retest offline from the lockfile. The service, load, memory and malformed input checks pass. The lockfile and packages remain.
+Acceptance requires a small HTTP service and a command-line client built from a clean checkout. Run a sustained load, check memory after warm-up, handle malformed input and retest offline from the lockfile. `python3 toolchain/acceptance.py` does all of this with the network off. [Results](bench/acceptance/alpha18.json) · [How to repeat it](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
+
+No program has needed concurrency beyond HTTP requests, so it moved to Phase 4.
 
 ## Phase 4 · Applications and games
 
+- [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
 - [ ] Provide event handling, accessible controls, layout, persistence, keyboard and pointer input, drawing, audio and a frame clock through libraries.
 - [ ] Build a working web interface and desktop window from shared YAVR logic. Replace the prototype's handwritten host controls where the libraries allow it.
 - [ ] Deliver a saved-state game and an offline-capable app. Check keyboard navigation, screen-reader labels, high-DPI screens, resizing, resume and frame timing.
@@ -117,14 +131,14 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 ## Throughout development
 
 - **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. Add formatting, language-server navigation and debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
-- **Performance** · Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
+- **Performance** · The goal is the speed of C. [Longer programs](docs/benchmarks.html#heavy) take 1 to 3 times as long as C, and about 7 times for one text task. Each new kind of value gets a C comparison before release. Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
 - **Simplicity** · Try the smallest readable example first. Every new feature needs a motivating program, a defined failure case and a test. Keep platform details in libraries where possible.
 
 ## Current checkpoint and next steps
 
-**Alpha 17 · 23 December 2026** · All five programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 18 · 23 December 2026** · Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
 
-**Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-17-checks)
+**Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 
 **WebAssembly experiment** · Eight whole programs, including all five above, compiled to WebAssembly from the C backend's output and matched their native versions. [Read the findings](spec/wasm-from-c.md).
 

@@ -1,0 +1,5 @@
+n = int(arg(0, "10"))
+s = ""
+for i in range(n):
+    s += "ab "
+print len(s), len(words(s)), len(split(s, "a"))

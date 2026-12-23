@@ -7,7 +7,9 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 17 runs five everyday programs.** A [to-do list](examples/programs/todo.yavr) that saves to a file, a [sales report](examples/programs/sales.yavr), a [log summary](examples/programs/logs.yavr), a [calculator](examples/programs/calculator.yavr) and a [text adventure](examples/programs/adventure.yavr). It also runs a [web service](examples/service/main.yavr) that keeps notes, and [its client](examples/service/client.yavr). Programs like these [decide what we build next](ROADMAP.md#how-we-choose-what-to-build).
+**Alpha 18 shares code between projects.** Run `yavr add ../table` or `yavr add https://github.com/name/table v1.0`. A lock file keeps the exact commit and checksums, so projects build offline. [How packages work](SPEC.md#61-packages)
+
+**Everyday programs work.** A [to-do list](examples/programs/todo.yavr) that saves to a file, a [sales report](examples/programs/sales.yavr), a [log summary](examples/programs/logs.yavr), a [calculator](examples/programs/calculator.yavr) and a [text adventure](examples/programs/adventure.yavr). It also runs a [web service](examples/service/main.yavr) that keeps notes, and [its client](examples/service/client.yavr). A [folder organiser](examples/programs/organise.yavr) and a [reminder list](examples/programs/remind.yavr) use folders, dates and time zones. A [link checker](examples/programs/links.yavr) makes several requests at once. An [expense tracker](examples/database/expenses.yavr) keeps its data in SQLite through [its C library](SPEC.md#93-c-libraries). Programs like these [decide what we build next](ROADMAP.md#how-we-choose-what-to-build).
 
 ```yavr
 record Sale { item: Text, cents: Int }
@@ -106,13 +108,13 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.17](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.17-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.17-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.18](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.18-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.18-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.17-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.18-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.17-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.17-linux-x86_64
+tar -xf yavr-0.1.0-alpha.18-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.18-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr todo.yavr add "Buy tea"
@@ -176,6 +178,8 @@ In the extracted directory, create a two-file program. Build a native executable
 | Build or learn | Start here |
 | --- | --- |
 | Everyday programs | [Five complete programs](examples/programs) · [Files and input](https://yawarazad.github.io/yavr/docs.html#files) |
+| Folders and dates | [Folders](https://yawarazad.github.io/yavr/docs.html#folders) · [Dates and time](https://yawarazad.github.io/yavr/docs.html#dates) |
+| Shared code | [Packages](https://yawarazad.github.io/yavr/projects.html#packages) · [Two projects, one package](examples/packages) |
 | A web service | [Guide](https://yawarazad.github.io/yavr/docs.html#http) · [Notes service and client](examples/service) |
 | Structured data | [Records and fields](https://yawarazad.github.io/yavr/docs.html#records) · [Receipt source](examples/receipt.yavr) |
 | Reading and writing JSON | [JSON guide](https://yawarazad.github.io/yavr/docs.html#json) · [Summarize measurements](examples/measurements.yavr) |
@@ -204,7 +208,7 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
-**Phase 3 is underway.** Files, growing lists, enums with values, functions as values, JSON, error propagation, generic functions, records, maps, decimals and floats work in the browser interpreter, the standalone Linux CLI and native programs. WebAssembly and Linux library exports take integers and return integers or booleans. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
+**Phase 3, everyday programs, is complete on Linux.** [One run from a clean checkout](bench/acceptance/alpha18.json) checks it offline. Files, growing lists, enums with values, functions as values, JSON, error propagation, generic functions, records, maps, decimals and floats work in the browser interpreter, the standalone Linux CLI and native programs. WebAssembly and Linux library exports take integers and return integers or booleans. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
 
 | Area | What works today | Next milestone |
 | --- | --- | --- |
@@ -219,7 +223,7 @@ In the [Alpha 9 record check](bench/README.md#record-layout-check), GCC 14.2.0 g
 
 [Alpha 8 CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) compare the Alpha 7 and Alpha 8 Linux downloads. Across five short commands, median wall time fell 44–64% on the test machine. These figures include startup and say little about long-running applications.
 
-The [benchmark report](https://yawarazad.github.io/yavr/benchmarks.html) covers **Alpha 6** across 20 implementations and four short workloads. It includes startup and excludes compilation. See the [methodology](bench/README.md) and [raw timings](docs/alpha6.json).
+The [benchmark report](https://yawarazad.github.io/yavr/benchmarks.html) covers **Alpha 6** across 20 implementations and four short workloads. It measures native builds, includes startup and excludes compilation. [Longer programs](https://yawarazad.github.io/yavr/benchmarks.html#heavy) compare lists, maps and text with C. Another table covers [running a file directly](https://yawarazad.github.io/yavr/benchmarks.html#direct). See the [methodology](bench/README.md) and [raw timings](docs/alpha6.json).
 
 ## Work from source
 

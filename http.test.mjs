@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import { request as httpRequest } from "node:http";
+import {
+  createServer as createHttpServer,
+  request as httpRequest,
+} from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execute, prepare } from "./docs/yavr.mjs";
@@ -385,6 +388,51 @@ test(
   },
 );
 test(
+  "requests that wait are answered in the order they came",
+  { skip: unsupported },
+  async (t) => {
+    const file = join(folder(t), "turns.yavr");
+    writeFileSync(
+      file,
+      `turn = 0
+while true:
+    match next_request(int(arg(0, "0"))) {
+        Ok(r) => {
+            if r.path == "/busy":
+                sleep(1)
+            turn += 1
+            respond(200, "text/plain", str(turn))
+        },
+        Err(e) => {
+            print e
+            break
+        }
+    }
+`,
+    );
+    for (const command of Object.values(both(t, file))) {
+      const s = await start(t, command, folder(t));
+      const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      const answers = [send(s.port, "GET", "/busy")];
+      await pause(150);
+      for (let i = 0; i < 30; i++) {
+        // A refused request must not disturb the order of the others.
+        if (i % 7 === 3) raw(s.port, "nonsense\r\n\r\n").catch(() => {});
+        answers.push(send(s.port, "GET", "/" + i));
+        await pause(8);
+      }
+      const turns = (await Promise.all(answers)).map(([, body]) =>
+        Number(body),
+      );
+      const first = turns[0];
+      assert.deepEqual(
+        turns,
+        turns.map((_, i) => first + i),
+      );
+    }
+  },
+);
+test(
   "ports, addresses and misuse are reported",
   { skip: unsupported },
   async (t) => {
@@ -422,14 +470,121 @@ Err(Use GET, POST, PUT, PATCH or DELETE)
     }
   },
 );
+test(
+  "several addresses are fetched side by side and answered in order",
+  { skip: unsupported },
+  async (t) => {
+    let busy = 0,
+      most = 0,
+      asked = 0;
+    const server = createHttpServer((request, response) => {
+      const n = Number(request.url.slice(1));
+      most = Math.max(most, ++busy);
+      asked++;
+      // Later requests finish first.
+      setTimeout(
+        () => {
+          busy--;
+          response.statusCode = n === 3 ? 404 : 200;
+          response.end(
+            n === 5 ? Buffer.from([0xff]) : "é" + n + "x".repeat(n * 9000),
+          );
+        },
+        500 - (n % 8) * 40,
+      );
+    }).listen(0, "127.0.0.1");
+    await new Promise((r) => server.on("listening", r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    const file = join(folder(t), "p.yavr");
+    writeFileSync(
+      file,
+      `var urls: List<Text> = ["ftp://x/", "http://127.0.0.1:1/"]
+for i in range(20):
+    urls = urls.append("${base}" + str(i))
+for result in http_get_all(urls):
+    match result {
+        Ok(page) => { print page.status, page.body.slice(0, 3), len(page.body) },
+        Err(problem) => { print problem }
+    }
+print http_get_all([])
+`,
+    );
+    const expected =
+      "Use an http or https address without spaces\nCannot reach http://127.0.0.1:1/\n" +
+      Array.from({ length: 20 }, (_, n) =>
+        n === 5
+          ? base + "5 did not send UTF-8 text\n"
+          : `${n === 3 ? 404 : 200} ${("é" + n + "xxx").slice(0, n ? 3 : 2)} ${1 + String(n).length + n * 9000}\n`,
+      ).join("") +
+      "[]\n";
+    for (const [command, ...args] of Object.values(both(t, file))) {
+      most = asked = 0;
+      const child = spawn(command, args);
+      let output = "";
+      child.stdout.on("data", (s) => (output += s));
+      const code = await new Promise((r) => child.on("close", r));
+      assert.equal(code, 0);
+      assert.equal(output, expected);
+      assert.equal(asked, 20);
+      assert.ok(most > 4 && most <= 8, most + " at once");
+    }
+  },
+);
+test(
+  "the link checker reports broken links",
+  { skip: unsupported },
+  async (t) => {
+    const server = createHttpServer((request, response) => {
+      if (request.url === "/moved") {
+        response.writeHead(302, { location: "/fine" });
+      } else if (request.url === "/gone") response.statusCode = 404;
+      else if (request.url === "/image")
+        return response.end(Buffer.from([0x89, 0xff]));
+      response.end("ok");
+    }).listen(0, "127.0.0.1");
+    await new Promise((r) => server.on("listening", r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const dir = folder(t),
+      page = join(dir, "page.md");
+    writeFileSync(
+      page,
+      `[a](${base}/fine#top) and <${base}/gone>, ${base}/moved. "${base}/image" ${base}/fine\n`,
+    );
+    for (const [command, ...args] of Object.values(
+      both(t, "examples/programs/links.yavr"),
+    )) {
+      const child = spawn(command, [...args, page, "--all"]);
+      let output = "";
+      child.stdout.on("data", (s) => (output += s));
+      await new Promise((r) => child.on("close", r));
+      assert.equal(
+        output,
+        `ok ${base}/fine 200
+BROKEN ${base}/gone 404
+ok ${base}/moved 200
+ok ${base}/image ${base}/image did not send UTF-8 text
+4 links, 1 broken
+`,
+      );
+    }
+    const source = readFileSync("examples/programs/links.yavr", "utf8");
+    assert.match(execute(source, "test"), /^(PASS .+\n){3}$/);
+    assert.deepEqual(prepare(source).warnings, []);
+  },
+);
 test("a missing curl is explained", { skip: unsupported }, (t) => {
   const file = join(folder(t), "p.yavr");
-  writeFileSync(file, 'print http_get("http://127.0.0.1:1/")\n');
+  writeFileSync(
+    file,
+    'print http_get("http://127.0.0.1:1/"), http_get_all(["http://127.0.0.1:1/"])\n',
+  );
   for (const [command, ...args] of Object.values(both(t, file)))
     assert.equal(
       spawnSync(command, args, { encoding: "utf8", env: { PATH: "/nowhere" } })
         .stdout,
-      "Err(Install curl to use HTTP)\n",
+      "Err(Install curl to use HTTP) [Err(Install curl to use HTTP)]\n",
     );
 });
 test("the checker keeps the network in the entry script", () => {
@@ -444,6 +599,7 @@ test("the checker keeps the network in the entry script", () => {
     );
   for (const call of [
     'http_get("x")',
+    'http_get_all(["x"])',
     "next_request(1)",
     'respond(200, "a", "b")',
   ])

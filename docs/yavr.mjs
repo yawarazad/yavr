@@ -1,4 +1,5 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha17";
+import { timeOperation } from "./time.mjs?v=alpha18";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha18";
 import {
   textFunctions,
   textOperation,
@@ -7,27 +8,30 @@ import {
   jsonFunctions,
   collectionFunctions,
   builtinRecords,
+  folderFunctions,
   hostFunctions,
+  timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha17";
-import { Json, jsonOperation } from "./json.mjs?v=alpha17";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha17";
+} from "./standard.mjs?v=alpha18";
+import { Json, jsonOperation } from "./json.mjs?v=alpha18";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha18";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha17";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha17";
-import { validate } from "./check.mjs?v=alpha17";
-import { isFunction } from "./types.mjs?v=alpha17";
-// YAVR preview. Parse into a small expression tree, then interpret it directly.
+} from "./decimal.mjs?v=alpha18";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha18";
+import { validate } from "./check.mjs?v=alpha18";
+import { isFunction } from "./types.mjs?v=alpha18";
+// YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
 );
 const min = -(1n << 63n),
   max = ~min,
-  near = 1n << 60n;
+  near = 1n << 60n,
+  far = -near;
 const primitiveKinds = new Map([
   ["Int", "bigint"],
   ["Float", "number"],
@@ -36,10 +40,16 @@ const primitiveKinds = new Map([
   ["Unit", "undefined"],
 ]);
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result Json JsonError HttpRequest HttpResponse".split(
+  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result Json JsonError HttpRequest HttpResponse FileInfo DateTime".split(
     " ",
   ),
 );
+// Names cut from the source compare wrongly in code that Node.js 22 has
+// optimized: "append" === "append" can be false. Property names do not, so
+// pass every name through one.
+function intern(text) {
+  return Object.keys({ [text]: 0 })[0];
+}
 function parse(source, file) {
   const testLocations = new Map(),
     enumLocations = new Map();
@@ -74,7 +84,7 @@ function parse(source, file) {
     if (/^\s/.test(s)) line += s.split("\n").length - 1;
     else if (!s.startsWith("//") && !s.startsWith("#"))
       tokens.push({
-        s,
+        s: /^[a-zA-Z_]/.test(s) ? intern(s) : s,
         file,
         line,
         column: m.index - source.lastIndexOf("\n", m.index - 1),
@@ -367,6 +377,16 @@ function parse(source, file) {
       need("in");
       st.x = expr();
       st.body = block(loc);
+    } else if (
+      kind === "with" &&
+      /^[A-Za-z_]/.test(tokens[at + 1]?.s ?? "") &&
+      tokens[at + 2]?.s === "="
+    ) {
+      pop();
+      st.name = id();
+      need("=");
+      st.x = expr();
+      st.body = block(loc);
     } else if (eat("let") || eat("var")) {
       st.name = id();
       if (eat(":")) st.type = type();
@@ -457,10 +477,121 @@ function parse(source, file) {
     if (!/^[a-zA-Z_]\w*$/.test(t)) fail("Expected a type", tokens[at - 1]);
     return t;
   }
+  // C functions and the handles they work with. A handle type is a record
+  // without fields that knows which C function closes it.
+  function foreign(header) {
+    pop();
+    const file = tokens[at],
+      library = readText();
+    if (!/^lib[\w.+-]+\.so(\.\d+)*$/.test(library))
+      fail(
+        'Name the library file, as in extern "libsqlite3.so.0"',
+        file,
+        "E107",
+      );
+    const symbol = () => {
+      if (!/^[A-Za-z_]\w*$/.test(peek() ?? "")) fail("Expected a C function");
+      return pop();
+    };
+    // Int32 and Pointer exist only here. YAVR code sees an Int.
+    const ctype = () =>
+      eat("Int32")
+        ? { c: "Int32", type: "Int" }
+        : { c: undefined, type: type() };
+    function item() {
+      const loc = tokens[at],
+        shared = eat("pub");
+      if (eat("type")) {
+        const name = id();
+        if (records.has(name) || enums.has(name) || functions.has(name))
+          fail("Duplicate type " + name, loc, "E101");
+        if (!eat("closes"))
+          fail("Name the C function that closes it, as in closes free");
+        if (shared) exports.add(name);
+        const closes = { library, symbol: symbol() };
+        records.set(name, { name, loc, fields: [], byName: new Map(), closes });
+        return;
+      }
+      need("fn");
+      const name = id(),
+        args = [],
+        params = [];
+      let out;
+      if (functions.has(name) || records.has(name) || enums.has(name))
+        fail("Duplicate function " + name, loc, "E101");
+      need("(");
+      seq(")", () => {
+        const loc = tokens[at];
+        if (eat("_")) {
+          need(":");
+          const c = pop();
+          if (!["Int32", "Int", "Pointer"].includes(c))
+            fail("A fixed argument is an Int32, an Int or a Pointer", loc);
+          need("=");
+          const sign = eat("-") ? "-" : "";
+          if (!/^\d{1,10}$/.test(peek() ?? "")) fail("Expected a whole number");
+          const value = Number(sign + pop());
+          if (c === "Int32" && value !== (value | 0))
+            fail("The number does not fit in Int32", loc);
+          args.push({ c, value });
+          return;
+        }
+        const name = id();
+        need(":");
+        if (eat("out")) {
+          if (out) fail("Use at most one out parameter", loc);
+          out = type();
+          args.push({ out });
+          return;
+        }
+        const { c, type: t } = ctype();
+        args.push({ c, param: params.length });
+        params.push({ name, type: t, loc });
+      });
+      const result = eat("->") ? ctype() : { type: "Unit" };
+      if (out && result.c !== "Int32")
+        fail("A function with an out parameter returns an Int32 status", loc);
+      let nameInC = name;
+      if (eat("=")) {
+        const loc = tokens[at];
+        nameInC = readText();
+        if (!/^[A-Za-z_]\w*$/.test(nameInC)) fail("Expected a C function", loc);
+      }
+      if (shared) exports.add(name);
+      functions.set(name, {
+        params,
+        result: out ? "Result<" + out + ",Int>" : result.type,
+        body: [],
+        loc,
+        foreign: { library, symbol: nameInC, args, out, c: result.c },
+      });
+    }
+    const line = () => {
+      item();
+      if (peek() !== "}" && !nextLine())
+        fail("Put each declaration on a new line");
+    };
+    if (eat(":")) {
+      if (!peek() || !nextLine() || indent(tokens[at]) <= indent(header))
+        fail("Indent the declarations of the library", header);
+      while (peek() && indent(tokens[at]) > indent(header)) line();
+    } else {
+      need("{");
+      while (!eat("}")) {
+        if (!peek()) fail("Missing closing brace", header);
+        line();
+      }
+    }
+  }
   const script = [],
     inputs = [];
   while (peek()) {
     const loc = tokens[at];
+    if (peek() === "extern" && /^["']/.test(tokens[at + 1]?.s ?? "")) {
+      if (indent(loc) > 0) fail("Put extern at the top level", loc);
+      foreign(loc);
+      continue;
+    }
     if (
       peek() === "from" &&
       !["=", "+=", "-=", "*=", "/=", "%=", "("].includes(tokens[at + 1]?.s)
@@ -801,6 +932,49 @@ export function prepare(project) {
     if (result === null) return failed(path + " is not UTF-8 text");
     return done(result);
   }
+  function folderOperation(name, [path, target], loc) {
+    flush();
+    const folders = options.folders;
+    if (name === "sleep") {
+      if (!folders) fail("sleep is unavailable here", loc, "R003");
+      if (path > 0n) folders.sleep(Number(path));
+      return;
+    }
+    const failed = (payload) => ({ tag: "Err", payload });
+    if (!folders) return failed("Files are unavailable here");
+    const info = ({ name, kind, size, modified }) => ({
+      record: "FileInfo",
+      values: [name, kind, BigInt(size), BigInt(modified)],
+    });
+    const done = (payload) => ({ tag: "Ok", payload });
+    // A host answers with a value, or a number that names the problem.
+    if (name === "list_folder") {
+      const found = folders.list(path);
+      return typeof found === "number"
+        ? failed(
+            found === 2
+              ? path + " contains a name that is not UTF-8 text"
+              : "Cannot open " + path,
+          )
+        : done(found.map(info));
+    }
+    if (name === "file_info") {
+      const found = folders.info(path);
+      return typeof found === "number"
+        ? failed("Cannot find " + path)
+        : done(info(found));
+    }
+    const code =
+      name === "make_folder"
+        ? folders.make(path)
+        : name === "move_file"
+          ? folders.move(path, target)
+          : folders.delete(path);
+    if (!code) return done(undefined);
+    if (code === 2) return failed(target + " already exists");
+    const verb = name.slice(0, name.indexOf("_"));
+    return failed("Cannot " + verb + " " + path);
+  }
   // The host moves requests and responses. Only misuse of respond faults.
   function httpOperation(name, args, loc) {
     flush();
@@ -813,14 +987,24 @@ export function prepare(project) {
       if (problem) fail(problem, loc, "R003");
       return;
     }
+    if (name === "http_get_all") {
+      const missing = { problem: "HTTP is unavailable here" };
+      const [urls] = args;
+      return (http ? http.fetchAll(urls) : urls.map(() => missing)).map(
+        answered,
+      );
+    }
     if (!http) return failed("HTTP is unavailable here");
-    const reply =
+    return answered(
       name === "next_request"
         ? http.next(Number(args[0]))
         : name === "http_get"
           ? http.fetch(null, args[0], [], "")
-          : http.fetch(args[0], args[1], [...args[2]], args[3]);
-    if (reply.problem) return failed(reply.problem);
+          : http.fetch(args[0], args[1], [...args[2]], args[3]),
+    );
+  }
+  function answered(reply) {
+    if (reply.problem) return { tag: "Err", payload: reply.problem };
     const [record, values] = reply.request
       ? [
           "HttpRequest",
@@ -865,7 +1049,7 @@ export function prepare(project) {
   function range(v, loc) {
     if (typeof v === "number") return checkedFloat(v, fail, loc);
     // Comparing small integers is much faster in the embedded engine.
-    if (v < near && v > -near) return v;
+    if (v < near && v > far) return v;
     if (v < min || v > max) fail("Integer overflow", loc, "R001");
     return v;
   }
@@ -875,107 +1059,164 @@ export function prepare(project) {
   }
   // Only cross-target mode observes test calls. Ordinary runs allocate no trace.
   let trace;
-  function call(name, args, allowed, loc) {
-    if (name === "print") {
-      if (!allowed) fail("print needs uses {ConsoleWrite}", loc, "E105");
-      function write(text) {
-        if (output.length + text.length > maxOutput)
-          fail("Output limit exceeded", loc, "R002");
-        output += text;
-        if (output.length > 8192) flush();
-      }
-      function display(v) {
-        step(loc);
-        if (Array.isArray(v)) {
-          write("[");
-          v.forEach((item, i) => {
-            if (i) write(", ");
-            display(item);
-          });
-          write("]");
-        } else if (v instanceof Map) {
-          write("{");
-          let first = true;
-          for (const [key, item] of v) {
-            if (!first) write(", ");
-            first = false;
-            write(key + ": ");
-            display(item);
-          }
-          write("}");
-        } else if (v?.record) {
-          const record = records.get(v.record);
-          write(record.name + "(");
-          record.fields.forEach((field, i) => {
-            if (i) write(", ");
-            write(field.name + ": ");
-            display(v.values[i]);
-          });
-          write(")");
-        } else if (v?.tag) {
-          write(v.tag.split("::").at(-1));
-          if (v.payload !== undefined) {
-            write("(");
-            display(v.payload);
-            write(")");
-          }
-          v.items?.forEach((item, i) => {
-            write(i ? ", " : "(");
-            display(item);
-          });
-          if (v.items) write(")");
-        } else write(String(v));
-      }
-      args.forEach((v, i) => {
-        if (i) write(" ");
-        display(v);
+  // Target checks compare against this interpreter, so they turn this off.
+  let accelerate = unlimited && options.accelerate;
+  function write(text, loc) {
+    if (output.length + text.length > maxOutput)
+      fail("Output limit exceeded", loc, "R002");
+    output += text;
+    if (output.length > 8192) flush();
+  }
+  function display(v, loc) {
+    step(loc);
+    if (Array.isArray(v)) {
+      write("[", loc);
+      v.forEach((item, i) => {
+        if (i) write(", ", loc);
+        display(item, loc);
       });
-      write("\n");
-      return;
+      write("]", loc);
+    } else if (v instanceof Map) {
+      write("{", loc);
+      let first = true;
+      for (const [key, item] of v) {
+        if (!first) write(", ", loc);
+        first = false;
+        write(key + ": ", loc);
+        display(item, loc);
+      }
+      write("}", loc);
+    } else if (v?.record) {
+      const record = records.get(v.record);
+      write(record.name + "(", loc);
+      record.fields.forEach((field, i) => {
+        if (i) write(", ", loc);
+        write(field.name + ": ", loc);
+        display(v.values[i], loc);
+      });
+      write(")", loc);
+    } else if (v?.tag) {
+      write(v.tag.split("::").at(-1), loc);
+      if (v.payload !== undefined) {
+        write("(", loc);
+        display(v.payload, loc);
+        write(")", loc);
+      }
+      v.items?.forEach((item, i) => {
+        write(i ? ", " : "(", loc);
+        display(item, loc);
+      });
+      if (v.items) write(")", loc);
+    } else write(String(v), loc);
+  }
+  // Each function is prepared once, on its first call, as linked JavaScript
+  // closures. Running it then never looks at the syntax tree or at names.
+  // A call keeps its variables in an array, its frame. Names never shadow each
+  // other, so one slot for each name is enough.
+  const prepared = new Map();
+  function codeFor(name) {
+    if (!prepared.has(name))
+      prepared.set(name, { name, f: functions.get(name), run: undefined });
+    return prepared.get(name);
+  }
+  function build(code) {
+    const { f } = code;
+    const scope = {
+      slots: new Map(f.params.map((p, i) => [p.name, i])),
+      types: new Map(),
+      console: f.consoleWrite,
+      test: false,
+      propagates: false,
+    };
+    code.run = bodyOf(f.body, scope);
+    code.propagates = scope.propagates;
+    code.fast = accelerate?.(functions, code.name, maxDepth)?.run;
+    code.blank = blanks(scope.slots.size - f.params.length);
+  }
+  // Push keeps these arrays dense, which the embedded engine runs faster.
+  function blanks(count) {
+    const out = [];
+    while (count-- > 0) out.push(undefined);
+    return out;
+  }
+  const BREAK = { loop: "break" },
+    CONTINUE = { loop: "continue" },
+    RETURN = { loop: "return" };
+  let returned;
+  // Shorter loops finish before a WebAssembly module would be ready.
+  const worthwhile = 500;
+  function bodyOf(body, scope) {
+    if (
+      unlimited &&
+      body.length === 1 &&
+      body[0].kind === "return" &&
+      body[0].x
+    )
+      return expression(body[0].x, scope);
+    const run = block(body, scope);
+    return (e) => {
+      if (run(e) !== RETURN) return;
+      const v = returned;
+      returned = undefined;
+      return v;
+    };
+  }
+  // The arguments become the start of the new call's frame.
+  function call(code, e, loc) {
+    if (!code.run) build(code);
+    current = loc;
+    if (depth >= maxDepth) fail("Recursion limit exceeded", loc, "R002");
+    const { f, blank } = code;
+    if (!unlimited) f.params.forEach((p, i) => check(e[i], p.type, loc));
+    if (trace?.exports.has(code.name)) return observed(code, e, loc);
+    if (code.fast) {
+      const v = code.fast(...e.map(BigInt), BigInt(depth + 1));
+      if (v !== undefined) return f.result === "Bool" ? v === 1n : v;
+      // Something went wrong. Repeat it here to find out what and where.
+      code.fast = undefined;
     }
-    const f = functions.get(name);
-    if (!f) fail("Unknown function " + name, loc, "E101");
-    if (f.consoleWrite && !allowed)
-      fail(name + " requires ConsoleWrite", loc, "E105");
-    if (args.length !== f.params.length)
-      fail("Wrong argument count for " + name, loc, "E102");
-    if (++depth > maxDepth) fail("Recursion limit exceeded", loc, "R002");
-    const scope = new Map();
-    f.params.forEach((p, i) =>
-      scope.set(p.name, { v: check(args[i], p.type, loc) }),
-    );
-    // A nested public call from within an export is implementation detail.
-    // Calls in the test's argument expressions finish before entering here.
-    const observer = trace?.exports.has(name) ? trace : null;
-    if (observer) trace = undefined;
-    let returned;
+    for (let i = 0; i < blank.length; i++) e.push(undefined);
+    if (code.propagates) return caught(code, e);
+    depth++;
+    const v = code.run(e);
+    depth--;
+    return unlimited ? v : check(v, f.result, f.loc);
+  }
+  function caught(code, e) {
+    const before = depth++;
+    let v;
     try {
-      returned = enter(f.body, scope, f.consoleWrite, false)?.v;
+      v = code.run(e);
     } catch (signal) {
       if (!(signal instanceof ReturnErr)) throw signal;
-      returned = signal.result;
+      v = signal.result;
+    }
+    depth = before;
+    return check(v, code.f.result, code.f.loc);
+  }
+  // A nested public call from within an export is implementation detail.
+  // Calls in the test's argument expressions finish before entering here.
+  function observed(code, args, loc) {
+    const observer = trace;
+    trace = undefined;
+    let v;
+    try {
+      v = call(code, args.slice(), loc);
     } finally {
-      depth--;
-      if (observer) trace = observer;
+      trace = observer;
     }
-    const result = check(returned, f.result, f.loc);
-    if (observer) {
-      observer.record(name, args, result, loc, f.result);
-    }
-    return result;
+    observer.record(code.name, args, v, loc, code.f.result);
+    return v;
   }
   // A short function keeps the values its names had when it was created.
-  function callValue(f, args, loc) {
-    if (f.fnref) return call(f.fnref, args, false, loc);
-    if (++depth > maxDepth) fail("Recursion limit exceeded", loc, "R002");
-    const scope = new Map();
-    for (const [name, v] of f.captured) scope.set(name, { v });
-    f.lambda.params.forEach((p, i) => scope.set(p.name, { v: args[i] }));
-    try {
-      return enter(f.lambda.body, scope, false, false).v;
-    } finally {
-      depth--;
-    }
+  function callValue(v, args, loc) {
+    if (v.fnref) return call(v.fnref, args, loc);
+    if (depth >= maxDepth) fail("Recursion limit exceeded", loc, "R002");
+    current = loc;
+    depth++;
+    const result = v.lambda(v.captured.concat(args));
+    depth--;
+    return result;
   }
   function ordered(a, b) {
     if (typeof a === "string") return compareText(a, b);
@@ -984,21 +1225,6 @@ export function prepare(project) {
       b = b.units;
     }
     return a < b ? -1 : a > b ? 1 : 0;
-  }
-  // Names never shadow each other, so every block of a call shares one scope.
-  // The frame of the active call also says whether it may print.
-  let env, allowed;
-  function enter(body, scope, console, test) {
-    const caller = env,
-      permission = allowed;
-    env = scope;
-    allowed = console;
-    try {
-      return run(body, test);
-    } finally {
-      env = caller;
-      allowed = permission;
-    }
   }
   function same(a, b, loc) {
     step(loc);
@@ -1027,151 +1253,316 @@ export function prepare(project) {
     }
     return false;
   }
-  // Collections are immutable values. A variable that alone holds the
-  // result of its last update is marked as the owner, so that a loop such as
-  // xs = xs.append(x) can extend it in place. Any other read ends that.
-  function peek(n) {
-    return n.name && !n.args && !n.fnref && env.has(n.name)
-      ? env.get(n.name).v
-      : value(n);
-  }
-  function owned(cell, x) {
-    const items = x.set
-      ? [value(x.index), value(x.item)]
-      : x.args.slice(1).map(value);
-    let v = cell.v;
-    if (v.owner !== cell) {
-      v = v instanceof Map ? new Map(v) : v.slice();
-      v.owner = cell;
-      cell.v = v;
-    }
-    update(v, x.set ? "set" : x.method, items, x.loc);
-  }
-  function update(v, method, [a, b], loc) {
-    if (method === "append") v.push(a);
-    else if (method === "remove") v.delete(a);
-    else if (v instanceof Map) v.set(a, b);
-    else {
-      if (a < 0n || a >= BigInt(v.length))
-        fail("Index out of range", loc, "R003");
+  const copy = (v) => (v instanceof Map ? new Map(v) : v.slice());
+  // Choose the operation once, before the loop that repeats it.
+  function updater(method, loc) {
+    if (method === "append")
+      return (v, a) => {
+        v.push(a);
+        return v;
+      };
+    if (method === "remove")
+      return (v, a) => {
+        v.delete(a);
+        return v;
+      };
+    return (v, a, b) => {
+      if (v instanceof Map) return v.set(a, b);
+      if (a < 0n || a >= v.length) fail("Index out of range", loc, "R003");
       v[Number(a)] = b;
-    }
-    return v;
+      return v;
+    };
   }
-  function value(n) {
-    const { loc, op } = n;
-    step(loc);
-    if (op) return operation(n, op, loc);
-    if (n.name && !n.args && !n.fnref) {
-      const { v } = env.get(n.name);
+  function slotOf(name, scope) {
+    if (!scope.slots.has(name)) scope.slots.set(name, scope.slots.size);
+    return scope.slots.get(name);
+  }
+  const isLocal = (n, scope) =>
+    n.name && !n.args && !n.fnref && scope.slots.has(n.name);
+  // Collections are immutable values. A variable that alone holds the
+  // result of its last update is marked with the frame that owns it, so that a
+  // loop such as xs = xs.append(x) can extend it in place. Any other read ends
+  // that. Asking for a length or one item does not.
+  function peek(n, scope) {
+    if (!isLocal(n, scope)) return expression(n, scope);
+    const slot = scope.slots.get(n.name);
+    return (e) => e[slot];
+  }
+  function read(n, scope) {
+    const slot = scope.slots.get(n.name);
+    if (primitiveKinds.has(n.t)) return (e) => e[slot];
+    return (e) => {
+      const v = e[slot];
       if (v?.owner) v.owner = undefined;
       return v;
-    }
-    if (n.lambda)
-      return {
-        lambda: n,
-        captured: n.captures.map(({ name }) => {
-          const { v } = env.get(name);
-          if (v?.owner) v.owner = undefined;
-          return [name, v];
-        }),
+    };
+  }
+  function extend(slot, x, scope) {
+    const [first, second] = (x.set ? [x.index, x.item] : x.args.slice(1)).map(
+      (n) => expression(n, scope),
+    );
+    const update = updater(x.set ? "set" : x.method, x.loc);
+    return (e) => {
+      const a = first(e),
+        b = second?.(e);
+      let v = e[slot];
+      if (v.owner !== e) {
+        v = e[slot] = copy(v);
+        v.owner = e;
+      }
+      update(v, a, b);
+    };
+  }
+  // Limited programs count one step for every expression and statement.
+  function expression(n, scope) {
+    const run = expressionOf(n, scope);
+    if (unlimited) return run;
+    const { loc } = n;
+    return (e) => {
+      step(loc);
+      return run(e);
+    };
+  }
+  function many(list, scope) {
+    const [a, b, ...more] = list.map((n) => expression(n, scope));
+    if (!a) return () => [];
+    if (!b) return (e) => [a(e)];
+    if (!more.length) return (e) => [a(e), b(e)];
+    return (e) => {
+      const out = [a(e), b(e)];
+      for (const x of more) out.push(x(e));
+      return out;
+    };
+  }
+  function expressionOf(n, scope) {
+    const { loc } = n;
+    if (n.op) return operation(n, scope);
+    if (n.name && !n.args && !n.fnref) return read(n, scope);
+    if (n.lambda) {
+      const inner = {
+        slots: new Map(),
+        types: new Map(),
+        console: false,
+        test: false,
       };
-    if (n.fnref) return { fnref: n.fnref };
+      const kept = n.captures.map(({ name }) => {
+        slotOf(name, inner);
+        return scope.slots.get(name);
+      });
+      for (const p of n.params) slotOf(p.name, inner);
+      const lambda = bodyOf(n.body, inner);
+      return (e) => ({
+        lambda,
+        captured: kept.map((slot) => {
+          const v = e[slot];
+          if (v?.owner) v.owner = undefined;
+          return v;
+        }),
+      });
+    }
+    if (n.fnref) {
+      const v = { fnref: codeFor(n.fnref) };
+      return () => v;
+    }
     if (n.method) {
-      const v = value(n.args[0]);
-      const [a, b] = n.args.slice(1).map(value);
-      if (n.method === "slice") {
+      const items = expression(n.args[0], scope),
+        [first, second] = n.args.slice(1).map((x) => expression(x, scope)),
+        { method } = n;
+      if (method !== "slice") {
+        const update = updater(method, loc);
+        return (e) => {
+          const v = items(e),
+            a = first(e),
+            b = second?.(e);
+          return update(copy(v), a, b);
+        };
+      }
+      return (e) => {
+        const v = items(e),
+          a = first(e),
+          b = second(e);
         const all = typeof v === "string" ? [...v] : v;
         const size = BigInt(all.length);
         const clamp = (i) => Number(i < 0n ? 0n : i > size ? size : i);
         const part = all.slice(clamp(a), clamp(b));
         return typeof v === "string" ? part.join("") : part;
-      }
-      return update(
-        v instanceof Map ? new Map(v) : v.slice(),
-        n.method,
-        [a, b],
-        loc,
-      );
+      };
     }
-    if (n.inputIndex !== undefined) return inputValues[n.inputIndex];
+    if (n.inputIndex !== undefined) return () => inputValues[n.inputIndex];
     if (n.propagate) {
-      const result = value(n.propagate);
-      if (result.tag === "Err") throw new ReturnErr(result);
-      return result.payload;
+      scope.propagates = true;
+      const x = expression(n.propagate, scope);
+      return (e) => {
+        const result = x(e);
+        if (result.tag === "Err") throw new ReturnErr(result);
+        return result.payload;
+      };
     }
-    if (n.units !== undefined) return new Decimal(n.units);
-    if ("value" in n)
-      return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
-    if (n.payload) return { tag: n.tag, items: n.payload.map(value) };
-    if (n.tag)
-      return { tag: n.tag, payload: n.args ? value(n.args[0]) : undefined };
+    if (n.units !== undefined) {
+      const v = new Decimal(n.units);
+      return () => v;
+    }
+    if ("value" in n) {
+      const v = n.value;
+      if (typeof v === "bigint" && (v < min || v > max))
+        return () => range(v, loc);
+      return () => v;
+    }
+    if (n.payload) {
+      const items = many(n.payload, scope),
+        tag = intern(n.tag);
+      return (e) => ({ tag, items: items(e) });
+    }
+    if (n.tag) {
+      const tag = intern(n.tag);
+      if (!n.args) return () => ({ tag, payload: undefined });
+      const x = expression(n.args[0], scope);
+      return (e) => ({ tag, payload: x(e) });
+    }
     if (n.record) {
-      const values = new Array(n.fields.length);
-      for (const field of n.fields) values[field.slot] = value(field.x);
-      return { record: n.record, values };
+      const { record } = n;
+      const fields = n.fields.map(({ slot, x }) => [
+        slot,
+        expression(x, scope),
+      ]);
+      if (fields.every(([slot], i) => slot === i)) {
+        const values = many(
+          n.fields.map((f) => f.x),
+          scope,
+        );
+        return (e) => ({ record, values: values(e) });
+      }
+      return (e) => {
+        const values = blanks(fields.length);
+        for (const [slot, x] of fields) values[slot] = x(e);
+        return { record, values };
+      };
     }
-    if (n.field) return value(n.base).values[n.slot];
+    if (n.field) {
+      const base = expression(n.base, scope),
+        { slot } = n;
+      return (e) => base(e).values[slot];
+    }
     if (n.entries) {
-      const map = new Map();
-      for (const { key, item } of n.entries) map.set(value(key), value(item));
-      return map;
+      const entries = n.entries.map(({ key, item }) => [
+        expression(key, scope),
+        expression(item, scope),
+      ]);
+      return (e) => {
+        const map = new Map();
+        for (const [key, item] of entries) map.set(key(e), item(e));
+        return map;
+      };
     }
     if (n.set) {
-      const v = value(n.set),
-        key = value(n.index),
-        item = value(n.item);
-      return update(
-        v instanceof Map ? new Map(v) : v.slice(),
-        "set",
-        [key, item],
-        loc,
+      const [base, key, item] = [n.set, n.index, n.item].map((x) =>
+        expression(x, scope),
       );
+      const update = updater("set", loc);
+      return (e) => {
+        const v = base(e),
+          a = key(e),
+          b = item(e);
+        return update(copy(v), a, b);
+      };
     }
     if (n.get) {
-      const items = peek(n.get),
-        i = value(n.index);
+      const base = peek(n.get, scope),
+        index = expression(n.index, scope);
       if (n.fallback) {
-        const other = value(n.fallback);
-        if (items instanceof Map) return items.has(i) ? items.get(i) : other;
-        return i < 0n || i >= BigInt(items.length) ? other : items[Number(i)];
+        const fallback = expression(n.fallback, scope);
+        return (e) => {
+          const items = base(e),
+            i = index(e),
+            other = fallback(e);
+          if (items instanceof Map) return items.has(i) ? items.get(i) : other;
+          return i < 0n || i >= items.length ? other : items[Number(i)];
+        };
       }
-      if (items instanceof Map)
-        return items.has(i)
-          ? { tag: "Some", payload: items.get(i) }
-          : { tag: "None" };
-      return i < 0n || i >= BigInt(items.length)
-        ? { tag: "None" }
-        : { tag: "Some", payload: items[Number(i)] };
+      return (e) => {
+        const items = base(e),
+          i = index(e);
+        if (items instanceof Map ? !items.has(i) : i < 0n || i >= items.length)
+          return { tag: "None" };
+        return {
+          tag: "Some",
+          payload: items instanceof Map ? items.get(i) : items[Number(i)],
+        };
+      };
     }
-    if (n.list) return n.list.map(value);
-    if (n.builtin) {
-      if (jsonFunctions.has(n.builtin))
-        return jsonOperation(
-          n.builtin,
-          n.args.map(value)[0],
-          fail,
-          loc,
-          maxText,
-        );
-      if (floatFunctions.has(n.builtin)) {
-        const [a, b] = n.args.map(value);
-        return floatOperation(n.builtin, a, b, fail, loc);
+    if (n.list) return many(n.list, scope);
+    if (n.builtin) return builtin(n, scope);
+    if (n.callee) {
+      const slot = scope.slots.get(n.name),
+        args = many(n.args, scope);
+      return (e) => callValue(e[slot], args(e), loc);
+    }
+    if (n.args) {
+      const args = many(n.args, scope);
+      if (n.name === "print") {
+        if (!scope.console)
+          return () => fail("print needs uses {ConsoleWrite}", loc, "E105");
+        return (e) => {
+          args(e).forEach((v, i) => {
+            if (i) write(" ", loc);
+            display(v, loc);
+          });
+          write("\n", loc);
+        };
       }
-      if (decimalFunctions.has(n.builtin)) {
-        const [a, b] = n.args.map(value);
-        return decimalOperation(n.builtin, a, b, fail, loc);
-      }
-      if (textFunctions.has(n.builtin))
-        return textOperation(n.builtin, n.args.map(value), fail, loc, maxText);
-      if (n.builtin === "read_line") return readLine(loc);
-      if (httpFunctions.has(n.builtin))
-        return httpOperation(n.builtin, n.args.map(value), loc);
-      if (hostFunctions.has(n.builtin))
-        return fileOperation(n.builtin, ...n.args.map(value));
-      if (collectionFunctions.has(n.builtin)) {
-        const [items, by] = n.args.map(value);
-        if (n.builtin === "keys") return [...items.keys()];
+      const code = codeFor(n.name);
+      if (!code.f) fail("Unknown function " + n.name, loc, "E101");
+      if (code.f.consoleWrite && !scope.console)
+        return () => fail(n.name + " requires ConsoleWrite", loc, "E105");
+      return (e) => call(code, args(e), loc);
+    }
+    if (n.unary === "-" && n.a.value === -min) return () => min;
+    if (n.unary === "-" && n.a.units === -min) {
+      const v = new Decimal(min);
+      return () => v;
+    }
+    const a = expression(n.a, scope);
+    if (n.unary === "not") return (e) => !check(a(e), "Bool", loc);
+    if (n.t === "Decimal")
+      return (e) => decimalOperation("negate", a(e), undefined, fail, loc);
+    if (n.t === "Float") return (e) => -a(e) || 0;
+    return (e) => range(-check(a(e), "Int", loc), loc);
+  }
+  function builtin(n, scope) {
+    const { loc, builtin: name } = n;
+    if (name === "len") {
+      const x = peek(n.args[0], scope);
+      return (e) => {
+        const v = x(e);
+        if (v instanceof Map) return BigInt(v.size);
+        return BigInt(typeof v === "string" ? [...v].length : v.length);
+      };
+    }
+    const args = many(n.args, scope);
+    if (jsonFunctions.has(name))
+      return (e) => jsonOperation(name, args(e)[0], fail, loc, maxText);
+    if (floatFunctions.has(name) || decimalFunctions.has(name)) {
+      const run = floatFunctions.has(name) ? floatOperation : decimalOperation;
+      return (e) => {
+        const [a, b] = args(e);
+        return run(name, a, b, fail, loc);
+      };
+    }
+    if (textFunctions.has(name))
+      return (e) => textOperation(name, args(e), fail, loc, maxText);
+    if (name === "read_line") return () => readLine(loc);
+    if (timeFunctions.has(name) || name === "local_offset")
+      return (e) => timeOperation(name, args(e)[0], fail, loc);
+    if (name === "now") return () => BigInt(Math.floor(Date.now() / 1000));
+    if (folderFunctions.has(name))
+      return (e) => folderOperation(name, args(e), loc);
+    if (httpFunctions.has(name))
+      return (e) => httpOperation(name, args(e), loc);
+    if (hostFunctions.has(name)) return (e) => fileOperation(name, ...args(e));
+    if (name === "keys") return (e) => [...args(e)[0].keys()];
+    if (collectionFunctions.has(name))
+      return (e) => {
+        const [items, by] = args(e);
         if (!by) {
           for (const _ of items) step(loc);
           return items.slice().sort(ordered);
@@ -1181,26 +1572,24 @@ export function prepare(project) {
           key: callValue(by, [item], loc),
         }));
         return keyed.sort((a, b) => ordered(a.key, b.key)).map((x) => x.item);
-      }
-      if (n.builtin === "args") return argv;
-      if (n.builtin === "lines") return inputLines(loc);
-      const xs = n.builtin === "len" ? peek(n.args[0]) : value(n.args[0]);
-      if (n.builtin === "arg") {
-        const fallback = n.args[1] ? value(n.args[1]) : "";
-        return xs >= 0n && xs < BigInt(argv.length)
-          ? argv[Number(xs)]
-          : fallback;
-      }
-      if (n.builtin === "int") {
-        if (!/^[+-]?[0-9]+$/.test(xs))
+      };
+    if (name === "args") return () => argv;
+    if (name === "lines") return () => inputLines(loc);
+    if (name === "arg")
+      return (e) => {
+        const [i, fallback = ""] = args(e);
+        return i >= 0n && i < BigInt(argv.length) ? argv[Number(i)] : fallback;
+      };
+    if (name === "int")
+      return (e) => {
+        const [text] = args(e);
+        if (!/^[+-]?[0-9]+$/.test(text))
           fail("Expected a decimal integer", loc, "R003");
-        return range(BigInt(xs), loc);
-      }
-      if (n.builtin === "str") return String(xs);
-      if (n.builtin === "len" && xs instanceof Map) return BigInt(xs.size);
-      if (n.builtin === "len")
-        return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
-      return xs.reduce(
+        return range(BigInt(text), loc);
+      };
+    if (name === "str") return (e) => String(args(e)[0]);
+    return (e) =>
+      args(e)[0].reduce(
         (acc, item) => {
           step(loc);
           if (n.t === "Decimal")
@@ -1209,158 +1598,290 @@ export function prepare(project) {
         },
         n.t === "Decimal" ? new Decimal(0n) : n.t === "Float" ? 0 : 0n,
       );
-    }
-    if (n.callee) return callValue(env.get(n.name).v, n.args.map(value), loc);
-    if (n.args) return call(n.name, n.args.map(value), allowed, loc);
-    if (n.unary === "-" && n.a.value === -min) return min;
-    if (n.unary === "-" && n.a.units === -min) return new Decimal(min);
-    let a = value(n.a);
-    if (n.unary && n.t === "Decimal")
-      return decimalOperation("negate", a, undefined, fail, loc);
-    if (n.unary && n.t === "Float") return -a || 0;
-    if (n.unary)
-      return n.unary === "not"
-        ? !check(a, "Bool", loc)
-        : range(-check(a, "Int", loc), loc);
   }
-  function operation(n, op, loc) {
-    let a = value(n.a);
-    if (op === "and")
-      return check(a, "Bool", loc) && check(value(n.b), "Bool", loc);
-    if (op === "or")
-      return check(a, "Bool", loc) || check(value(n.b), "Bool", loc);
-    let b = value(n.b);
-    if (op === "==" || op === "!=") {
-      const equal = same(a, b, loc);
-      return op === "==" ? equal : !equal;
+  function operation(n, scope) {
+    const { op, loc } = n,
+      type = n.a.t;
+    let a = expression(n.a, scope),
+      b = expression(n.b, scope);
+    if (!unlimited && type !== "Text") {
+      // Limited programs also check every operand.
+      const [x, y] = [a, b];
+      if (op === "and" || op === "or") {
+        a = (e) => check(x(e), "Bool", loc);
+        b = (e) => check(y(e), "Bool", loc);
+      }
     }
-    if (a instanceof Decimal) return decimalOperation(op, a, b, fail, loc);
-    if (op === "+" && n.t === "Text") {
-      if (a.length + b.length > maxText)
-        fail("Text limit exceeded", loc, "R002");
-      return a + b;
+    if (op === "and") return (e) => a(e) && b(e);
+    if (op === "or") return (e) => a(e) || b(e);
+    if (unlimited && ["Int", "Text", "Bool"].includes(type)) {
+      if (op === "==") return (e) => a(e) === b(e);
+      if (op === "!=") return (e) => a(e) !== b(e);
     }
-    if (Array.isArray(a)) return a.concat(b);
-    if (typeof a === "string") {
-      a = compareText(a, b);
-      b = 0;
+    if (op === "==") return (e) => same(a(e), b(e), loc);
+    if (op === "!=") return (e) => !same(a(e), b(e), loc);
+    if (type === "Decimal")
+      return (e) => decimalOperation(op, a(e), b(e), fail, loc);
+    if (type === "Text") {
+      if (op === "+")
+        return (e) => {
+          const x = a(e),
+            y = b(e);
+          if (x.length + y.length > maxText)
+            fail("Text limit exceeded", loc, "R002");
+          return x + y;
+        };
+      const [x, y] = [a, b];
+      a = (e) => compareText(x(e), y(e));
+      b = () => 0;
+    } else if (type !== "Int" && type !== "Float")
+      return (e) => a(e).concat(b(e));
+    // Most operands are a variable or a small number. Reading them here saves
+    // a call for each, which matters most in the embedded engine.
+    const slot = isLocal(n.a, scope) ? scope.slots.get(n.a.name) : undefined;
+    const known = typeof n.b.value === "bigint" && n.b.value < near;
+    if (unlimited && type === "Int" && known && slot !== undefined) {
+      const k = n.b.value;
+      switch (op) {
+        case "+":
+          return (e) => {
+            const v = e[slot] + k;
+            return v < near && v > far ? v : range(v, loc);
+          };
+        case "-":
+          return (e) => {
+            const v = e[slot] - k;
+            return v < near && v > far ? v : range(v, loc);
+          };
+        case "<":
+          return (e) => e[slot] < k;
+        case ">":
+          return (e) => e[slot] > k;
+        case "<=":
+          return (e) => e[slot] <= k;
+        case ">=":
+          return (e) => e[slot] >= k;
+        case "%":
+          if (k) return (e) => e[slot] % k;
+      }
     }
-    if (n.a.t !== "Text") check(a, n.a.t, loc);
-    if (n.a.t !== "Text") check(b, n.a.t, loc);
-    if ((op === "/" || op === "%") && !b) fail("Division by zero", loc, "R001");
+    const zero = () => fail("Division by zero", loc, "R001");
+    // The common case of a small whole number skips the call to range.
+    if (type === "Int")
+      switch (op) {
+        case "+":
+          return (e) => {
+            const v = a(e) + b(e);
+            return v < near && v > far ? v : range(v, loc);
+          };
+        case "-":
+          return (e) => {
+            const v = a(e) - b(e);
+            return v < near && v > far ? v : range(v, loc);
+          };
+        case "*":
+          return (e) => {
+            const v = a(e) * b(e);
+            return v < near && v > far ? v : range(v, loc);
+          };
+      }
     switch (op) {
       case "+":
-        return range(a + b, loc);
+        return (e) => range(a(e) + b(e), loc);
       case "-":
-        return range(a - b, loc);
+        return (e) => range(a(e) - b(e), loc);
       case "*":
-        return range(a * b, loc);
+        return (e) => range(a(e) * b(e), loc);
       case "/":
-        return range(a / b, loc);
+        return (e) => {
+          const x = a(e);
+          return range(x / (b(e) || zero()), loc);
+        };
       case "%":
-        return range(a % b, loc);
+        return (e) => {
+          const x = a(e);
+          return range(x % (b(e) || zero()), loc);
+        };
       case "<":
-        return a < b;
+        return (e) => a(e) < b(e);
       case ">":
-        return a > b;
+        return (e) => a(e) > b(e);
       case "<=":
-        return a <= b;
+        return (e) => a(e) <= b(e);
       case ">=":
-        return a >= b;
+        return (e) => a(e) >= b(e);
     }
   }
-  function run(body, test) {
-    for (const s of body) {
-      step(s.loc);
-      if (s.kind === "while") {
-        while (check(value(s.x), "Bool", s.loc)) {
-          step(s.loc);
-          const signal = run(s.body, test);
-          if (signal?.loop === "break") break;
-          if (signal && !signal.loop) return signal;
-        }
-        continue;
+  // A statement answers nothing, or how it leaves the block around it.
+  function block(body, scope) {
+    const [a, b, ...more] = body.map((s) => {
+      const run = statement(s, scope);
+      if (unlimited) return run;
+      return (e) => {
+        step(s.loc);
+        return run(e);
+      };
+    });
+    if (!a) return () => undefined;
+    if (!b) return a;
+    if (!more.length) return (e) => a(e) ?? b(e);
+    const all = [a, b, ...more];
+    return (e) => {
+      for (let i = 0; i < all.length; i++) {
+        const signal = all[i](e);
+        if (signal) return signal;
       }
-      // Extend a collection in place when no other value can see it.
-      if (
-        s.kind === "assign" &&
-        (s.x.set || ["append", "remove"].includes(s.x.method))
-      ) {
-        const cell = env.get(s.name),
-          base = s.x.set ?? s.x.args[0];
-        if (cell?.mutable && base.name === s.name && !base.args) {
-          owned(cell, s.x);
-          continue;
-        }
+    };
+  }
+  function condition(x, scope, loc) {
+    const run = expression(x, scope);
+    return unlimited ? run : (e) => check(run(e), "Bool", loc);
+  }
+  // Run a loop over plain numbers in WebAssembly. It answers true when done.
+  // After a trap nothing has changed, so the loop starts again here.
+  function fastLoop(s, scope) {
+    if (!accelerate) return;
+    let fast;
+    return (e) => {
+      if (fast === undefined)
+        fast = accelerate?.(functions, " loop", maxDepth, s) ?? null;
+      if (!fast) return false;
+      const { run, names, changed } = fast;
+      const values = names.map((name) => BigInt(e[scope.slots.get(name)]));
+      const level = BigInt(depth);
+      if (run(0n, ...values, level) === undefined) {
+        fast = null;
+        return false;
       }
-      const v = s.range ? value(s.x.args[0]) : s.x ? value(s.x) : undefined;
-      switch (s.kind) {
-        case "let":
-        case "var":
-          if (s.type) check(v, s.type, s.loc);
-          env.set(s.name, { v, mutable: s.kind === "var", type: s.type });
-          break;
-        case "assign": {
-          const cell = env.get(s.name);
-          if (!cell?.mutable)
-            fail("Expected a mutable variable", s.loc, "E103");
-          if (cell.type) check(v, cell.type, s.loc);
-          if (typeof cell.v !== typeof v)
-            fail("Assignment changed type", s.loc, "E102");
-          cell.v = v;
-          break;
-        }
-        case "match": {
-          const arm = s.arms.find((a) => a.tag === v.tag || a.tag === "_");
-          arm.bindings.forEach((name, i) =>
-            env.set(name, { v: v.items ? v.items[i] : v.payload }),
-          );
-          const ret = run(arm.body, test);
-          if (ret) return ret;
-          break;
-        }
-        case "if": {
-          const r = run(check(v, "Bool", s.loc) ? s.yes : s.no, test);
-          if (r) return r;
-          break;
-        }
-        case "break":
-        case "continue":
-          return { loop: s.kind };
-        case "for":
-          if (s.range) {
-            for (let i = 0n; i < v; i++) {
-              step(s.loc);
-              env.set(s.name, { v: i });
-              const ret = run(s.body, test);
-              if (ret?.loop === "break") break;
-              if (ret && !ret.loop) return ret;
+      changed.forEach(([name, type], i) => {
+        const v = run(BigInt(i + 1), ...values, level);
+        e[scope.slots.get(name)] = type === "Bool" ? v === 1n : v;
+      });
+      return true;
+    };
+  }
+  function statement(s, scope) {
+    const { loc } = s;
+    switch (s.kind) {
+      case "while": {
+        const more = condition(s.x, scope, loc),
+          body = block(s.body, scope),
+          fast = fastLoop(s, scope);
+        return (e) => {
+          let count = 0;
+          while (more(e)) {
+            if (fast && ++count === worthwhile && fast(e)) return;
+            step(loc);
+            const signal = body(e);
+            if (signal === BREAK) break;
+            if (signal === RETURN) return signal;
+          }
+        };
+      }
+      case "if": {
+        const test = condition(s.x, scope, loc),
+          yes = block(s.yes, scope),
+          no = block(s.no ?? [], scope);
+        return (e) => (test(e) ? yes(e) : no(e));
+      }
+      case "for": {
+        const items = expression(s.range ? s.x.args[0] : s.x, scope),
+          slot = slotOf(s.name, scope);
+        scope.types.delete(s.name);
+        const body = block(s.body, scope);
+        const fast = s.range && fastLoop(s, scope);
+        if (s.range)
+          return (e) => {
+            const end = items(e);
+            if (fast && end > worthwhile && fast(e)) return;
+            for (let i = 0n; i < end; i++) {
+              step(loc);
+              e[slot] = i;
+              const signal = body(e);
+              if (signal === BREAK) break;
+              if (signal === RETURN) return signal;
             }
-            break;
-          }
+          };
+        return (e) => {
+          const v = items(e);
           for (const item of v instanceof Map ? v.keys() : v) {
-            step(s.loc);
-            env.set(s.name, { v: item });
-            const r = run(s.body, test);
-            if (r?.loop === "break") break;
-            if (r && !r.loop) return r;
+            step(loc);
+            e[slot] = item;
+            const signal = body(e);
+            if (signal === BREAK) break;
+            if (signal === RETURN) return signal;
           }
-          break;
-        case "return":
-          if (test) fail("Tests cannot return", s.loc);
-          return { v };
-        case "assert":
-          if (!test || !check(v, "Bool", s.loc))
-            fail(
-              test ? "Assertion failed" : "Use assert inside a test",
-              s.loc,
-              "T001",
-            );
-          break;
-        case "call":
-          if (v !== undefined) fail("Unused result", s.loc, "E102");
+        };
+      }
+      case "break":
+        return () => BREAK;
+      case "continue":
+        return () => CONTINUE;
+      case "match": {
+        const x = expression(s.x, scope);
+        const arms = s.arms.map((arm) => {
+          const slots = arm.bindings.map((name) => {
+            scope.types.delete(name);
+            return slotOf(name, scope);
+          });
+          return { tag: intern(arm.tag), slots, body: block(arm.body, scope) };
+        });
+        return (e) => {
+          const v = x(e);
+          for (const { tag, slots, body } of arms)
+            if (tag === v.tag || tag === "_") {
+              for (let i = 0; i < slots.length; i++)
+                e[slots[i]] = v.items ? v.items[i] : v.payload;
+              return body(e);
+            }
+        };
+      }
+      case "return": {
+        const x = s.x && expression(s.x, scope);
+        if (scope.test) return () => fail("Tests cannot return", loc);
+        return (e) => {
+          returned = x?.(e);
+          return RETURN;
+        };
+      }
+      case "assert": {
+        const x = condition(s.x, scope, loc);
+        if (!scope.test)
+          return () => fail("Use assert inside a test", loc, "T001");
+        return (e) => {
+          if (!x(e)) fail("Assertion failed", loc, "T001");
+        };
+      }
+      case "call": {
+        const x = expression(s.x, scope);
+        return (e) => {
+          if (x(e) !== undefined) fail("Unused result", loc, "E102");
+        };
+      }
+      case "assign": {
+        // Extend a collection in place when no other value can see it.
+        const base = s.x.set ?? s.x.args?.[0];
+        if (
+          (s.x.set || ["append", "remove"].includes(s.x.method)) &&
+          base.name === s.name &&
+          !base.args
+        )
+          return extend(slotOf(s.name, scope), s.x, scope);
       }
     }
+    const x = expression(s.x, scope),
+      slot = slotOf(s.name, scope);
+    if (s.kind !== "assign") scope.types.set(s.name, s.type);
+    const type = scope.types.get(s.name);
+    if (unlimited || !type)
+      return (e) => {
+        e[slot] = x(e);
+      };
+    return (e) => {
+      const v = x(e);
+      check(v, type, loc);
+      e[slot] = v;
+    };
   }
   function invoke(name, input) {
     name = entry(name);
@@ -1377,10 +1898,14 @@ export function prepare(project) {
         f?.loc,
         "E102",
       );
-    return guard(() => call(name, [range(BigInt(input), f.loc)], false, f.loc));
+    interpreted(f);
+    return guard(() =>
+      call(codeFor(name), [range(BigInt(input), f.loc)], f.loc),
+    );
   }
   // The host's own stack can run out before the call limit does.
   function guard(action) {
+    depth = 0;
     try {
       return action();
     } catch (e) {
@@ -1392,11 +1917,21 @@ export function prepare(project) {
       throw e;
     }
   }
+  const usesC = Boolean(functions.get("main")?.usesC);
+  function interpreted(f) {
+    if (f?.usesC)
+      fail(
+        "Programs that call C libraries run as native programs from the command line.",
+        f.loc,
+        "E105",
+      );
+  }
   const inspect = () => ({
     ...describeProject(units),
     ...(command ? { inputs: command.schema } : {}),
   });
   function executeMode(mode, observer) {
+    if (observer) accelerate = undefined;
     if (mode === "inspect") return formatProject(inspect());
     if (mode === "check") return "OK\n";
     if (mode === "test" || mode === "test-json") {
@@ -1409,7 +1944,14 @@ export function prepare(project) {
         budget = maxSteps;
         depth = 0;
         try {
-          guard(() => enter(body, new Map(), false, true));
+          const scope = {
+            slots: new Map(),
+            types: new Map(),
+            console: false,
+            test: true,
+          };
+          const run = block(body, scope);
+          guard(() => run(blanks(scope.slots.size)));
           results.push({ name: title, passed: true });
           output += "PASS " + title + "\n";
         } catch (e) {
@@ -1457,13 +1999,14 @@ export function prepare(project) {
         fail(
           "No program to run. Call your function on a new line, or choose test mode.",
         );
+      interpreted(functions.get("main"));
       if (command) {
         const parsed = readInputs(command, argv, fail);
         if (parsed.output) return parsed.output;
         inputValues = parsed.values;
       }
       try {
-        guard(() => call("main", [], true, functions.get("main").loc));
+        guard(() => call(codeFor("main"), [], functions.get("main").loc));
       } finally {
         // Keep everything printed before a fault.
         flush();
@@ -1481,6 +2024,7 @@ export function prepare(project) {
     inspect,
     command,
     warnings,
+    usesC,
   };
 }
 export function execute(source, mode = "run") {

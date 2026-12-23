@@ -1,0 +1,10 @@
+fn total(xs: List<Int>, rounds: Int) -> Int:
+    t = 0
+    for r in range(rounds):
+        for x in xs:
+            t += x % 7
+    return t
+var xs: List<Int> = []
+for i in range(1000000):
+    xs = xs.append(i)
+print total(xs, int(arg(0, "1")))

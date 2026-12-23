@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.17 · 23 December 2026 · Experimental**
+**0.1.0-alpha.18 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -51,6 +51,7 @@ test "half a cent rounds up":
 | `Json` | One immutable, validated [JSON value](#71-json). |
 | `JsonError` | Built-in record with `line: Int`, `column: Int` and `message: Text`. |
 | `HttpRequest`, `HttpResponse` | Built-in records for [HTTP](#73-http). |
+| `FileInfo`, `DateTime` | Built-in records for [folders](#74-folders) and [dates](#75-dates-and-time). |
 | Named record | A value with distinct typed fields. Field access, equality and printing use the declaration. |
 | Named enum | A finite set of distinct cases. A case can [carry values](#37-enums-with-values), as in `enum Shape { Rect(Int, Int), Point }`. Construct one with `Shape.Point` or `Shape.Rect(2, 3)`. |
 | `fn(A, B) -> R` | A pure [function value](#38-functions-as-values). It can be passed, named, returned and called. |
@@ -306,11 +307,33 @@ print double("21"), double("bad")
 
 ## 6. Modules, effects and tests
 
-`from math import double as twice` resolves the public declaration `double` in the sibling file `math.yavr`. Use `pub` before a function, enum or record to share it. Declarations are private by default. Each module is linked once. Resolve imports before executing top-level code. Missing files, cycles, inaccessible names, ambiguous aliases and executable statements in imported modules are errors. Imports by path and remote package resolution are outside this version.
+`from math import double as twice` resolves the public declaration `double` in the sibling file `math.yavr`. Use `pub` before a function, enum or record to share it. Declarations are private by default. Each module is linked once. Resolve imports before executing top-level code. Missing files, cycles, inaccessible names, ambiguous aliases and executable statements in imported modules are errors. An import cannot name a path. If no sibling file matches, the import looks for a [package](#61-packages).
 
 `print` writes values separated by one space and a trailing newline. The call form `print(value)` also works. The checker infers console access for functions with inferred returns. A function with an explicit result type must declare `uses {ConsoleWrite}` to print or call a printing function. Only a main function or entry script can read arguments or standard input. Pass those values to helpers.
 
 Named tests live beside declarations. `assert` expects a boolean and belongs inside a test. Tests do not run entry statements or print. Test mode includes imported modules' tests and reports failures by test name. Ordinary execution skips test bodies. Running test mode on a project without tests is an error.
+
+### 6.1 Packages
+
+A package is a folder or a git repository whose top level holds a file named after it, such as `table/table.yavr`. That file's `pub` declarations are what other projects can import. It can import its own sibling files.
+
+```sh
+yavr add ../table
+yavr add https://github.com/name/table v1.0
+yavr install
+yavr remove table
+```
+
+- `add` copies the package's top-level `.yavr` files and license into `packages/NAME` in the current folder and records them in `yavr.lock`. Then `from table import table` works. Running `add` again updates the copy. Give a tag, branch or commit after a git address. Without one YAVR takes the default branch as it is now.
+- The name is the last part of the address, without `.git` or a leading `yavr-`, in lower case and with `_` for `-`. It must start with a letter. A sibling file and a package with the same name produce `E107`.
+- `yavr.lock` is JSON. For each package it holds the source, the git commit, a SHA-256 checksum of every file and the exact version of each package it needs. Commit this file.
+- Every command that reads a project compares package files with their checksums. A changed file stops with `E107`. YAVR never overwrites or deletes a package file that you have edited.
+- `install` checks every copy and restores missing files from the locked commit. A project whose `packages` folder is present builds without git or a network. Commit the folder to keep it that way, or leave it out and run `install` after cloning.
+- A package lists its own packages in its own `yavr.lock`. `add` brings those too. A project holds one version of each package. If two parts of a project need different versions, `add` reports both and changes nothing. A package from git cannot need a local folder.
+- `add` checks the types of a new package on its own before copying it. It never runs package code, git hooks or build steps, and it ignores links, subfolders and submodules. Importing a package still runs its functions with the same rights as your own code, so read what you add.
+- A project can have 1,000 files and 10,000,000 UTF-16 units on the command line. There is no central registry. Errors from these commands use `E108` and exit with 2. The source must be `https`, `ssh` or `file`, or a folder.
+
+[Shared table package](examples/packages/table/table.yavr) · [Stock list](examples/packages/stock/main.yavr) · [Score board](examples/packages/scores/main.yavr) · [Package tests](packages.test.mjs)
 
 ## 7. Built-in operations
 
@@ -388,7 +411,7 @@ match read_file("todo.txt") {
 
 ### 7.3 HTTP
 
-Four functions let the entry script make requests and answer them. This service answers one kind of request.
+Five functions let the entry script make requests and answer them. This service answers one kind of request.
 
 ```yavr
 fn page(request: HttpRequest) -> Text = "Hello, " + request.query.get("name", "world")
@@ -404,6 +427,7 @@ match next_request(8080) {
 | `next_request(port)` | Wait for a request and return `Result<HttpRequest,Text>`. The first call starts listening on 127.0.0.1. A program can use one port. Errors are a port outside 1 to 65535, a port that is taken and a second port. |
 | `respond(status, type, body)` | Answer the latest request. The status is 200 to 599. A `text/` type without a charset gets `; charset=utf-8`. Answering twice, or a bad status or type, stops the program with `R003`. |
 | `http_get(url)` | Fetch an address and follow up to five redirects. Return `Result<HttpResponse,Text>`. Any status counts as `Ok`. |
+| `http_get_all(urls)` | Fetch a `List<Text>` of addresses, up to eight at once. Return `List<Result<HttpResponse,Text>>` in the order of the addresses, whichever finishes first. One failure does not affect the others. |
 | `http_send(method, url, headers, body)` | Send GET, POST, PUT, PATCH or DELETE with a `Map<Text,Text>` of headers. Redirects are returned, not followed. A body without a content type is sent as UTF-8 plain text. |
 | `url_encode(text)` | Encode text for one part of an address. Every byte except ASCII letters, digits and `-._~` becomes `%XX`. Any function can use it. |
 
@@ -415,9 +439,76 @@ match next_request(8080) {
 - Requests go through the installed `curl` program, which verifies certificates and follows the proxy environment variables. Its options travel through a pipe, so headers stay out of the process list. A request can take 30 seconds and a response can hold 16 MiB of UTF-8 text. Without curl the result is `Err("Install curl to use HTTP")`.
 - HTTP works in the command line and native programs on Linux. The browser playground returns `Err("HTTP is unavailable here")`.
 
-[Notes service](examples/service/main.yavr) · [Its rules and tests](examples/service/notes.yavr) · [Its client](examples/service/client.yavr) · [HTTP tests](http.test.mjs)
+[Notes service](examples/service/main.yavr) · [Its rules and tests](examples/service/notes.yavr) · [Its client](examples/service/client.yavr) · [Link checker](examples/programs/links.yavr) · [HTTP tests](http.test.mjs)
 
-### 7.4 Migrating from Alpha 16
+Requests that wait are answered in the order their connections arrived.
+
+### 7.4 Folders
+
+```yavr
+fn sizes(items: List<FileInfo>) -> Int:
+    total = 0
+    for item in items:
+        total += item.size
+    return total
+
+match list_folder("notes") {
+    Ok(items) => { print len(items), "items", sizes(items), "bytes" },
+    Err(problem) => { print problem }
+}
+```
+
+| Operation | Contract |
+| --- | --- |
+| `list_folder(path)` | Return `Result<List<FileInfo>,Text>`, ordered by name. Hidden files are included. A name that is not UTF-8 text gives an error for the whole folder. |
+| `file_info(path)` | Return `Result<FileInfo,Text>` for one file, folder or link. |
+| `make_folder(path)` | Create a folder and any missing parents. An existing folder is fine. |
+| `move_file(from, to)` | Rename a file or folder on the same disk. If anything is already at `to`, the error is `TO already exists` and nothing moves. |
+| `delete_file(path)` | Delete a file, a link or an empty folder. A folder with contents stays. |
+
+- `FileInfo` is a built-in record with `name: Text`, `kind: Text`, `size: Int` and `modified: Int`. The kind is `"file"`, `"folder"`, `"link"` or `"other"`. The size is in bytes and is zero except for files. The time is in [seconds since 1970](#75-dates-and-time).
+- Links are never followed when listing, moving or deleting, so a walk through folders always ends.
+- `make_folder`, `move_file` and `delete_file` return `Result<Unit,Text>`. The check for an existing file and the move are two steps, so another program could still create the file in between.
+- Only the entry script can use these functions. They work in the command line and native programs on Linux. The browser returns `Err("Files are unavailable here")`.
+
+[Folder organiser](examples/programs/organise.yavr) · [Folder and time tests](files.test.mjs)
+
+### 7.5 Dates and time
+
+A time is an `Int`, the number of seconds since the start of 1970 in UTC. Subtract two times to get the seconds between them, and add 86400 for the next day.
+
+```yavr
+match parse_time("2026-12-24 09:00") {
+    Some(at) => {
+        date = date_of(at + 7 * 86400)
+        print format_time(at), weekday(at), date.year, date.month, date.day
+    },
+    None => { print "Write a date like 2026-12-24" }
+}
+```
+
+This prints `2026-12-24 09:00:00 4 2026 12 31`.
+
+| Operation | Contract |
+| --- | --- |
+| `now()` | Return the current time. Entry script only. |
+| `date_of(time)`, `time_of(date)` | Convert to a `DateTime`, and back to `Option<Int>`. A date that does not exist gives `None`. |
+| `parse_time(text)` | Return `Option<Int>`. Accept `2026-12-24`, optionally followed by a space or `T` and `09:00` or `09:00:30`, and then optionally `Z` or an offset such as `+05:30`. Without an offset the text is UTC. |
+| `format_time(time)` | Return text such as `2026-12-24 09:00:00`. Use `slice(0, 10)` for the date alone. |
+| `weekday(time)` | Return 1 for Monday through 7 for Sunday. |
+| `local_offset(time)` | Return the seconds to add to a time to show it on this computer's clock. It depends on the time because of daylight saving. Entry script only. |
+| `sleep(seconds)` | Show pending output and wait. Zero or less returns at once. Entry script only, and not in the browser. |
+
+- `DateTime` is a built-in record with `year`, `month`, `day`, `hour`, `minute` and `second`, all `Int`. Years run from 1 to 9999 in the modern calendar. A time outside them stops the program with `R003`. Leap seconds are not counted.
+- Keep times in UTC and add `local_offset` only to show them. Pass `now()` into your functions so that tests can choose the time.
+
+[Reminders](examples/programs/remind.yavr)
+
+### 7.6 Migrating from Alpha 17
+
+Rename types and functions called `FileInfo` or `DateTime`, which now refer to built-in records. Your own functions still take precedence over the new built-ins `http_get_all`, `list_folder`, `file_info`, `make_folder`, `move_file`, `delete_file`, `now`, `local_offset`, `sleep`, `date_of`, `time_of`, `parse_time`, `format_time` and `weekday`.
+
+### 7.7 Migrating from Alpha 16
 
 - Rename functions and variables that share a name with a new built-in if you want to use the built-in: `sort`, `sort_by`, `keys`, `chars`, `read_line`, `read_file`, `write_file`, `http_get`, `http_send`, `next_request`, `respond` and `url_encode`. Your own functions still take precedence.
 - Rename types and functions called `HttpRequest` or `HttpResponse`. Both names now refer to built-in records.
@@ -452,9 +543,12 @@ An `input` declaration is contextual at the start of a top-level script. It crea
 | --- | --- | --- |
 | Interpreter | A script or `main`, named tests or inspection | Playground, standalone CLI or source launcher |
 | Native program | `build FILE -o NAME` creates a Linux executable. `--entry F` selects a pure function taking one Int and returning Int, Decimal, Float, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC` |
+| Native run | `yavr --native FILE [arguments...]` builds the program if needed and runs it. The option comes before the file. | Linux with GCC or Clang for the first run |
 | WebAssembly | `build FILE --target wasm` creates a self-contained module | No external linker required |
 | Linux library | `build FILE --target lib` creates a shared object | C compiler with shared-library support |
 | C/C++ header | `build FILE --target header -o NAME.h` generates declarations for the same public functions | No C compiler required |
+
+A native run keeps the program and its generated C in `$XDG_CACHE_HOME/yavr` or `~/.cache/yavr`. It uses a kept program only when the generated C is identical, and keeps the newest 100. It behaves like a program from `build`, including its fault messages. It is safe to delete the folder.
 
 Output paths must be new. The native executable and library are generated through C11 with compiler overflow builtins. WebAssembly bytes come directly from the checked representation. Browser controls are JavaScript. The Linux x86-64 CLI embeds the shared frontend as precompiled QuickJS bytecode. The source launcher uses Node.js 22 or 24.
 
@@ -477,6 +571,35 @@ The two library targets accept the same restricted call graph. The entry file is
 
 The [test protocol](spec/cross-target-tests.md) defines the JSON report, exact integer and boolean representation, failures and replay. An assertion or reference fault stops the check before replay. A WebAssembly trap alone does not identify a specific arithmetic error. Ordinary `yavr test FILE` remains available for scripts and nonportable modules.
 
+### 9.3 C libraries
+
+An `extern` block declares functions from a shared library on Linux. No header or development package is needed.
+
+```yavr
+extern "libsqlite3.so.0":
+    pub type Database closes sqlite3_close_v2
+    fn sqlite3_open(path: Text, db: out Database) -> Int32
+    fn message(code: Int32) -> Text = "sqlite3_errstr"
+
+fn version(path: Text) -> Result<Text, Int>:
+    with db = sqlite3_open(path)?:
+        return Ok(message(0))
+```
+
+1. Name the library file as the system does, including its version number. The system's loader finds it on the first call to one of its functions. A missing library or function stops the program with exit status 3.
+2. `type NAME closes FUNCTION` declares a handle. YAVR never looks inside it. Print shows its name, and two handles are equal when they are the same one. A handle is always owned by the program, so do not declare a function that returns a borrowed pointer as returning a handle.
+3. Parameters can be `Int` (`int64_t`), `Int32` (`int32_t`), `Float` (`double`), `Bool` (`int`), `Text` (`const char *`) or a handle. An `Int32` is an `Int` in YAVR. A value that does not fit stops the program. C may read a text only during the call.
+4. Results can be the same types, no result, `Option<Text>` or an `Option` of a handle. `None` stands for a null pointer. Without `Option`, a null pointer stops the program. Text is copied and is not freed. Text that is not UTF-8 stops the program.
+5. `NAME: out HANDLE` stands for a pointer that the function fills in. The function returns an `Int32` status, and YAVR sees `Result<HANDLE,Int>`. Status 0 with a handle is `Ok`. Anything else is `Err(status)`, and a handle made despite the error is closed.
+6. `_: Int32 = -1` passes a fixed number that the caller does not see. `Int` and `Pointer` work the same way, so `_: Pointer = 0` passes a null pointer. `= "name"` after the result gives the C name when it differs.
+7. `with NAME = EXPRESSION` and a block closes the handle when the block ends, including through `return`, `?`, `break` and `continue`. Using it afterwards stops the program with a message. Handles that are still open close when the program ends or stops with a fault, newest first. A signal such as Ctrl+C ends the program at once and the system reclaims its resources.
+8. Programs that call C run as native programs. `yavr FILE` builds and keeps them as `yavr --native` does, which needs GCC or Clang. They do not run in the playground or with `run --json`. Tests cannot reach a C function (`E105`). WebAssembly and library exports cannot either (`E202`).
+9. `yavr inspect` lists each library and marks the functions that use C. A wrong declaration can crash the program or damage its memory, because YAVR cannot check it against the library. Read the `extern` blocks of a package before you add it.
+
+Callbacks, structures, byte buffers and functions with a variable number of arguments are not supported. `extern`, `with`, `out` and `closes` remain ordinary names elsewhere.
+
+[Expense tracker](examples/database/expenses.yavr) · [SQLite module](examples/database/sqlite.yavr) · [Tests](foreign.test.mjs)
+
 ## 10. Diagnostics and limits
 
 `W001` reports a variable that no code reads, as in `Unused variable totl. Did you mean total?` An assignment to a misspelled name creates a new variable, and this warning is how the checker catches it. Start a name with an underscore to silence it. Warnings go to standard error and never change the exit code. `check --json` lists them under `warnings`.
@@ -490,7 +613,7 @@ Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` fo
 | 2 | Usage, syntax, checking, I/O or compilation error, including `E201` for a native build failure, `E202` for unsupported portable code and `E203` for invalid target checks or missing tools |
 | 3 | Interpreter fault including invalid declared input (`R004`), or a compiled call fault (`R005`) |
 
-A project can have 32 files, 50,000 UTF-16 units per file, 250,000 in total, 200 tests and 64 input declarations. Limits while a program runs depend on where it runs.
+A project can have 50,000 UTF-16 units per file, 200 tests and 64 input declarations. The playground accepts 32 files and 250,000 units in total. The command line accepts 1,000 files and 10,000,000 units. Limits while a program runs depend on where it runs.
 
 | Limit | Browser playground | Command line | Native program |
 | --- | --- | --- | --- |
@@ -502,17 +625,21 @@ A project can have 32 files, 50,000 UTF-16 units per file, 250,000 in total, 200
 
 Exceeding a limit stops the program with `R002`. Running out of stack in a native program also reports `R002` with a line number. The website’s comparison tool uses the playground limits. None of these limits is a sandbox. Use trusted programs.
 
+On the command line, functions that only use `Int` and `Bool` and contain a loop or recursion run as WebAssembly inside the interpreter. So do longer loops over such variables in other code. This changes only the speed. If one of them faults, the interpreter repeats it to report the same error, line and column. Target checks and the playground always use the interpreter alone.
+
 ### 10.1 Native memory
 
 Standalone native programs automatically reclaim unreachable storage. A value remains valid when returned from a function, assigned to an outer binding or stored inside another live value. Replacing a binding preserves any earlier copies. During a loop, the original collection remains available for iteration even if its binding changes.
 
 The C backend uses a non-moving mark-and-sweep collector. At compiler-selected points it traces active bindings, intermediate expressions, callers, traversal snapshots and initialized collection elements. It follows record fields and the active payload of a tagged value. Shared nodes are traced once. Text slices can keep an entire source buffer alive. Command arguments and cached standard input remain available until exit.
 
+Values never change, so `xs = xs.set(i, x)` makes a new list. When no other variable or value can still use the old one, a native program changes it in place, and so do `append`, `remove`, map updates and `+` on text. An update then takes about the same time however long the list or map is. The first update after the value was shared, passed to a function or captured copies a list or text once. A map copies only a few small blocks. Maps hash their keys with a random secret, which changes neither the order nor the result.
+
 The initial collection threshold is 512 KiB. After a collection, the next threshold is the retained allocation size plus the greater of that size or 512 KiB. This threshold controls collection frequency. It does not bound process memory. Programs that keep growing their live data can exhaust system memory. A failed allocation raises a native runtime fault when the allocator reports failure.
 
 **Migrating from Alpha 10** · Rebuild native executables to replace the cumulative 64 MiB allocation limit. No source edits are required. This change leaves interpreter limits, scalar libraries and WebAssembly unchanged. The native collector supplies no foreign ownership contract.
 
-[Runtime tests](memory.test.mjs) · [Reproducible measurements](bench/README.md#native-memory-check)
+[Runtime tests](memory.test.mjs) · [Update tests](updates.test.mjs) · [Reproducible measurements](bench/README.md#native-memory-check)
 
 ## 11. Conformance and change policy
 

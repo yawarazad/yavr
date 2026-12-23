@@ -1,7 +1,7 @@
 // Scalar YAVR to WebAssembly 1.0. No JavaScript glue, WASI, linear memory
 // or compiler toolchain is needed at load time. Int and Bool use i64.
-import { prepare } from "./yavr.mjs?v=alpha17";
-import { portable } from "./portable.mjs?v=alpha17";
+import { prepare } from "./yavr.mjs?v=alpha18";
+import { portable, scalarGroup } from "./portable.mjs?v=alpha18";
 
 function size(n) {
   const bytes = [];
@@ -26,8 +26,12 @@ const i64 = 0x7e,
   end = 0x0b,
   trap = 0,
   ret = 0x0f;
-const get = (i) => [0x20, ...size(i)],
-  set = (i) => [0x21, ...size(i)];
+function place(i) {
+  if (i === undefined) throw Error("Unknown variable in a portable function");
+  return size(i);
+}
+const get = (i) => [0x20, ...place(i)],
+  set = (i) => [0x21, ...place(i)];
 const constant = (n) => [0x42, ...integer(n)];
 const ifTrap = [0x04, empty, trap, end];
 const comparisons = {
@@ -82,10 +86,16 @@ function checked(op) {
   return { arity: 2, locals: 1, code: [...code, ...c, end] };
 }
 
-function compile(fn, indices, helper) {
+// With maxDepth, each function takes the depth of its call as a last argument
+// and stops at the same depth as the interpreter.
+function compile(fn, indices, helper, maxDepth) {
   const locals = new Map(fn.params.map(({ name }, i) => [name, i]));
-  const code = [];
-  let count = locals.size;
+  const code = [],
+    level = locals.size,
+    arity = maxDepth ? level + 1 : level;
+  let count = arity;
+  if (maxDepth)
+    code.push(...get(level), ...constant(BigInt(maxDepth)), 0x55, ...ifTrap);
   const emit = (...bytes) => code.push(...bytes);
   const call = (index) => emit(0x10, ...size(index));
   function expr(n, env) {
@@ -95,6 +105,7 @@ function compile(fn, indices, helper) {
     }
     if (n.args) {
       for (const arg of n.args) expr(arg, env);
+      if (maxDepth) emit(...get(level), ...constant(1n), 0x7c);
       call(indices.get(n.name));
       return;
     }
@@ -204,16 +215,51 @@ function compile(fn, indices, helper) {
       }
     }
   }
+  fn.outputs?.forEach((_, i) =>
+    emit(
+      ...get(0),
+      ...constant(BigInt(i + 1)),
+      0x51,
+      0x04,
+      empty,
+      0x23,
+      ...size(i),
+      ret,
+      end,
+    ),
+  );
   body(fn.body, locals);
+  if (fn.outputs) {
+    fn.outputs.forEach((name, i) =>
+      emit(...get(locals.get(name)), 0x24, ...size(i)),
+    );
+    emit(...constant(0n), ret);
+  }
   // Every checked path returns. Keep a terminator for Wasm's structural checker.
   emit(trap, end);
-  return { arity: fn.params.length, locals: count - fn.params.length, code };
+  return { arity, locals: count - arity, code };
 }
 
 export function emitWasm(source) {
   return emitCheckedWasm(portable(prepare(source)));
 }
-export function emitCheckedWasm({ selected, api }) {
+// Move a scalar function and everything it calls to WebAssembly. load is the
+// host's way to run a module. It answers undefined for a trap, and the
+// interpreter then repeats the call to report exactly what went wrong.
+export function accelerator(load) {
+  return (functions, key, maxDepth, loop) => {
+    try {
+      const group = scalarGroup(functions, key, loop);
+      if (!group) return;
+      const api = [{ name: "run", key }];
+      const run = load(emitCheckedWasm({ ...group, api }, maxDepth));
+      return run && { ...group, run };
+    } catch {
+      return;
+    }
+  };
+}
+export function emitCheckedWasm({ selected, api }, maxDepth) {
   const indices = new Map([...selected.keys()].map((name, i) => [name, i]));
   const helpers = new Map();
   function helper(op) {
@@ -221,7 +267,7 @@ export function emitCheckedWasm({ selected, api }) {
     return helpers.get(op);
   }
   const functions = [...selected.values()].map((fn) =>
-    compile(fn, indices, helper),
+    compile(fn, indices, helper, maxDepth),
   );
   for (const op of helpers.keys()) functions.push(checked(op));
   const arities = [...new Set(functions.map((f) => f.arity))];
@@ -239,6 +285,10 @@ export function emitCheckedWasm({ selected, api }) {
     0,
     ...size(indices.get(key)),
   ]);
+  // Only a loop has these, one for each variable it changes.
+  const globals = [...selected.values()].flatMap(({ outputs = [] }) =>
+    outputs.map(() => [i64, 1, ...constant(0n), end]),
+  );
   const bodies = functions.map(({ code, locals }) => {
     const bytes = locals ? [1, ...size(locals), i64, ...code] : [0, ...code];
     return [...size(bytes.length), ...bytes];
@@ -254,6 +304,7 @@ export function emitCheckedWasm({ selected, api }) {
     0,
     ...section(1, vector(types)),
     ...section(3, vector(signatures)),
+    ...(globals.length ? section(6, vector(globals)) : []),
     ...section(7, vector(exports)),
     ...section(10, vector(bodies)),
   ]);

@@ -109,17 +109,34 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "readings.yavr": "examples/readings.yavr",
     "measurements.yavr": "examples/measurements.yavr",
     ...Object.fromEntries(
+      ["stock", "scores"].flatMap((project) =>
+        ["main.yavr", "yavr.lock", "packages/table/table.yavr"].map((file) => [
+          `packages/${project}/${file}`,
+          `examples/packages/${project}/${file}`,
+        ]),
+      ),
+    ),
+    "packages/table/table.yavr": "examples/packages/table/table.yavr",
+    ...Object.fromEntries(
       ["main", "notes", "client"].map((name) => [
         "service/" + name + ".yavr",
         "examples/service/" + name + ".yavr",
       ]),
     ),
     ...Object.fromEntries(
-      ["todo", "sales", "logs", "calculator", "adventure"].map((name) => [
-        name + ".yavr",
-        "examples/programs/" + name + ".yavr",
-      ]),
+      [
+        "todo",
+        "sales",
+        "logs",
+        "calculator",
+        "adventure",
+        "organise",
+        "remind",
+        "links",
+      ].map((name) => [name + ".yavr", "examples/programs/" + name + ".yavr"]),
     ),
+    "database/sqlite.yavr": "examples/database/sqlite.yavr",
+    "database/expenses.yavr": "examples/database/expenses.yavr",
     "memory.yavr": "bench/memory/main.yavr",
     "hello.yavr": "examples/hello.yavr",
     "signal.yavr": "examples/portable/signal.yavr",

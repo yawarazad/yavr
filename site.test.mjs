@@ -249,7 +249,11 @@ test("current specification examples execute or pass their named tests", () => {
     snippets.map((source) =>
       execute(
         { source, args: ["Ada"] },
-        /^test "/m.test(source) ? "test" : "run",
+        /^test "/m.test(source)
+          ? "test"
+          : /^extern "/m.test(source)
+            ? "check"
+            : "run",
       ).trimEnd(),
     ),
     [
@@ -269,7 +273,10 @@ test("current specification examples execute or pass their named tests", () => {
       '{"samples":[2,3],"ok":true}',
       "Starting a new list",
       "HTTP is unavailable here",
+      "Files are unavailable here",
+      "2026-12-24 09:00:00 4 2026 12 31",
       "Ada",
+      "OK",
     ],
   );
 });

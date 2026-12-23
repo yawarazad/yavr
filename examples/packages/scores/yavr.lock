@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "packages": {
+    "table": {
+      "source": "../table",
+      "direct": true,
+      "needs": {},
+      "files": {
+        "table.yavr": "fdaba73b9df2966594202d70f8c9ae638f3b82634766b4063e8b67cc8a72a177"
+      }
+    }
+  }
+}

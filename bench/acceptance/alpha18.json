@@ -1,0 +1,41 @@
+{
+  "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "steps": {
+    "clean checkout": {
+      "source": "working tree"
+    },
+    "no network": {},
+    "command line built from the checkout": {
+      "seconds": 52.9,
+      "version": "0.1.0-alpha.18"
+    },
+    "packages restored and built from the lock file": {},
+    "native service under load": {
+      "requests": 132699,
+      "seconds": 60,
+      "malformed": 4417,
+      "median_ms": 6.81,
+      "p99_ms": 11.42,
+      "slowest_ms": 18,
+      "warm_kib": 2652,
+      "after_kib": 2664
+    },
+    "service from source under load": {
+      "requests": 8535,
+      "seconds": 20,
+      "malformed": 272,
+      "median_ms": 37.06,
+      "p99_ms": 45.59,
+      "slowest_ms": 55,
+      "warm_kib": 8496,
+      "after_kib": 8524
+    },
+    "SQLite survives interrupted programs": {
+      "programs": 200,
+      "interrupted": 31,
+      "confirmed": 169,
+      "stored": 172
+    }
+  }
+}

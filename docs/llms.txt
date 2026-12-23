@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.17 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.18 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -21,8 +21,12 @@ test "extra spaces":
 - Enum cases can carry values, as in enum Expr { Num(Int), Add(Expr, Expr) }. Build Expr.Num(1). Match Expr.Add(a, b) => { ... }. Use _ to ignore a value and _ => { ... } last for all other cases.
 - Records and enums can contain themselves through a list, a map or an enum case, never through Option directly.
 - The entry script can call read_file(path), write_file(path, text) and read_line(). Handle the Result with match. Keep the rest of the program in functions that take and return values.
+- Times are Int seconds since 1970 in UTC. Use now(), parse_time("2026-12-24 09:00") -> Option, format_time(t), date_of(t).year and weekday(t) (1 is Monday). Add local_offset(t) for display. Call now() in the entry script and pass it to functions.
+- Folders: list_folder(path) gives FileInfo(name, kind, size, modified) items. make_folder, move_file and delete_file return Result<Unit,Text>. move_file never replaces a file.
+- For speed, run `yavr --native FILE` (needs a C compiler). Update a collection as `xs = xs.append(x)` or `m = m.set(k, v)` in a loop. That changes it in place.
 - Serve HTTP with a loop in the entry script: match next_request(8080) { Ok(request) => { respond(200, "text/plain", page(request)) }, Err(problem) => { ... } }. Answer each request once. Put the logic in a function that takes an HttpRequest(method, path, query, headers, body).
-- Call a service with http_get(url) or http_send(method, url, {"Name": "value"}, body). Both return Result<HttpResponse,Text>. HttpResponse has status, type and body. Use url_encode for each value placed in an address. HTTP needs the CLI or a native program on Linux.
+- Call a C library on Linux with extern "libsqlite3.so.0": followed by indented declarations such as type Database closes sqlite3_close_v2 and fn sqlite3_open(path: Text, db: out Database) -> Int32. An out handle makes the call return Result<Database,Int>. Types are Int, Int32, Float, Bool, Text, handles and Option of Text or a handle. Pass fixed arguments with _: Pointer = 0. Close a handle with a block: with db = sqlite3_open(path)?: ... Tests cannot call C.
+- Call a service with http_get(url) or http_send(method, url, {"Name": "value"}, body). Both return Result<HttpResponse,Text>. http_get_all(urls) fetches a List<Text> side by side and returns a List<Result<HttpResponse,Text>> in the same order. HttpResponse has status, type and body. Use url_encode for each value placed in an address. HTTP needs the CLI or a native program on Linux.
 - Indent each block after a colon. A line starting with # is a comment.
 - Assign with name = value. Use += or -= to update it. Variables keep their type. Use let name = value for an immutable binding.
 - Ordinary functions have one inferred signature. Annotate parameters when ambiguous, as in fn echo(s: Text) = s.
@@ -45,7 +49,8 @@ test "extra spaces":
 - Use from greetings import greet to import pub fn greet(name) = "Hello, " + name from greetings.yavr in the same directory. Modules have declarations, imports and tests.
 - Use Float for approximate measurements. Write 1f, 1.2f or 8e-1f. Binary64 operations round to nearest with ties to even. Keep operands of the same type. Convert an Int or Decimal with float(x). Conversion may lose precision. trunc(x) returns an Int toward zero.
 - sqrt(2f) returns a Float. format_float(x, 3) produces fixed-point text. Use 0 through 17 places. parse_float(text) returns Option<Float> and accepts scientific notation without a suffix. Division by zero, overflow and negative square roots stop execution. See examples/measure.yavr.
-- Tests use assert and cannot print. Avoid unimplemented features such as concurrency or external packages.
+- Tests use assert and cannot print. Avoid unimplemented features such as concurrency.
+- Share code between projects with packages. Run yavr add ../folder or yavr add https://github.com/name/repo v1.0 in the project folder, then from name import function. Never edit files under packages or yavr.lock by hand. Run yavr install if package files are missing.
 
 ## Built-in reference
 
@@ -56,7 +61,8 @@ test "extra spaces":
 - Decimal: `decimal(Int) -> Decimal`, `parse_decimal(Text) -> Option<Decimal>`, `round(Decimal, Int) -> Decimal`, `format_decimal(Decimal, Int) -> Text`
 - Float: `float(Int or Decimal) -> Float`, `parse_float(Text) -> Option<Float>`, `format_float(Float, Int) -> Text`, `sqrt(Float) -> Float`, `trunc(Float) -> Int`
 - JSON: `parse_json(Text) -> Result<Json,JsonError>`, `format_json(Json) -> Text`, `json_kind(Json) -> Text`, `json_items(Json) -> Option<List<Json>>`, `json_fields(Json) -> Option<Map<Text,Json>>`, `json_as_text(Json) -> Option<Text>`, `json_as_bool(Json) -> Option<Bool>`, `json_as_int(Json) -> Option<Int>`, `json_as_decimal(Json) -> Option<Decimal>`, `json_as_float(Json) -> Option<Float>`, `json_null() -> Json`, `json_boolean(Bool) -> Json`, `json_number(Int or Decimal or Float) -> Json`, `json_string(Text) -> Json`, `json_array(List<Json>) -> Json`, `json_object(Map<Text,Json>) -> Json`
-- Entry script only: `args() -> List<Text>`, `arg(Int, Text) -> Text`, `lines() -> List<Text>`, `read_line() -> Option<Text>`, `read_file(Text) -> Result<Text,Text>`, `write_file(Text, Text) -> Result<Unit,Text>`, `http_get(Text) -> Result<HttpResponse,Text>`, `http_send(Text, Text, Map<Text,Text>, Text) -> Result<HttpResponse,Text>`, `next_request(Int) -> Result<HttpRequest,Text>`, `respond(Int, Text, Text) -> Unit`
+- Dates and time: `date_of(Int) -> DateTime`, `time_of(DateTime) -> Option<Int>`, `parse_time(Text) -> Option<Int>`, `format_time(Int) -> Text`, `weekday(Int) -> Int`
+- Entry script only: `args() -> List<Text>`, `arg(Int, Text) -> Text`, `lines() -> List<Text>`, `read_line() -> Option<Text>`, `read_file(Text) -> Result<Text,Text>`, `write_file(Text, Text) -> Result<Unit,Text>`, `list_folder(Text) -> Result<List<FileInfo>,Text>`, `file_info(Text) -> Result<FileInfo,Text>`, `make_folder(Text) -> Result<Unit,Text>`, `move_file(Text, Text) -> Result<Unit,Text>`, `delete_file(Text) -> Result<Unit,Text>`, `now() -> Int`, `local_offset(Int) -> Int`, `sleep(Int) -> Unit`, `http_get(Text) -> Result<HttpResponse,Text>`, `http_get_all(List<Text>) -> List<Result<HttpResponse,Text>>`, `http_send(Text, Text, Map<Text,Text>, Text) -> Result<HttpResponse,Text>`, `next_request(Int) -> Result<HttpRequest,Text>`, `respond(Int, Text, Text) -> Unit`
 - Methods: `list.get(Int) -> Option<T>`, `list.get(Int, T) -> T`, `list.set(Int, T) -> List<T>`, `list.append(T) -> List<T>`, `list.slice(Int, Int) -> List<T>`, `map.get(Text) -> Option<T>`, `map.get(Text, T) -> T`, `map.set(Text, T) -> Map<Text,T>`, `map.remove(Text) -> Map<Text,T>`, `text.slice(Int, Int) -> Text`
 <!-- /built-ins -->
 

@@ -3,7 +3,7 @@
 // thread and waits there while the main thread handles the connections.
 import { createServer } from "node:net";
 import { isUtf8 } from "node:buffer";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   MessageChannel,
   parentPort,
@@ -93,6 +93,33 @@ function answer(status, type, body, headless) {
     (headless ? "" : body)
   );
 }
+// Run curl for each request, a few side by side.
+async function fetchTogether(configs) {
+  const out = [];
+  const one = (config) =>
+    new Promise((done) => {
+      const parts = [];
+      const child = spawn("curl", ["-q", "-K", "-"], {
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      child.on("error", (error) => done({ code: error.code }));
+      child.stdin.on("error", () => {});
+      child.stdout.on("data", (part) => parts.push(part));
+      child.on("close", (status) =>
+        done({ status, stdout: Buffer.concat(parts) }),
+      );
+      child.stdin.end(config);
+    });
+  let next = 0;
+  const work = async () => {
+    while (next < configs.length) {
+      const i = next++;
+      out[i] = await one(configs[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, work));
+  return out;
+}
 // Runs on the main thread.
 export function serveWorker(worker) {
   let server, port, waiting, pending;
@@ -158,6 +185,10 @@ export function serveWorker(worker) {
       Atomics.notify(signal, 0);
       channel.close();
     };
+    if (http.fetch) {
+      fetchTogether(http.fetch).then(send);
+      return;
+    }
     if (http.reply) {
       if (!pending) return send("No request is waiting for an answer");
       reply(...http.reply);
@@ -206,6 +237,56 @@ const quote = (text) =>
     .replaceAll("\r", "\\r")
     .replaceAll("\t", "\\t") +
   '"\n';
+// Describe a request for curl, or say what is wrong with it. A null method is
+// a plain GET that follows redirects.
+function describe(method, url, headers, body) {
+  const get = method === null,
+    problem = (problem) => ({ problem });
+  if (!get && !["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method))
+    return problem("Use GET, POST, PUT, PATCH or DELETE");
+  if (!/^https?:\/\/[!-~]+$/.test(url))
+    return problem("Use an http or https address without spaces");
+  let config =
+    'silent\ngloboff\nproto = "=http,https"\nproto-redir = "=http,https"\nconnect-timeout = 10\nmax-time = 30\nmax-filesize = 16777216\nheader = "Expect:"\nwrite-out = "\\n%{http_code} %{content_type}"\n';
+  config += "url = " + quote(url);
+  config += get ? "location\nmax-redirs = 5\n" : "request = " + quote(method);
+  let typed = false;
+  for (const [name, value] of headers) {
+    if (!token.test(name))
+      return problem("Check the names of the request headers");
+    if (/[\0-\x1f\x7f]/.test(value))
+      return problem("Check the values of the request headers");
+    if (name.toLowerCase() === "content-type") typed = true;
+    config += "header = " + quote(name + (value ? ": " + value : ";"));
+  }
+  if (!get && (body || !["GET", "DELETE"].includes(method))) {
+    if (!typed)
+      config += 'header = "Content-Type: text/plain; charset=utf-8"\n';
+    config += "data-raw = " + quote(body);
+  }
+  return { config };
+}
+function read(url, run) {
+  const problem = (problem) => ({ problem }),
+    shown = url.slice(0, 500),
+    stdout = Buffer.from(run.stdout ?? "");
+  if (run.code === "ENOENT") return problem("Install curl to use HTTP");
+  if (run.status === 28) return problem("Timed out waiting for " + shown);
+  if (run.status === 60)
+    return problem("Cannot verify the certificate of " + shown);
+  if (run.status === 63) return problem(shown + " sent more than 16 MiB");
+  const tail = stdout.lastIndexOf("\n");
+  if (run.status !== 0 || tail < 0) return problem("Cannot reach " + shown);
+  if (!isText(stdout)) return problem(shown + " did not send UTF-8 text");
+  const [, status, type] = /^(\d+) ?(.*)$/s.exec(
+    stdout.toString("utf8", tail + 1),
+  );
+  return {
+    status: Number(status),
+    type,
+    body: stdout.toString("utf8", 0, tail),
+  };
+}
 export const http = {
   next(port) {
     return port < 1 || port > 65535
@@ -218,54 +299,21 @@ export const http = {
       return "Use a content type such as text/plain";
     return ask({ reply: [status, type, body] });
   },
-  // A null method is a plain GET that follows redirects.
   fetch(method, url, headers, body) {
-    const get = method === null,
-      problem = (problem) => ({ problem }),
-      shown = url.slice(0, 500);
-    if (!get && !["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method))
-      return problem("Use GET, POST, PUT, PATCH or DELETE");
-    if (!/^https?:\/\/[!-~]+$/.test(url))
-      return problem("Use an http or https address without spaces");
-    let config =
-      'silent\ngloboff\nproto = "=http,https"\nproto-redir = "=http,https"\nconnect-timeout = 10\nmax-time = 30\nmax-filesize = 16777216\nheader = "Expect:"\nwrite-out = "\\n%{http_code} %{content_type}"\n';
-    config += "url = " + quote(url);
-    config += get ? "location\nmax-redirs = 5\n" : "request = " + quote(method);
-    let typed = false;
-    for (const [name, value] of headers) {
-      if (!token.test(name))
-        return problem("Check the names of the request headers");
-      if (/[\0-\x1f\x7f]/.test(value))
-        return problem("Check the values of the request headers");
-      if (name.toLowerCase() === "content-type") typed = true;
-      config += "header = " + quote(name + (value ? ": " + value : ";"));
-    }
-    if (!get && (body || !["GET", "DELETE"].includes(method))) {
-      if (!typed)
-        config += 'header = "Content-Type: text/plain; charset=utf-8"\n';
-      config += "data-raw = " + quote(body);
-    }
+    const { problem, config } = describe(method, url, headers, body);
+    if (problem) return { problem };
     const run = spawnSync("curl", ["-q", "-K", "-"], {
       input: config,
       stdio: ["pipe", "pipe", "ignore"],
       maxBuffer: 1 << 26,
     });
-    if (run.error?.code === "ENOENT")
-      return problem("Install curl to use HTTP");
-    if (run.status === 28) return problem("Timed out waiting for " + shown);
-    if (run.status === 60)
-      return problem("Cannot verify the certificate of " + shown);
-    if (run.status === 63) return problem(shown + " sent more than 16 MiB");
-    const tail = run.stdout?.lastIndexOf("\n") ?? -1;
-    if (run.status !== 0 || tail < 0) return problem("Cannot reach " + shown);
-    if (!isText(run.stdout)) return problem(shown + " did not send UTF-8 text");
-    const [, status, type] = /^(\d+) ?(.*)$/s.exec(
-      run.stdout.toString("utf8", tail + 1),
-    );
-    return {
-      status: Number(status),
-      type,
-      body: run.stdout.toString("utf8", 0, tail),
-    };
+    return read(url, { ...run, code: run.error?.code });
+  },
+  fetchAll(urls) {
+    const asked = urls.map((url) => describe(null, url, [], ""));
+    const configs = asked.flatMap((a) => a.config ?? []);
+    const runs = configs.length ? ask({ fetch: configs }) : [];
+    let next = 0;
+    return asked.map((a, i) => (a.config ? read(urls[i], runs[next++]) : a));
   },
 };

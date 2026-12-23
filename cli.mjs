@@ -1,8 +1,9 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha17";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha18";
 import { crossTest } from "./cross.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
-import { emitWasm } from "./docs/wasm.mjs?v=alpha17";
-const version = "0.1.0-alpha.17";
+import { managePackages, packageReader } from "./packages.mjs";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha18";
+const version = "0.1.0-alpha.18";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -15,7 +16,11 @@ export function main(argv, host) {
   const separator =
     argv[0] === "test" && argv.includes("--targets") ? -1 : argv.indexOf("--");
   const forwarded = separator < 0 ? [] : argv.splice(separator).slice(1);
-  const json = argv.at(-1) === "--json";
+  // It comes before the file, so that a program can have an option like it.
+  const fast = argv[0] === "--native";
+  if (fast) argv.shift();
+  const unclear = fast && !argv[0]?.endsWith(".yavr");
+  const json = !fast && argv.at(-1) === "--json";
   if (json) argv.pop();
   if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
   if (
@@ -34,6 +39,7 @@ export function main(argv, host) {
   const [mode, file, ...rest] = argv;
   const usage = `YAVR ${version}
   yavr FILE.yavr [arguments...]
+  yavr --native FILE.yavr [arguments...]
   yavr new DIRECTORY
   yavr run FILE [--json] [-- arguments...]
   yavr check|test|inspect FILE [--json]
@@ -42,11 +48,39 @@ export function main(argv, host) {
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
   yavr build [FILE] --target wasm|lib|header [-o OUTPUT]
+  yavr add FOLDER|GIT_ADDRESS [VERSION]
+  yavr install
+  yavr remove PACKAGE
   yavr doctor [--verify] [--json]
 
 Omit FILE for main.yavr in run, test, check, inspect or build.`;
+  if (unclear) return { code: 2, text: usage + "\n" };
   if (!mode || mode === "--help") return ok(usage + "\n");
   if (mode === "--version") return ok(version + "\n");
+  const words = { add: [1, 2], remove: [1, 1], install: [0, 0] }[mode];
+  if (words && separator < 0) {
+    const given = argv.slice(1);
+    if (
+      given.length < words[0] ||
+      given.length > words[1] ||
+      given.some((word) => !word || word.startsWith("-"))
+    )
+      return { code: 2, text: usage + "\n" };
+    try {
+      const output = managePackages(mode, given, host);
+      return ok(json ? JSON.stringify({ output }) + "\n" : output);
+    } catch (e) {
+      const { code = "E001", message } = e;
+      return {
+        code: 2,
+        text:
+          (json ? JSON.stringify({ code, message }) : code + " " + message) +
+          "\n",
+      };
+    } finally {
+      host.discard();
+    }
+  }
   if (
     mode === "doctor" &&
     file === "--verify" &&
@@ -140,9 +174,12 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     const stdin = path === "-";
     const source = stdin ? host.stdin(200000) : host.read(path, false);
     if (source === null) throw Error("Source limit is 50,000 characters");
+    const packaged = packageReader(host, sibling(path, ""));
     const resolve = (filename) => {
       if (stdin) throw Error("Save the entry script in a file to use imports.");
-      return host.read(sibling(path, filename), true);
+      return filename.startsWith("packages/")
+        ? packaged(filename)
+        : host.read(sibling(path, filename), true);
     };
     return {
       source,
@@ -153,7 +190,9 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       readLine: stdin ? undefined : host.readLine,
       files: { read: host.readText, write: host.writeText },
       http: host.http,
+      folders: host.folders,
       unlimited: true,
+      accelerate: accelerator(host.load),
       write: mode === "run" && !json ? host.write : undefined,
     };
   }
@@ -302,6 +341,20 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         (["test", "check", "inspect"].includes(mode) && !rest.length)
       ) {
         program = warned(prepare(source));
+        if (mode === "run" && (fast || program.usesC) && !json) {
+          const failed = (e) => {
+            throw Object.assign(Error(e.message), { code: "E201" });
+          };
+          if (!host.runNative)
+            failed(Error("Native programs need Linux. Use build instead."));
+          // The kept program is used again only for exactly the same code.
+          const code = `/* YAVR ${version} with ${host.cc} */\n${emitC(source)}`;
+          try {
+            return { code: host.runNative(code, source.args), text: "" };
+          } catch (e) {
+            failed(e);
+          }
+        }
         output = program.executeMode(mode);
       } else invalid();
     }

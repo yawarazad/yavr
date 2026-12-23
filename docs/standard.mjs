@@ -53,7 +53,16 @@ export const hostFunctions = new Map([
   ["read_line", [[], "Option<Text>"]],
   ["read_file", [["Text"], "Result<Text,Text>"]],
   ["write_file", [["Text", "Text"], "Result<Unit,Text>"]],
+  ["list_folder", [["Text"], "Result<List<FileInfo>,Text>"]],
+  ["file_info", [["Text"], "Result<FileInfo,Text>"]],
+  ["make_folder", [["Text"], "Result<Unit,Text>"]],
+  ["move_file", [["Text", "Text"], "Result<Unit,Text>"]],
+  ["delete_file", [["Text"], "Result<Unit,Text>"]],
+  ["now", [[], "Int"]],
+  ["local_offset", [["Int"], "Int"]],
+  ["sleep", [["Int"], "Unit"]],
   ["http_get", [["Text"], "Result<HttpResponse,Text>"]],
+  ["http_get_all", [["List<Text>"], "List<Result<HttpResponse,Text>>"]],
   [
     "http_send",
     [["Text", "Text", "Map<Text,Text>", "Text"], "Result<HttpResponse,Text>"],
@@ -61,8 +70,24 @@ export const hostFunctions = new Map([
   ["next_request", [["Int"], "Result<HttpRequest,Text>"]],
   ["respond", [["Int", "Text", "Text"], "Unit"]],
 ]);
+export const timeFunctions = new Map([
+  ["date_of", [["Int"], "DateTime"]],
+  ["time_of", [["DateTime"], "Option<Int>"]],
+  ["parse_time", [["Text"], "Option<Int>"]],
+  ["format_time", [["Int"], "Text"]],
+  ["weekday", [["Int"], "Int"]],
+]);
+export const folderFunctions = new Set([
+  "list_folder",
+  "file_info",
+  "make_folder",
+  "move_file",
+  "delete_file",
+  "sleep",
+]);
 export const httpFunctions = new Set([
   "http_get",
+  "http_get_all",
   "http_send",
   "next_request",
   "respond",
@@ -75,6 +100,26 @@ export const builtinRecords = new Map([
       ["line", "Int"],
       ["column", "Int"],
       ["message", "Text"],
+    ],
+  ],
+  [
+    "FileInfo",
+    [
+      ["name", "Text"],
+      ["kind", "Text"],
+      ["size", "Int"],
+      ["modified", "Int"],
+    ],
+  ],
+  [
+    "DateTime",
+    [
+      ["year", "Int"],
+      ["month", "Int"],
+      ["day", "Int"],
+      ["hour", "Int"],
+      ["minute", "Int"],
+      ["second", "Int"],
     ],
   ],
   [
@@ -120,6 +165,7 @@ export function compareText(a, b) {
 }
 export const builtins = new Map([
   ...hostFunctions,
+  ...timeFunctions,
   ...textFunctions,
   ...decimalFunctions,
   ...floatFunctions,

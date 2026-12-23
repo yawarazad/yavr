@@ -195,6 +195,7 @@ static const char *j_decode(const char *start,size_t length,int line) {
 static int j_children(const char *s,int line,YMap *fields,int64_t *count,const char ***items) {
   if(*s!=(fields?'{':'[')) return 0;
   JCursor c={s+1,NULL};
+  const uint64_t edit=++map_edits;
   if(items) *items=allocate((strlen(s)/2)*sizeof(**items),line);
   while(*c.p!=']' && *c.p!='}') {
     const char *key=NULL;
@@ -208,7 +209,7 @@ static int j_children(const char *s,int line,YMap *fields,int64_t *count,const c
     const char *start=c.p;
     if(!j_value(&c,1)) return 0;
     const char *value=copy_span(start,(size_t)(c.p-start),line);
-    if(fields) *fields=map_set(*fields,key,&value,sizeof(value),line);
+    if(fields) *fields=map_put(*fields,key,&value,sizeof(value),edit,line);
     else (*items)[(*count)++]=value;
     if(*c.p==',')c.p++;
   }

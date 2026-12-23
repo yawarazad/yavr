@@ -51,6 +51,7 @@ export function specialize(functions, roots, fail) {
       params: fn.params.map((p) => ({ name: p.name, type: replace(p.type) })),
       result: replace(fn.result),
       consoleWrite: fn.consoleWrite,
+      usesC: fn.usesC,
       loc: fn.loc,
     };
     // Register before following nested calls, including recursion.

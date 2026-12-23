@@ -4,20 +4,20 @@ import {
   builtinRecords,
   hostFunctions,
   orderable,
-} from "./standard.mjs?v=alpha17";
+} from "./standard.mjs?v=alpha18";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=alpha17";
-import { inferSignatures } from "./infer.mjs?v=alpha17";
-import { recordRules } from "./records.mjs?v=alpha17";
+} from "./types.mjs?v=alpha18";
+import { inferSignatures } from "./infer.mjs?v=alpha18";
+import { recordRules } from "./records.mjs?v=alpha18";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha17";
+} from "./generics.mjs?v=alpha18";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -223,6 +223,14 @@ export function validate(
         }
         if (n.fnref) {
           const f = functions.get(n.fnref);
+          if (f.foreign)
+            fail(
+              "Wrap the C function to pass it on, as in fn(x) = " +
+                name +
+                "(x)",
+              loc,
+              "E102",
+            );
           if (f.typeParameters)
             fail(
               "Wrap the generic function to choose its types, as in fn(x) = " +
@@ -764,6 +772,19 @@ export function validate(
           returns = yes && no;
           break;
         }
+        case "with": {
+          const t = expr(x);
+          if (!records.get(t)?.closes)
+            fail(
+              "with needs a handle from a C library, found " + showType(t),
+              loc,
+              "E102",
+            );
+          const scope = new Map(env);
+          bind(scope, name, t, false, loc);
+          returns = block(s.body, scope, fn, inLoop);
+          break;
+        }
         case "break":
         case "continue":
           if (!inLoop)
@@ -795,6 +816,62 @@ export function validate(
     for (const cell of introduced) if (!cell.read) unused(cell, env);
     return returns;
   }
+  function checkForeign(name, fn) {
+    const handle = (t) => Boolean(records.get(t)?.closes);
+    const simple = (t) =>
+      ["Int", "Float", "Bool", "Text"].includes(t) || handle(t);
+    for (const p of fn.params)
+      if (!simple(p.type))
+        fail(
+          "C functions take Int, Int32, Float, Bool, Text and handles, found " +
+            showType(p.type),
+          p.loc,
+          "E102",
+        );
+    const { out } = fn.foreign;
+    const [inner] = parameters(fn.result);
+    if (out ? !handle(inner) : false)
+      fail("An out parameter must be a handle type", fn.loc, "E102");
+    if (
+      !out &&
+      fn.result !== "Unit" &&
+      !simple(fn.result) &&
+      !(fn.result.startsWith("Option<") && (inner === "Text" || handle(inner)))
+    )
+      fail("A C function cannot return " + showType(fn.result), fn.loc, "E102");
+  }
+  // A function uses C when it names a C function or another that uses C.
+  function markForeign() {
+    if (![...functions.values()].some((f) => f.foreign)) return;
+    function find(n, seen) {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) return n.forEach((x) => find(x, seen));
+      const target = n.fnref ?? (n.args && !n.callee ? n.name : undefined);
+      if (functions.has(target)) seen(functions.get(target), n);
+      for (const [key, child] of Object.entries(n))
+        if (key !== "loc") find(child, seen);
+    }
+    const callers = new Map([...functions.values()].map((f) => [f, []]));
+    for (const f of functions.values())
+      find(f.body, (target) => callers.get(target).push(f));
+    const queue = [...functions.values()].filter((f) => f.foreign);
+    for (const f of queue) f.usesC = true;
+    for (const f of queue)
+      for (const caller of callers.get(f))
+        if (!caller.usesC) {
+          caller.usesC = true;
+          queue.push(caller);
+        }
+    for (const body of tests.values())
+      find(body, (target, n) => {
+        if (target.usesC)
+          fail(
+            "Tests cannot call C libraries. Test the functions around the call.",
+            n.loc,
+            "E105",
+          );
+      });
+  }
   for (const fn of functions.values()) {
     if (fn.typeParameters) checkTypeParameters(fn, fail);
     declared(fn.result, fn.loc, fn.typeParameters);
@@ -806,13 +883,15 @@ export function validate(
     const scope = new Map();
     for (const param of fn.params)
       bind(scope, param.name, param.type, false, fn.loc);
-    if (!block(fn.body, scope, fn) && fn.result !== "Unit")
+    if (fn.foreign) checkForeign(name, fn);
+    else if (!block(fn.body, scope, fn) && fn.result !== "Unit")
       fail(
         name + " must return " + fn.result + " on every path",
         fn.loc,
         "E106",
       );
   }
+  markForeign();
   for (const body of tests.values()) block(body, new Map(), { test: true });
   specialize(functions, roots, fail);
 }

@@ -42,6 +42,10 @@ static const char *http_fetch(const char *method, const char *url, const y_pair 
   (void)method; (void)url; (void)headers; (void)count; (void)body; (void)out; (void)http_about;
   return "HTTP is unavailable here";
 }
+static void http_fetch_all(const char *const *urls, size_t count, y_response *out, char **problems) {
+  (void)urls; (void)out;
+  for (size_t i = 0; i < count; i++) problems[i] = strdup("HTTP is unavailable here");
+}
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -54,7 +58,7 @@ static const char *http_fetch(const char *method, const char *url, const y_pair 
 #include <time.h>
 #include <unistd.h>
 enum { HTTP_CONNECTIONS = 64, HTTP_HEAD = 16384, HTTP_BODY = 1048576, HTTP_FIELDS = 100,
-       HTTP_SECONDS = 10 };
+       HTTP_SECONDS = 10, HTTP_TOGETHER = 8 };
 typedef struct {
   int fd, draining;
   char *data;
@@ -244,10 +248,15 @@ static void http_write(int fd, int64_t status, const char *type, const char *bod
   http_send_all(fd, head, (size_t)n);
   if (!empty && !headless) http_send_all(fd, body, size);
 }
+// Connections stay in the order they arrived, so that nobody waits for ever.
+static void http_forget(size_t i) {
+  free(http_open[i].data);
+  http_count--;
+  memmove(&http_open[i], &http_open[i + 1], (http_count - i) * sizeof(*http_open));
+}
 static void http_drop(size_t i) {
   close(http_open[i].fd);
-  free(http_open[i].data);
-  http_open[i] = http_open[--http_count];
+  http_forget(i);
 }
 // Refuse a request, then read what the client is still sending for a moment.
 // Closing at once could discard the answer before the client sees it.
@@ -356,14 +365,17 @@ static const char *http_next(int64_t port, y_request *out) {
         c->fd = fd;
         c->deadline = http_now() + HTTP_SECONDS;
       }
-    // Go backwards because dropping a connection moves the last one here.
-    for (size_t i = count; i-- > 0;) {
-      if (!watch[i].revents || !http_read(i, out)) continue;
-      http_pending = http_open[i].fd;
-      http_headless = !strcmp(out->method, "HEAD");
-      free(http_open[i].data);
-      http_open[i] = http_open[--http_count];
-      return NULL;
+    // The oldest goes first. Reading can drop a connection, which moves the
+    // later ones down.
+    for (size_t k = 0, i = 0; k < count; k++) {
+      size_t before = http_count;
+      if (watch[k].revents && http_read(i, out)) {
+        http_pending = http_open[i].fd;
+        http_headless = !strcmp(out->method, "HEAD");
+        http_forget(i);
+        return NULL;
+      }
+      if (http_count == before) i++;
     }
   }
 }
@@ -379,8 +391,9 @@ static void http_option(FILE *file, const char *name, const char *value) {
 }
 // curl supplies certificates, proxies and HTTP/2. Its options travel through a
 // pipe, which keeps tokens out of the process list.
-static const char *http_fetch(const char *method, const char *url, const y_pair *headers,
-                              size_t count, const char *body, y_response *out) {
+typedef struct { pid_t pid; int fd; char *data; size_t used, room, which; } y_transfer;
+static const char *http_begin(const char *method, const char *url, const y_pair *headers,
+                              size_t count, const char *body, y_transfer *out) {
   memset(out, 0, sizeof(*out));
   int get = !method, typed = 0;
   if (get) method = "GET";
@@ -440,18 +453,24 @@ static const char *http_fetch(const char *method, const char *url, const y_pair 
   }
   fclose(config);
   sigaction(SIGPIPE, &before, NULL);
-  char *data = NULL;
-  size_t used = 0, room = 0;
-  for (;;) {
-    if (room - used < 4096) data = (char *)http_memory(data, room = room ? room * 2 : 16384);
-    ssize_t n = read(back[0], data + used, room - used - 1);
-    if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) break;
-    used += (size_t)n;
-  }
-  close(back[0]);
+  out->pid = pid;
+  out->fd = back[0];
+  return NULL;
+}
+// Read what has arrived. Answer 0 once everything has.
+static int http_more(y_transfer *t) {
+  if (t->room - t->used < 4096)
+    t->data = (char *)http_memory(t->data, t->room = t->room ? t->room * 2 : 16384);
+  ssize_t n = read(t->fd, t->data + t->used, t->room - t->used - 1);
+  if (n > 0) t->used += (size_t)n;
+  return n > 0 || (n < 0 && errno == EINTR);
+}
+static const char *http_end(const char *url, y_transfer *t, y_response *out) {
+  char *data = t->data;
+  size_t used = t->used;
   int status;
-  while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+  close(t->fd);
+  while (waitpid(t->pid, &status, 0) < 0 && errno == EINTR) {}
   int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
   const char *problem = NULL;
   size_t tail = used;
@@ -471,6 +490,43 @@ static const char *http_fetch(const char *method, const char *url, const y_pair 
   }
   free(data);
   return problem;
+}
+static const char *http_fetch(const char *method, const char *url, const y_pair *headers,
+                              size_t count, const char *body, y_response *out) {
+  y_transfer t;
+  memset(out, 0, sizeof(*out));
+  const char *problem = http_begin(method, url, headers, count, body, &t);
+  if (problem) return problem;
+  while (http_more(&t)) {}
+  return http_end(url, &t, out);
+}
+// Fetch several addresses side by side. Each has a response or a problem.
+static void http_fetch_all(const char *const *urls, size_t count, y_response *out, char **problems) {
+  y_transfer active[HTTP_TOGETHER];
+  size_t busy = 0, next = 0;
+  while (next < count || busy) {
+    while (busy < HTTP_TOGETHER && next < count) {
+      memset(&out[next], 0, sizeof(*out));
+      const char *problem = http_begin(NULL, urls[next], NULL, 0, "", &active[busy]);
+      problems[next] = problem ? http_copy(problem, strlen(problem)) : NULL;
+      if (!problem) active[busy++].which = next;
+      next++;
+    }
+    struct pollfd fds[HTTP_TOGETHER];
+    for (size_t i = 0; i < busy; i++) {
+      fds[i].fd = active[i].fd;
+      fds[i].events = POLLIN;
+      fds[i].revents = 0;
+    }
+    if (!busy || poll(fds, (nfds_t)busy, -1) < 0) continue;
+    for (size_t i = busy; i--;) {
+      if (!fds[i].revents || http_more(&active[i])) continue;
+      size_t k = active[i].which;
+      const char *problem = http_end(urls[k], &active[i], &out[k]);
+      if (problem) problems[k] = http_copy(problem, strlen(problem));
+      active[i] = active[--busy];
+    }
+  }
 }
 #endif
 `;

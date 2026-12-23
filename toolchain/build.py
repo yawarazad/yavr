@@ -151,11 +151,14 @@ def build():
     data.write_text(header)
     host = TOOLS / "host.cpp"
     # The standalone CLI and compiled programs share one HTTP implementation.
-    source = (ROOT / "native-http.mjs").read_text(encoding="utf-8")
-    http = BUILD / "http.h"
-    http.write_text(re.search(r"httpRuntime = String\.raw`(.*?)`;", source, re.S)[1], encoding="utf-8")
+    shared = []
+    for part in ("http", "files"):
+        source = (ROOT / f"native-{part}.mjs").read_text(encoding="utf-8")
+        shared.append(BUILD / (part + ".h"))
+        code = re.search(part + r"Runtime = String\.raw`(.*?)`;", source, re.S)[1]
+        shared[-1].write_text(code, encoding="utf-8")
     executable = cached(BUILD / "yavr", [cxx, "-std=c++17", *flags, "-I", js, "-I", wm,
-        "-I", BUILD, host, *objects, *linker, "-s"], [host, TOOLS / "targets.hpp", http, data, *objects])
+        "-I", BUILD, host, *objects, *linker, "-s"], [host, TOOLS / "targets.hpp", *shared, data, *objects])
     subprocess.run([executable, "--version"], check=True, env={"PATH": ""})
     print("Ready", executable)
 

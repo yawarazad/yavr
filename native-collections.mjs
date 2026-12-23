@@ -6,7 +6,7 @@ static size_t list_bytes(int64_t count, size_t width, int line) {
     fault(line, "Allocation size overflow");
   return (size_t)count * width;
 }
-static void *list_extend(const void *items, int64_t length, int64_t extra, size_t width, int line) {
+static SLOW void *list_extend(const void *items, int64_t length, int64_t extra, size_t width, int line) {
   if (!extra) return (void *)items;
   int64_t total = length + extra;
   if (length) {
@@ -22,7 +22,26 @@ static void *list_extend(const void *items, int64_t length, int64_t extra, size_
   header(copy)->used = total;
   return copy;
 }
-static void *list_copy(const void *items, int64_t length, size_t width, int line) {
+// Take one more place in storage that only the asking variable can see.
+static inline int list_room(const void *items, int64_t length, size_t width) {
+  allocation *block = header(items);
+  if (((size_t)length + 1) * width > block->size) return 0;
+  block->used = length + 1;
+  return 1;
+}
+// Add to a text that a variable holds. The variable owns its storage while
+// own is set, which then keeps the length plus one.
+static inline void text_add(const char **text, uint64_t *own, const char *more, int line) {
+  size_t size = *own ? (size_t)*own - 1 : strlen(*text), extra = strlen(more);
+  if (!*own || size + extra >= header(*text)->size) {
+    char *room = allocate((*own ? 2 * (size + extra) : size + extra) + 1, line);
+    memcpy(room, *text, size);
+    memcpy(room + size, more, extra + 1);
+    *text = room;
+  } else memcpy((char *)*text + size, more, extra + 1);
+  *own = size + extra + 1;
+}
+static SLOW void *list_copy(const void *items, int64_t length, size_t width, int line) {
   void *copy = allocate(list_bytes(length, width, line), line);
   if (length) memcpy(copy, items, (size_t)length * width);
   return copy;

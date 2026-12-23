@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha18" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha17" />
+    <link rel="stylesheet" href="style.css?v=alpha18" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -140,7 +140,7 @@
           <div class="kicker">On this page</div>
           <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#sorting">Sorting</a><a href="#records">Records</a
           ><a href="#maps">Maps</a><a href="#json">JSON</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
-          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#function-values">Functions as values</a><a href="#enums">Enums with values</a><a href="#files">Files and input</a><a href="#http">Web services</a><a href="#tests">Tests</a><a href="#local">Run locally</a
+          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#function-values">Functions as values</a><a href="#enums">Enums with values</a><a href="#files">Files and input</a><a href="#folders">Folders</a><a href="#dates">Dates and time</a><a href="#http">Web services</a><a href="#tests">Tests</a><a href="#local">Run locally</a
           ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
           ><a href="#builtins">Built-in reference</a><a href="#preview">Current limits</a><a href="#help">Contribute</a>
@@ -523,6 +523,38 @@ print value(Expr.Add(Expr.Number(5), Expr.Negate(Expr.Number(2))))</code></pre>
             The <a href="https://github.com/yawarazad/yavr/blob/main/examples/programs/todo.yavr">to-do list</a>
             shows a complete program.
           </p>
+          <h2 id="folders">Work with folders</h2>
+          <pre><code>match list_folder(&quot;Downloads&quot;) {
+    Ok(items) =&gt; {
+        for item in items:
+            print item.name, item.kind, item.size
+    },
+    Err(problem) =&gt; { print problem }
+}</code></pre>
+          <p>
+            The kind is <code>file</code>, <code>folder</code>, <code>link</code> or <code>other</code>.
+            Use <code>make_folder</code>, <code>move_file</code> and <code>delete_file</code> to change things.
+            Moving never replaces a file, and deleting keeps a folder that has something in it. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/programs/organise.yavr">folder organiser</a>
+            shows its plan before it moves anything.
+          </p>
+          <h2 id="dates">Use dates and time</h2>
+          <pre><code>match parse_time(&quot;2026-12-24&quot;) {
+    Some(day) =&gt; { print &quot;In&quot;, (day - now()) / 86400, &quot;days&quot; },
+    None =&gt; { print &quot;Write a date like 2026-12-24&quot; }
+}</code></pre>
+          <p>
+            A time is a number of seconds, so you can add, subtract and sort times.
+            <code>date_of</code> gives you the year, month and day, <code>format_time</code> gives you text
+            and <code>weekday</code> counts from 1 for Monday. Times are in UTC. Add
+            <code>local_offset(time)</code> to show one on your own clock.
+          </p>
+          <p>
+            Only the entry script can call <code>now()</code>. Pass the time to your functions and a test can
+            use any day it likes. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/programs/remind.yavr">reminder list</a>
+            does this, and uses <code>sleep</code> to wait.
+          </p>
           <h2 id="http">Run a web service</h2>
           <p>
             Ask for the next request, then answer it. Put the decision in an ordinary function
@@ -555,10 +587,38 @@ while running:
     Err(problem) =&gt; { print problem }
 }</code></pre>
           <p>
+            Use <code>http_get_all(urls)</code> to fetch a list of addresses, up to eight at once. The results come
+            back in the same order. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/programs/links.yavr">link checker</a>
+            uses it to check every link in a file.
+          </p>
+          <p>
             Use <code>http_send(method, url, headers, body)</code> to send data. The
             <a href="https://github.com/yawarazad/yavr/tree/main/examples/service">notes service</a> is a
             complete example. It saves notes to a file and comes with a command-line client.
             Read the <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#73-http">HTTP rules and limits</a>.
+          </p>
+          <h2 id="c">Use a C library</h2>
+          <p>
+            Programs can call libraries that are already on your Linux computer, such as SQLite. Declare the
+            functions you need. <code>with</code> closes the database when its block ends, even after an error.
+          </p>
+          <pre><code>extern &quot;libsqlite3.so.0&quot;:
+    type Database closes sqlite3_close_v2
+    fn sqlite3_open(path: Text, db: out Database) -&gt; Int32
+    fn sqlite3_errmsg(db: Database) -&gt; Text
+
+fn check(path: Text) -&gt; Result&lt;Text, Int&gt;:
+    with db = sqlite3_open(path)?:
+        return Ok(sqlite3_errmsg(db))
+
+print check(&quot;money.db&quot;)</code></pre>
+          <p>
+            It prints <code>Ok(not an error)</code>. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/database/expenses.yavr">expense tracker</a>
+            keeps real data this way. These programs need GCC or Clang and do not run in the playground. A wrong
+            declaration can crash a program, so check each one against the library’s manual. Read the
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#93-c-libraries">rules for C libraries</a>.
           </p>
           <h2 id="tests">Keep an example as a test</h2>
           <p>
@@ -728,6 +788,12 @@ json_number(Int or Decimal or Float) -&gt; Json
 json_string(Text) -&gt; Json
 json_array(List&lt;Json&gt;) -&gt; Json
 json_object(Map&lt;Text,Json&gt;) -&gt; Json</code></pre>
+          <h3>Dates and time</h3>
+          <pre><code>date_of(Int) -&gt; DateTime
+time_of(DateTime) -&gt; Option&lt;Int&gt;
+parse_time(Text) -&gt; Option&lt;Int&gt;
+format_time(Int) -&gt; Text
+weekday(Int) -&gt; Int</code></pre>
           <h3>Entry script only</h3>
           <pre><code>args() -&gt; List&lt;Text&gt;
 arg(Int, Text) -&gt; Text
@@ -735,7 +801,16 @@ lines() -&gt; List&lt;Text&gt;
 read_line() -&gt; Option&lt;Text&gt;
 read_file(Text) -&gt; Result&lt;Text,Text&gt;
 write_file(Text, Text) -&gt; Result&lt;Unit,Text&gt;
+list_folder(Text) -&gt; Result&lt;List&lt;FileInfo&gt;,Text&gt;
+file_info(Text) -&gt; Result&lt;FileInfo,Text&gt;
+make_folder(Text) -&gt; Result&lt;Unit,Text&gt;
+move_file(Text, Text) -&gt; Result&lt;Unit,Text&gt;
+delete_file(Text) -&gt; Result&lt;Unit,Text&gt;
+now() -&gt; Int
+local_offset(Int) -&gt; Int
+sleep(Int) -&gt; Unit
 http_get(Text) -&gt; Result&lt;HttpResponse,Text&gt;
+http_get_all(List&lt;Text&gt;) -&gt; List&lt;Result&lt;HttpResponse,Text&gt;&gt;
 http_send(Text, Text, Map&lt;Text,Text&gt;, Text) -&gt; Result&lt;HttpResponse,Text&gt;
 next_request(Int) -&gt; Result&lt;HttpRequest,Text&gt;
 respond(Int, Text, Text) -&gt; Unit</code></pre>
@@ -804,6 +879,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha17"></script>
+    <script src="ui.js?v=alpha18"></script>
   </body>
 </html>

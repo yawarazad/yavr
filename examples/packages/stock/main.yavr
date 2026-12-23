@@ -1,0 +1,16 @@
+# Show what is left in the shop. The table package lines up the columns.
+from table import table
+
+record Item { name: Text, count: Int }
+
+fn rows(items: List<Item>) -> List<List<Text>>:
+    out = [["Item", "Left"]]
+    for item in sort_by(items, fn(item) = item.count):
+        out = out.append([item.name, str(item.count)])
+    return out
+
+print table(rows([Item(name: "Tea", count: 12), Item(name: "Scones", count: 3)]))
+
+test "the scarcest item comes first":
+    items = [Item(name: "a", count: 9), Item(name: "b", count: 1)]
+    assert rows(items) == [["Item", "Left"], ["b", "1"], ["a", "9"]]

@@ -1,0 +1,74 @@
+# Tidy a folder. It shows the plan first and moves files only with --move.
+#   ./yavr organise.yavr Downloads
+#   ./yavr organise.yavr Downloads --by month --move
+input folder
+input by = "type"
+input move = false
+
+record Move { name: Text, place: Text }
+
+fn ending(name: Text) -> Text:
+    parts = split(name, ".")
+    if len(parts) < 2 or parts.get(0, "") == "":
+        return ""
+    return lower(parts.get(len(parts) - 1, ""))
+
+fn type_folder(name: Text) -> Text:
+    kinds = {"jpg": "Pictures", "jpeg": "Pictures", "png": "Pictures", "gif": "Pictures", "mp3": "Music", "wav": "Music", "mp4": "Videos", "mkv": "Videos", "pdf": "Documents", "txt": "Documents", "docx": "Documents", "zip": "Archives", "gz": "Archives"}
+    return kinds.get(ending(name), "Other")
+
+fn month_folder(modified: Int) -> Text = format_time(modified).slice(0, 7)
+
+# Folders, links and hidden files stay where they are.
+fn plan(items: List<FileInfo>, by: Text) -> List<Move>:
+    var moves: List<Move> = []
+    for item in items:
+        if item.kind == "file" and not starts_with(item.name, "."):
+            place = type_folder(item.name)
+            if by == "month":
+                place = month_folder(item.modified)
+            moves = moves.append(Move(name: item.name, place: place))
+    return sort_by(moves, fn(m) = m.place)
+
+if by != "type" and by != "month":
+    print "Use --by type or --by month"
+else:
+    match list_folder(folder) {
+        Ok(items) => {
+            moves = plan(items, by)
+            done = 0
+            for m in moves:
+                target = folder + "/" + m.place
+                if not move:
+                    print m.name, "->", m.place
+                    continue
+                match make_folder(target) {
+                    Ok(_) => {
+                        match move_file(folder + "/" + m.name, target + "/" + m.name) {
+                            Ok(_) => { done += 1 },
+                            Err(problem) => { print problem }
+                        }
+                    },
+                    Err(problem) => { print problem }
+                }
+            if move:
+                print "Moved", done, "of", len(moves)
+            else if len(moves) == 0:
+                print "Nothing to move"
+            else:
+                print "Add --move to move them"
+        },
+        Err(problem) => { print problem }
+    }
+
+test "files go by their ending":
+    assert type_folder("Tea.JPG") == "Pictures"
+    assert type_folder("notes.tar.gz") == "Archives"
+    assert type_folder("README") == "Other"
+
+test "only visible files move":
+    items = [FileInfo(name: "a.txt", kind: "file", size: 1, modified: 0), FileInfo(name: ".env", kind: "file", size: 1, modified: 0), FileInfo(name: "b", kind: "folder", size: 0, modified: 0), FileInfo(name: "c.png", kind: "link", size: 0, modified: 0)]
+    assert plan(items, "type") == [Move(name: "a.txt", place: "Documents")]
+
+test "months come from the date":
+    assert month_folder(1798014906) == "2026-12"

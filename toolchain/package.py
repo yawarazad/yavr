@@ -34,9 +34,15 @@ def main():
         "readings.yavr": ROOT / "examples/readings.yavr",
         "measurements.yavr": ROOT / "examples/measurements.yavr",
         **{name + ".yavr": ROOT / "examples/programs" / (name + ".yavr")
-           for name in ("todo", "sales", "logs", "calculator", "adventure")},
+           for name in ("todo", "sales", "logs", "calculator", "adventure", "organise", "remind", "links")},
         **{"service/" + name + ".yavr": ROOT / "examples/service" / (name + ".yavr")
            for name in ("main", "notes", "client")},
+        **{"database/" + name + ".yavr": ROOT / "examples/database" / (name + ".yavr")
+           for name in ("sqlite", "expenses")},
+        **{"packages/" + name: ROOT / "examples/packages" / name
+           for name in ("table/table.yavr", "stock/main.yavr", "stock/yavr.lock",
+                        "stock/packages/table/table.yavr", "scores/main.yavr", "scores/yavr.lock",
+                        "scores/packages/table/table.yavr")},
         "memory.yavr": ROOT / "bench/memory/main.yavr",
         "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",

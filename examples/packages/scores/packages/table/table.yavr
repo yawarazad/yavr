@@ -1,0 +1,40 @@
+# Line up rows of text in columns. Other projects add this folder as a package.
+fn widest(rows: List<List<Text>>, column: Int) -> Int:
+    width = 0
+    for row in rows:
+        size = len(row.get(column, ""))
+        if size > width:
+            width = size
+    return width
+
+fn padded(text: Text, width: Int) -> Text:
+    out = text
+    while len(out) < width:
+        out += " "
+    return out
+
+pub fn table(rows: List<List<Text>>) -> Text:
+    columns = 0
+    for row in rows:
+        if len(row) > columns:
+            columns = len(row)
+    var widths: List<Int> = []
+    for column in range(columns):
+        widths = widths.append(widest(rows, column))
+    var lines: List<Text> = []
+    for row in rows:
+        line = ""
+        for column in range(len(row)):
+            if column == len(row) - 1:
+                line += row.get(column, "")
+            else:
+                line += padded(row.get(column, ""), widths.get(column, 0) + 2)
+        lines = lines.append(line)
+    return join(lines, "\n")
+
+test "columns line up":
+    assert table([["Tea", "2"], ["Crème brûlée", "10"]]) == "Tea           2\nCrème brûlée  10"
+
+test "rows can have different lengths":
+    assert table([["a"], ["b", "c"]]) == "a\nb  c"
+    assert table([]) == ""

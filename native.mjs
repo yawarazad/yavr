@@ -29,10 +29,11 @@ export function compileC(code, output, library = false) {
         ...(windows ? ["-municode", "-static"] : []),
         file,
         ...(!library ? ["-lm"] : []),
+        ...(!library && !windows ? ["-ldl"] : []),
         "-o",
         binary,
       ],
-      { encoding: "utf8", timeout: 30000 },
+      { encoding: "utf8", timeout: 600000 },
     );
     if (cmd.status !== 0)
       throw Object.assign(

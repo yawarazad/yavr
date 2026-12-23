@@ -1,0 +1,6 @@
+n = int(arg(0, "10"))
+var m: Map<Text, Int> = {}
+for i in range(n):
+    k = str(i * 7919 % 50000)
+    m = m.set(k, m.get(k, 0) + 1)
+print len(m)

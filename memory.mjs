@@ -1,6 +1,8 @@
 // The native runtime collects only at compiler-inserted safe points. Calls
 // can therefore allocate into a partially built result without a moving heap.
 export const memoryRuntime = String.raw`
+// Keep one copy of the less common paths. Copies in each caller slow the build.
+#define SLOW __attribute__((noinline))
 typedef struct allocation {
   struct allocation *next;
   size_t size;
@@ -35,7 +37,10 @@ static void gc_push(YTrace visit, const void *address) {
   }
   work[work_count++] = (YWork){visit, address};
 }
+static void (*before_release)(void);
 static void release_all(void) {
+  // Handles from C libraries close first, while their values still exist.
+  if (before_release) before_release();
   free(text_roots);
   free(work);
   while (blocks) {
@@ -44,7 +49,7 @@ static void release_all(void) {
     free(old);
   }
 }
-static void *allocate(size_t bytes, int line) {
+static SLOW void *allocate(size_t bytes, int line) {
   if (bytes > SIZE_MAX - sizeof(allocation) ||
       heap_bytes > SIZE_MAX - sizeof(allocation) - bytes)
     fault(line, "Allocation size overflow");
@@ -112,7 +117,7 @@ static int has_text(const allocation *block) {
   }
   return lo < text_count && text_roots[lo] - start < block->size;
 }
-static void collect(const YRoot *roots) {
+static SLOW void collect(const YRoot *roots) {
   if (!blocks) return;
   text_count = 0;
   for (const YRoot *r = roots; r; r = r->parent) {

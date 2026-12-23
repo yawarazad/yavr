@@ -20,13 +20,13 @@
       property="og:description"
       content="Get YAVR Alpha 16 for Linux. Read and write JSON, summarize measurements in your browser and explore earlier releases."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha18" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha17" />
+    <link rel="stylesheet" href="style.css?v=alpha18" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -166,11 +166,52 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha18">0.1.0-alpha.18</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Share code between projects, work with folders and dates, and run files much faster.</strong> Add a folder or a git repository as a
+            <a href="projects.html#packages">package</a> with the
+            <a href="platforms.html#install">Linux CLI</a>.
+          </p>
+          <pre>cd packages/stock
+../../yavr add ../table
+../../yavr main.yavr</pre>
+          <ul>
+            <li><code>yavr.lock</code> records the exact commit and a checksum of every file. Projects build
+              offline, and a changed copy is reported.</li>
+            <li>Packages bring the packages they need. Two versions of the same package are refused.</li>
+            <li><code>yavr install</code> restores missing files. <code>yavr remove</code> deletes a package
+              and whatever only it needed. Neither touches a file you have edited.</li>
+            <li><a href="docs.html#folders">List, make, move and delete</a> files and folders. Moving never
+              replaces a file. Try <code>./yavr organise.yavr Downloads</code>, which shows a plan first.</li>
+            <li><a href="docs.html#dates">Dates, time zones and waiting.</a> Try
+              <code>./yavr remind.yavr add "2026-12-24 09:00" "Call Ada"</code>.</li>
+            <li><strong>Much faster without a build.</strong> Running a file with <code>./yavr</code> used to be
+              slow. A recursive <code>fib(28)</code> took 15.2 seconds and now takes 0.11.
+              <a href="benchmarks.html#direct">See the measurements</a>.</li>
+            <li><strong>Lists, maps and text are fast in native programs.</strong> Updating one used to copy all
+              of it. Counting primes below 5 million took over 20 seconds and now takes 0.07.
+              <a href="benchmarks.html#heavy">Compare with C</a>. Rebuild older programs to benefit.</li>
+            <li>Run any program at native speed with <code>./yavr --native todo.yavr</code>. It builds once and keeps
+              the result. This needs GCC or Clang.</li>
+            <li><a href="docs.html#http">Fetch several addresses at once</a> with <code>http_get_all</code>. Try
+              <code>./yavr links.yavr page.md</code>, which finds broken links in a file.</li>
+            <li><strong>Use C libraries.</strong> Declare the functions and call them. <code>with</code> closes a
+              database or file when its block ends. Try
+              <code>./yavr database/expenses.yavr money.db add Lunch 12.50</code>, which uses SQLite.
+              <a href="docs.html#c">See how</a>.</li>
+            <li>Web services answer waiting clients in order. Under constant load, one client could wait almost
+              3 seconds while others were served at once.</li>
+            <li>Command-line projects can have 1,000 files.</li>
+          </ul>
+          <p><strong>Upgrading from Alpha 17</strong> · Rename types called
+            <code>FileInfo</code> or <code>DateTime</code>. See the
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#76-migrating-from-alpha-17">migration notes</a>.</p>
           <h2 id="alpha17">0.1.0-alpha.17</h2>
           <p class="date">23 December 2026</p>
           <p>
             <strong>Write programs you will use.</strong> Five everyday programs now work in the
-            <a href="platforms.html#install">Linux CLI</a> and as native executables.
+            <a href="downloads/yavr-0.1.0-alpha.17-linux-x86_64.tar.xz">Alpha 17 Linux CLI</a> and as native executables.
           </p>
           <pre>./yavr todo.yavr add "Buy tea"
 ./yavr todo.yavr done 1
@@ -197,7 +238,7 @@
           <p>
             <strong>Upgrading from Alpha 16</strong> · Existing programs run unchanged unless they relied on
             a limit. New warnings do not change exit codes. See the
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#74-migrating-from-alpha-16">migration notes</a>.
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#77-migrating-from-alpha-16">migration notes</a>.
           </p>
           <h2 id="alpha16">0.1.0-alpha.16</h2>
           <p class="date">23 December 2026</p>
@@ -566,6 +607,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha17"></script>
+    <script src="ui.js?v=alpha18"></script>
   </body>
 </html>

@@ -1,0 +1,17 @@
+# Print a score board from name=points arguments. It shares the table package.
+from table import table as line_up
+
+fn board(entries: List<Text>) -> Text:
+    var rows: List<List<Text>> = []
+    for entry in entries:
+        parts = split(entry, "=")
+        rows = rows.append([parts.get(0, ""), parts.get(1, "0")])
+    return line_up(rows)
+
+if len(args()) == 0:
+    print board(["Ada=120", "Lin=95"])
+else:
+    print board(args())
+
+test "a missing score counts as zero":
+    assert board(["Ada"]) == "Ada  0"

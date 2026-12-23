@@ -1,0 +1,46 @@
+# Keep expenses in a database.
+#   yavr expenses.yavr money.db add Lunch 12.50
+#   yavr expenses.yavr money.db list
+from sqlite import Database, open, query
+
+fn perform(db: Database, words: List<Text>) -> Result<Text, Text>:
+    _ready = query(db, "create table if not exists expense(name text, amount text)", [])?
+    if len(words) == 3 and words.get(0, "") == "add":
+        match parse_decimal(words.get(2, "")) {
+            None => { return Err("The amount must be a number, such as 12.50") },
+            Some(amount) => {
+                values = [words.get(1, ""), format_decimal(amount, 2)]
+                _added = query(db, "insert into expense values(?, ?)", values)?
+                return Ok("Added " + words.get(1, ""))
+            }
+        }
+    if words == ["list"]:
+        var lines: List<Text> = []
+        total = 0.0
+        for row in query(db, "select name, amount from expense order by rowid", [])?:
+            lines = lines.append(row.get(0, "") + "  " + row.get(1, ""))
+            total += decimal_or_zero(row.get(1, ""))
+        return Ok(join(lines.append("Total  " + format_decimal(total, 2)), "\n"))
+    return Err("Use add NAME AMOUNT or list")
+
+fn decimal_or_zero(text: Text) -> Decimal:
+    match parse_decimal(text) {
+        Some(value) => { return value },
+        None => { return 0.0 }
+    }
+
+fn work(path: Text, words: List<Text>) -> Result<Text, Text>:
+    with db = open(path)?:
+        return perform(db, words)
+
+if len(args()) < 2:
+    print "Use expenses.yavr FILE add NAME AMOUNT, or expenses.yavr FILE list"
+else:
+    match work(arg(0), args().slice(1, len(args()))) {
+        Ok(text) => { print text },
+        Err(problem) => { print "Problem:", problem }
+    }
+
+test "amounts":
+    assert decimal_or_zero("2.50") == 2.5
+    assert decimal_or_zero("soon") == 0.0

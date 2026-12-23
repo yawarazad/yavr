@@ -1,0 +1,122 @@
+# Keep reminders in reminders.txt and wait for them.
+#   ./yavr remind.yavr add "2026-12-24 09:00" "Call Ada"
+#   ./yavr remind.yavr list
+#   ./yavr remind.yavr wait
+record Reminder { at: Int, text: Text }
+
+fn read(text: Text) -> List<Reminder>:
+    var out: List<Reminder> = []
+    for line in split(text, "\n"):
+        parts = split(line, "\t")
+        match parse_time(parts.get(0, "")) {
+            Some(at) => { out = out.append(Reminder(at: at, text: parts.get(1, ""))) },
+            None => { continue }
+        }
+    return sort_by(out, fn(r) = r.at)
+
+# The file holds UTC times, so it still works after travelling.
+fn write(items: List<Reminder>) -> Text:
+    out = ""
+    for item in items:
+        out += format_time(item.at) + "\t" + item.text + "\n"
+    return out
+
+fn plural(n: Int, word: Text) -> Text:
+    if n == 1:
+        return "1 " + word
+    return str(n) + " " + word + "s"
+
+fn left(seconds: Int) -> Text:
+    if seconds <= 0:
+        return "now"
+    if seconds < 3600:
+        return "in " + plural((seconds + 59) / 60, "minute")
+    if seconds < 86400:
+        return "in " + plural(seconds / 3600, "hour")
+    return "in " + plural(seconds / 86400, "day")
+
+fn day_name(at: Int) -> Text:
+    return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].get(weekday(at) - 1, "")
+
+fn describe(item: Reminder, time: Int, offset: Int) -> Text:
+    local = item.at + offset
+    return day_name(local) + " " + format_time(local).slice(0, 16) + "  " + item.text + " (" + left(item.at - time) + ")"
+
+fn due(items: List<Reminder>, time: Int) -> List<Reminder>:
+    var out: List<Reminder> = []
+    for item in items:
+        if item.at <= time:
+            out = out.append(item)
+    return out
+
+var items: List<Reminder> = []
+match read_file("reminders.txt") {
+    Ok(text) => { items = read(text) },
+    Err(_) => { items = [] }
+}
+command = arg(0, "list")
+changed = false
+
+if command == "add":
+    match parse_time(arg(1, "")) {
+        Some(local) => {
+            # Read the time as this computer's clock shows it.
+            at = local - local_offset(local)
+            item = Reminder(at: at, text: join(split(trim(arg(2, "Reminder")), "\n"), " "))
+            items = sort_by(items.append(item), fn(r) = r.at)
+            changed = true
+            print describe(item, now(), local_offset(at))
+        },
+        None => { print "Write the time like 2026-12-24 09:00" }
+    }
+else if command == "list":
+    for item in items:
+        print describe(item, now(), local_offset(item.at))
+    if len(items) == 0:
+        print "No reminders"
+else if command == "wait":
+    while len(items) > 0:
+        # Read again, since another window may have added a reminder.
+        match read_file("reminders.txt") {
+            Ok(text) => { items = read(text) },
+            Err(problem) => {
+                print problem
+                break
+            }
+        }
+        ready = due(items, now())
+        for item in ready:
+            print item.text
+        if len(ready) > 0:
+            items = items.slice(len(ready), len(items))
+            match write_file("reminders.txt", write(items)) {
+                Ok(_) => { continue },
+                Err(problem) => {
+                    print problem
+                    break
+                }
+            }
+        sleep(1)
+    print "Nothing left"
+else:
+    print "Use add, list or wait"
+
+if changed:
+    match write_file("reminders.txt", write(items)) {
+        Ok(_) => { changed = false },
+        Err(problem) => { print problem }
+    }
+
+test "reminders survive being saved, in order":
+    later = Reminder(at: 1798014906, text: "Tea")
+    sooner = Reminder(at: 60, text: "Café")
+    assert read(write([later, sooner])) == [sooner, later]
+    assert read("nonsense\n\n") == []
+
+test "the wait is easy to read":
+    assert left(30) == "in 1 minute"
+    assert left(7300) == "in 2 hours"
+    assert left(200000) == "in 2 days"
+
+test "times are shown on the local clock":
+    assert describe(Reminder(at: 0, text: "Tea"), 0, 19800) == "Thu 1970-01-01 05:30  Tea (now)"

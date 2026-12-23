@@ -40,6 +40,7 @@ const host = {
   platform: "linux",
   cc: "cc",
   hasCompiler: () => true,
+  readText: () => undefined,
   read: source,
   targets,
   wasmEngine: "V8",

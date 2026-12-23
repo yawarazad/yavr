@@ -1,8 +1,11 @@
 program = item { item }
-item = import | declaration | input | statement
+item = import | foreign | declaration | input | statement
 input = "input" ID [ "=" ( TEXT | [ "-" ] INT | "false" ) ]
 import = "from" ID "import" imported { "," imported }
 imported = ID [ "as" ID ]
+foreign = "extern" TEXT ( "{" { outside } "}" | ":" NL INDENT outside { NL outside } DEDENT )
+outside = [ "pub" ] ( "type" ID "closes" ID | "fn" ID "(" [ given { "," given } ] ")" [ "->" type ] [ "=" TEXT ] )
+given = ID ":" [ "out" ] type | "_" ":" ( "Int" | "Int32" | "Pointer" ) "=" [ "-" ] INT
 declaration = [ "pub" ] ( function | enumeration | record ) | "test" TEXT block
 record = "record" ID "{" field { "," field } "}"
 field = ID ":" type
@@ -16,13 +19,14 @@ type = ID [ "<" type { "," type } ">" ] | "fn" "(" [ type { "," type } ] ")" "->
 effects = "uses" "{" ID { "," ID } "}"
 block = braced | ":" NL INDENT statement { NL statement } DEDENT
 braced = "{" [ statement { NL statement } ] "}"
-statement = binding | assignment | branch | loop | "break" | "continue" | selection | exit | assertion | output | call | propagation
+statement = binding | assignment | branch | loop | resource | "break" | "continue" | selection | exit | assertion | output | call | propagation
 propagation = atom { suffix } "?"
 output = "print" expr { "," expr }
 binding = ( "let" | "var" ) ID [ ":" type ] "=" expr
 assignment = ID ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) expr
 branch = "if" expr block [ "else" ( block | branch ) ]
 loop = "for" ( ID | "_" ) "in" expr block | "while" expr block
+resource = "with" ID "=" expr block
 selection = "match" expr "{" arm { "," arm } "}"
 arm = pattern "=>" braced
 pattern = ID "." ID [ "(" bound { "," bound } ")" ] | ID "(" bound ")" | "None" | "_"

@@ -1,23 +1,27 @@
 import {
   builtins,
   jsonFunctions,
+  folderFunctions,
   hostFunctions,
+  timeFunctions,
   httpFunctions,
   collectionFunctions,
-} from "./docs/standard.mjs?v=alpha17";
+} from "./docs/standard.mjs?v=alpha18";
 import { jsonRuntime } from "./native-json.mjs";
 import { httpRuntime, httpValues } from "./native-http.mjs";
+import { filesRuntime, filesValues, timeRuntime } from "./native-files.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha17";
-import { parameters, isFunction } from "./docs/types.mjs?v=alpha17";
+import { variants } from "./docs/check.mjs?v=alpha18";
+import { parameters, isFunction } from "./docs/types.mjs?v=alpha18";
 import { memoryRuntime, stackRuntime } from "./memory.mjs";
 import { collectionRuntime, textRuntime } from "./native-collections.mjs";
 import { mapRuntime } from "./maps.mjs";
+import { foreignRuntime } from "./native-foreign.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha17";
-import { prepare } from "./docs/yavr.mjs?v=alpha17";
+import { portable } from "./docs/portable.mjs?v=alpha18";
+import { prepare } from "./docs/yavr.mjs?v=alpha18";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -110,9 +114,15 @@ static int64_t parse_int(const char *s,int line){
   return value;
 }
 static const char *decimal(int64_t n,int line){
-  char *s=allocate(22,line);
-  snprintf(s,22,"%" PRId64,n);
-  return s;
+  char digits[20], *s=digits+20;
+  uint64_t left=n<0?-(uint64_t)n:(uint64_t)n;
+  do *--s=(char)('0'+left%10); while(left/=10);
+  size_t size=(size_t)(digits+20-s), sign=n<0;
+  char *out=allocate(size+sign+1,line);
+  *out='-';
+  memcpy(out+sign,s,size);
+  out[sign+size]=0;
+  return out;
 }
 static int64_t text_len(const char *text,int units) {
   int64_t n=0;
@@ -361,7 +371,11 @@ export function emitCheckedC(program, entry, exports) {
   let usesDecimals = false;
   let usesFloats = false;
   let usesJson = false,
-    usesHttp = false;
+    usesHttp = false,
+    usesFiles = false,
+    usesTime = false,
+    usesForeign = false;
+  const handle = (t) => Boolean(records.get(t)?.closes);
   // An enum whose cases carry values is a pointer to an immutable block.
   const boxed = (t) => enums.has(t) && enums.get(t).payloads.size > 0;
   const plain = (t) => enums.has(t) && !boxed(t);
@@ -377,6 +391,11 @@ export function emitCheckedC(program, entry, exports) {
     }
     if (t === "Text" || t === "Json") return "const char*";
     if (scalar(t)) return "int64_t";
+    if (handle(t)) {
+      if (!usesForeign) declarations.push(foreignRuntime);
+      usesForeign = true;
+      return "y_handle *";
+    }
     if (types.has(t)) return types.get(t);
     const name = "Y" + types.size;
     types.set(t, name);
@@ -393,6 +412,7 @@ export function emitCheckedC(program, entry, exports) {
   }
   function describe(t) {
     if (!types.has(t)) typeName(t);
+    if (handle(t)) return;
     if (complete.has(t) || t.startsWith("Map<") || scalar(t)) return;
     if (t === "Text" || t === "Json") return;
     complete.add(t);
@@ -405,7 +425,12 @@ export function emitCheckedC(program, entry, exports) {
     if (records.has(t))
       fields = records.get(t).fields.map((f) => field(f.type, "m" + f.slot));
     else if (t.startsWith("List<"))
-      fields = ["int64_t length;", typeName(parameters(t)[0]) + " *items;"];
+      fields = [
+        "int64_t length;",
+        // A yes or no needs only one byte in a list.
+        (parameters(t)[0] === "Bool" ? "uint8_t" : typeName(parameters(t)[0])) +
+          " *items;",
+      ];
     else if (isFunction(t)) {
       const args = parameters(t).map(typeName),
         result = args.pop();
@@ -448,6 +473,7 @@ export function emitCheckedC(program, entry, exports) {
     if (t === "Text" || t === "Json") return "trace_text";
     if (scalar(t)) return null;
     if (isFunction(t)) return "trace_fn";
+    if (handle(t)) return "trace_handle";
     if (traces.has(t)) return traces.get(t);
     const type = ctype(t),
       body = [];
@@ -524,7 +550,7 @@ export function emitCheckedC(program, entry, exports) {
   const compared = new Set();
   function equal(t, a, b, line) {
     if (t === "Text" || t === "Json") return "(strcmp(" + a + "," + b + ")==0)";
-    if (scalar(t)) return "(" + a + "==" + b + ")";
+    if (scalar(t) || handle(t)) return "(" + a + "==" + b + ")";
     const type = ctype(t),
       fn = "eq_" + type;
     if (!compared.has(t)) {
@@ -543,18 +569,19 @@ export function emitCheckedC(program, entry, exports) {
         const item = parameters(t)[1];
         const test = equal(
           item,
-          mapItem(item, "a"),
-          mapItem(item, "b"),
+          mapItem(item, "x"),
+          mapItem(item, "y"),
           "line",
         );
-        declarations.push(`static int ${fn}_nodes(const YNode *a, YMap other, int line) {
-  if (!a) return 1;
-  const YNode *b = map_find(other, a->key);
-  return b && ${test} && ${fn}_nodes(a->child[0], other, line) && ${fn}_nodes(a->child[1], other, line);
-}`);
         body = [
           "if(a.root==b.root)return 1;",
-          `if(a.length!=b.length || !${fn}_nodes(a.root, b, line))return 0;`,
+          "if(a.length!=b.length)return 0;",
+          "if(!a.length)return 1;",
+          "const YNode **nodes=map_all(a,line); int same=1;",
+          "for(int64_t i=0;same && i<a.length;i++){ const YNode *x=nodes[i], *y=map_find(b,x->key);",
+          `same=y && ${test}; }`,
+          "free(nodes);",
+          "if(!same)return 0;",
         ];
       } else if (t.startsWith("List<")) {
         const test = equal(
@@ -652,6 +679,7 @@ export function emitCheckedC(program, entry, exports) {
     if (t === "Int") return emit('printf("%" PRId64,(int64_t)(' + v + "));");
     if (t === "Decimal") return emit("dec_show(" + v + ");");
     if (t === "Float") return emit("fp_show(" + v + ");");
+    if (handle(t)) return emit(`fputs("${records.get(t).name}",stdout);`);
     const type = ctype(t),
       fn =
         "show_" + type + (plain(t) ? "_" + [...enums.keys()].indexOf(t) : "");
@@ -721,6 +749,101 @@ export function emitCheckedC(program, entry, exports) {
     '"';
   if (command) emit(emitCommand(command, sourceName));
   let returnType;
+  // Handles that a with block closes, outermost first. Leaving a loop closes
+  // those opened inside it. Leaving the function closes them all.
+  let withs = [],
+    loopStart = 0;
+  const closing = (from) =>
+    withs
+      .slice(from)
+      .reverse()
+      .map((v) => `handle_close(${v});`)
+      .join(" ");
+  // Collections are values, so an update makes a new one. A variable that
+  // alone holds its value can change it in place instead. Each variable with
+  // such an update has an own_ flag, which any other use of its value clears.
+  // Text also keeps its length there, plus one. Maps keep their edit number.
+  let tracked = new Set();
+  const isTracked = (n) => n.name && !n.args && !n.fnref && tracked.has(n.name);
+  // Use a value now without keeping it.
+  function peek(n) {
+    return isTracked(n) ? "v_" + n.name : expr(n);
+  }
+  // The updates in x = x.set(...).remove(...) or s = s + a + b, first to last.
+  // Later ones wait until every argument is ready, so none before them may stop
+  // the program.
+  function updates(s) {
+    if (library || s.kind !== "assign") return;
+    const list = [];
+    for (let x = s.x; ;) {
+      if (x.name === s.name && !x.args && !x.fnref) break;
+      const { t } = x;
+      const text = x.op === "+" && t === "Text";
+      const method = x.set ? "set" : x.method;
+      if (!text && !(t && ["set", "append", "remove"].includes(method))) return;
+      if (list.length && t.startsWith("List<") && method === "set") return;
+      list.unshift({ x, method });
+      x = text ? x.a : (x.set ?? x.args[0]);
+    }
+    return list.length ? list : undefined;
+  }
+  function findTracked(body, found = new Set()) {
+    for (const s of body) {
+      if (updates(s)) found.add(s.name);
+      for (const child of [s.yes, s.no, s.body])
+        if (child) findTracked(child, found);
+      for (const arm of s.arms ?? []) findTracked(arm.body, found);
+    }
+    return found;
+  }
+  function track(name) {
+    if (tracked.has(name)) emit(`uint64_t own_${name}=0;`);
+  }
+  function update(name, list) {
+    const v = "v_" + name,
+      own = "own_" + name;
+    // A list looks for unused storage only when it needs more.
+    if (!list[0].x.t.startsWith("List<")) poll();
+    const ready = list.map(({ x, method }) => {
+      const args = !method
+        ? [x.b]
+        : x.set
+          ? [x.index, x.item]
+          : x.args.slice(1);
+      return args.map((n) => temp(n.t, expr(n)));
+    });
+    list.forEach(({ x, method }, k) => {
+      const [a, b] = ready[k],
+        { line } = x.loc;
+      if (!method) return emit(`text_add(&${v},&${own},${a},${line});`);
+      if (x.t.startsWith("Map<")) {
+        emit(`if(!${own})${own}=++map_edits;`);
+        const call =
+          method === "remove"
+            ? `map_drop(${v},${a},${own},${line})`
+            : `map_put(${v},${a},&${b},sizeof(${b}),${own},${line})`;
+        return emit(`${v}=${call};`);
+      }
+      const width = `sizeof(*${v}.items)`;
+      if (method === "set") {
+        emit(
+          `if(${a}<0 || ${a}>=${v}.length)fault(${line},"Index out of range");`,
+        );
+        emit(
+          `if(!${own}){ gc_poll(${roots}); ${v}.items=list_copy(${v}.items,${v}.length,${width},${line}); ${own}=1; }`,
+        );
+        return emit(`${v}.items[${a}]=${b};`);
+      }
+      // Spare room can belong to storage that older copies still use.
+      const room = "room" + uid++;
+      emit(`if(!${own} || !list_room(${v}.items,${v}.length,${width})){`);
+      emit(
+        `gc_poll(${roots}); void *${room}=list_extend(${v}.items,${v}.length,1,${width},${line});`,
+      );
+      emit(`if(${room}!=(void*)${v}.items){ ${v}.items=${room}; ${own}=1; } }`);
+      emit(`${v}.items[${v}.length++]=${a};`);
+    });
+  }
   function expr(n) {
     if (n.inputIndex !== undefined)
       return (
@@ -732,7 +855,7 @@ export function emitCheckedC(program, entry, exports) {
       const result = temp(source, expr(n.propagate));
       // Only the error payload has the same type in both Result layouts.
       emit(
-        `if (${result}.tag == ${caseNumber(source, "Err")}) return (${ctype(returnType)}){.tag=${caseNumber(returnType, "Err")},.data.p_Err=${result}.data.p_Err};`,
+        `if (${result}.tag == ${caseNumber(source, "Err")}) { ${closing(0)} return (${ctype(returnType)}){.tag=${caseNumber(returnType, "Err")},.data.p_Err=${result}.data.p_Err}; }`,
       );
       return result + ".data.p_Ok";
     }
@@ -749,8 +872,10 @@ export function emitCheckedC(program, entry, exports) {
       (op === "+" && (t === "Text" || t.startsWith("List<"))) ||
       jsonFunctions.has(n.builtin) ||
       hostFunctions.has(n.builtin) ||
+      timeFunctions.has(n.builtin) ||
       collectionFunctions.has(n.builtin) ||
       (n.builtin && (t === "Text" || t === "List<Text>")) ||
+      (n.args && !n.callee && functions.get(n.name)?.foreign) ||
       (n.name === "print" && n.args.some((arg) => tracer(arg.t)))
     )
       poll();
@@ -821,7 +946,9 @@ export function emitCheckedC(program, entry, exports) {
       return v;
     }
     if (n.entries || n.set) {
-      const v = temp(t, n.set ? expr(n.set) : "(YMap){0}");
+      const v = temp(t, n.set ? expr(n.set) : "(YMap){0}"),
+        edit = "edit" + uid++;
+      emit(`uint64_t ${edit}=++map_edits;`);
       for (const { key, item } of n.entries ?? [
         { key: n.index, item: n.item },
       ]) {
@@ -829,14 +956,14 @@ export function emitCheckedC(program, entry, exports) {
         const k = expr(key),
           data = temp(item.t, expr(item));
         emit(
-          `${v}=map_set(${v},${k},&${data},sizeof(${data}),${key.loc.line});`,
+          `${v}=map_put(${v},${k},&${data},sizeof(${data}),${edit},${key.loc.line});`,
         );
         roots = saved;
       }
       return v;
     }
     if (n.fallback) {
-      const from = expr(n.get),
+      const from = peek(n.get),
         key = temp(n.index.t, expr(n.index));
       const v = temp(t, expr(n.fallback));
       if (n.get.t.startsWith("Map<")) {
@@ -850,7 +977,7 @@ export function emitCheckedC(program, entry, exports) {
       return v;
     }
     if (n.get && n.get.t.startsWith("Map<")) {
-      const map = expr(n.get),
+      const map = peek(n.get),
         key = expr(n.index),
         node = "node" + uid++;
       emit(`const YNode *${node}=map_find(${map},${key});`);
@@ -862,7 +989,7 @@ export function emitCheckedC(program, entry, exports) {
       return v;
     }
     if (n.get) {
-      const list = expr(n.get),
+      const list = peek(n.get),
         i = temp("Int", expr(n.index));
       const v = temp(
         t,
@@ -900,12 +1027,104 @@ export function emitCheckedC(program, entry, exports) {
           declarations.push(jsonRuntime);
           usesJson = true;
         }
+        if (folderFunctions.has(n.builtin) && !usesFiles) {
+          declarations.push(
+            "#define files_text valid_text",
+            filesRuntime,
+            filesValues,
+          );
+          usesFiles = true;
+        }
+        const clock = n.builtin === "now" || n.builtin === "local_offset";
+        if ((clock || timeFunctions.has(n.builtin)) && !usesTime) {
+          declarations.push(timeRuntime);
+          usesTime = true;
+        }
         if (httpFunctions.has(n.builtin) && !usesHttp) {
           ctype("Map<Text,Text>");
           declarations.push(httpRuntime, httpValues);
           usesHttp = true;
         }
         switch (n.builtin) {
+          case "now":
+            return temp(t, "(int64_t)time(NULL)");
+          case "local_offset":
+            return temp(t, `time_offset(${a},${l})`);
+          case "weekday":
+            return temp(t, `time_weekday(${a},${l})`);
+          case "format_time":
+            return temp(t, `time_text(${a},${l})`);
+          case "date_of": {
+            const date = "date" + uid++;
+            emit(`y_date ${date}=time_date(${a},${l});`);
+            const fields = [0, 1, 2, 3, 4, 5].map(
+              (i) => `.m${i}=${date}.part[${i}]`,
+            );
+            return temp(t, `(${ctype(t)}){${fields.join(",")}}`);
+          }
+          case "time_of":
+          case "parse_time": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
+            const given =
+              n.builtin === "parse_time"
+                ? `time_parse(${a}`
+                : `time_make((y_date){{${[0, 1, 2, 3, 4, 5].map((i) => `${a}.m${i}`).join(",")}}}`;
+            emit(
+              `if(${given},&${v}.data.p_Some)) ${v}.tag=${caseNumber(t, "Some")};`,
+            );
+            return v;
+          }
+          case "sleep":
+            emit(`fflush(stdout); if(${a}>0) files_sleep(${a});`);
+            return "0";
+          case "make_folder":
+          case "move_file":
+          case "delete_file": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Ok")}}`);
+            const verb = n.builtin.slice(0, n.builtin.indexOf("_"));
+            const code = "code" + uid++;
+            emit(
+              `int ${code}=files_${verb}(${a}${n.builtin === "move_file" ? "," + b : ""});`,
+            );
+            emit(`if(${code}) { ${v}.tag=${caseNumber(t, "Err")};`);
+            emit(
+              `${v}.data.p_Err=${n.builtin === "move_file" ? `${code}==2?join_text(${b}," already exists",${l}):` : ""}join_text("Cannot ${verb} ",${a},${l}); }`,
+            );
+            return v;
+          }
+          case "file_info":
+          case "list_folder": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Ok")}}`);
+            const code = "code" + uid++,
+              found = "found" + uid++;
+            const fill = (to, from) =>
+              `${to}=(${ctype("FileInfo")}){.m0=copy_span(${from}.name,strlen(${from}.name),${l}),.m1=${from}.kind,.m2=${from}.size,.m3=${from}.modified};`;
+            if (n.builtin === "file_info") {
+              emit(`y_file ${found}; int ${code}=files_info(${a},&${found});`);
+              emit(
+                `if(!${code}) { ${fill(v + ".data.p_Ok", found)} free(${found}.name); }`,
+              );
+            } else {
+              const items = "items" + uid++;
+              emit(
+                `y_file *${found}; size_t ${found}n; int ${code}=files_list(${a},&${found},&${found}n);`,
+              );
+              emit(
+                `if(!${code} && ${found}n) { ${ctype("FileInfo")} *${items}=allocate(list_bytes((int64_t)${found}n,sizeof(*${items}),${l}),${l});`,
+              );
+              emit(
+                `for(size_t i=0;i<${found}n;i++) { ${fill(items + "[i]", found + "[i]")} }`,
+              );
+              emit(
+                `${v}.data.p_Ok.length=(int64_t)${found}n; ${v}.data.p_Ok.items=${items}; }`,
+              );
+              emit(`files_free(${found},${found}n);`);
+            }
+            emit(
+              `if(${code}) { ${v}.tag=${caseNumber(t, "Err")}; ${v}.data.p_Err=files_problem(${code},"${n.builtin === "file_info" ? "Cannot find " : "Cannot open "}",${a},${l}); }`,
+            );
+            return v;
+          }
           case "respond": {
             const problem = "problem" + uid++;
             emit(`const char *${problem}=http_reply(${a},${b},${c});`);
@@ -938,6 +1157,40 @@ export function emitCheckedC(program, entry, exports) {
               `${ok}.m3=http_map(${request}.headers,${request}.header_count,${l}); }`,
             );
             emit(`http_request_free(&${request}); }`);
+            return v;
+          }
+          case "http_get_all": {
+            const item = t.slice(5, -1),
+              id = uid++;
+            const v = temp(t, `(${ctype(t)}){.length=${a}.length}`);
+            emit(`if(${a}.length) { size_t n${id}=(size_t)${a}.length;`);
+            emit(
+              `y_response *replies=calloc(n${id},sizeof(*replies)); char **problems=calloc(n${id},sizeof(*problems));`,
+            );
+            emit(`if(!replies || !problems) fault(${l},"Allocation failed");`);
+            emit(`http_fetch_all(${a}.items,n${id},replies,problems);`);
+            emit(
+              `${ctype(item)} *made=allocate(list_bytes(${a}.length,sizeof(*made),${l}),${l});`,
+            );
+            emit(
+              `for(size_t i=0;i<n${id};i++) { made[i]=(${ctype(item)}){.tag=${caseNumber(item, "Err")}};`,
+            );
+            emit(
+              `if(problems[i]) made[i].data.p_Err=copy_span(problems[i],strlen(problems[i]),${l});`,
+            );
+            emit(
+              `else { made[i].tag=${caseNumber(item, "Ok")}; made[i].data.p_Ok.m0=replies[i].status;`,
+            );
+            emit(
+              `made[i].data.p_Ok.m1=copy_span(replies[i].type,strlen(replies[i].type),${l});`,
+            );
+            emit(
+              `made[i].data.p_Ok.m2=copy_span(replies[i].body,strlen(replies[i].body),${l}); }`,
+            );
+            emit(
+              "free(problems[i]);free(replies[i].type);free(replies[i].body); }",
+            );
+            emit(`${v}.items=made; free(replies); free(problems); }`);
             return v;
           }
           case "http_get":
@@ -1120,7 +1373,7 @@ export function emitCheckedC(program, entry, exports) {
         );
       }
       const arg = n.args[0],
-        v = expr(arg);
+        v = n.builtin === "len" ? peek(arg) : expr(arg);
       if (n.builtin === "arg") {
         const fallback = n.args[1] ? expr(n.args[1]) : '""';
         return temp("Text", "argument(" + v + "," + fallback + ")");
@@ -1174,7 +1427,7 @@ export function emitCheckedC(program, entry, exports) {
       return sum;
     }
     if (n.args) {
-      const args = n.args.map(expr);
+      const args = n.args.map(n.name === "print" ? peek : expr);
       if (n.name === "print") {
         args.forEach((v, i) => {
           if (i) emit("putchar(' ');");
@@ -1192,6 +1445,7 @@ export function emitCheckedC(program, entry, exports) {
         emit("source_file=" + sourceName(loc.file) + ";");
         return result;
       }
+      if (functions.get(n.name).foreign) emit(`foreign_line=${loc.line};`);
       const result = temp(
         t,
         names.get(n.name) +
@@ -1203,7 +1457,10 @@ export function emitCheckedC(program, entry, exports) {
         emit("source_file=" + sourceName(loc.file) + ";");
       return result;
     }
-    if (n.name) return "v_" + n.name;
+    if (n.name) {
+      if (isTracked(n)) emit(`own_${n.name}=0;`);
+      return "v_" + n.name;
+    }
     if (typeof n.value === "string")
       return (
         '"' +
@@ -1218,7 +1475,9 @@ export function emitCheckedC(program, entry, exports) {
     if (n.units !== undefined) return "INT64_C(" + n.units + ")";
     if (n.unary === "-" && (n.a.value ?? n.a.units) === 1n << 63n)
       return "INT64_MIN";
-    const a = expr(n.a);
+    // Joined lists can share storage. Everything else here makes a new value.
+    const use = t.startsWith("List<") ? expr : peek;
+    const a = use(n.a);
     const prefix =
       t === "Float" ? "fp_" : t === "Decimal" && op !== "%" ? "dec_" : "";
     if (n.unary)
@@ -1237,7 +1496,7 @@ export function emitCheckedC(program, entry, exports) {
       roots = saved;
       return v;
     }
-    const b = expr(n.b);
+    const b = use(n.b);
     if (op === "+" && t === "Text")
       return temp(t, "join_text(" + a + "," + b + "," + loc.line + ")");
     if (op === "+" && t.startsWith("List<")) {
@@ -1269,7 +1528,12 @@ export function emitCheckedC(program, entry, exports) {
   function lambda(n) {
     const id = uid++,
       { line, file } = n.loc;
-    const saved = { out, roots, returnType };
+    for (const c of n.captures)
+      if (tracked.has(c.name)) emit(`own_${c.name}=0;`);
+    const saved = { out, roots, returnType, tracked, withs, loopStart };
+    tracked = new Set();
+    withs = [];
+    loopStart = 0;
     const fields = n.captures.map((c, i) => ctype(c.type) + " m" + i + ";");
     if (fields.length) {
       const visits = n.captures.flatMap(({ type }, i) => {
@@ -1300,7 +1564,7 @@ static void visit_E${id}(const void *address) {
     block(n.body);
     emit("}");
     lifted.push(out.join("\n"));
-    ({ out, roots, returnType } = saved);
+    ({ out, roots, returnType, tracked, withs, loopStart } = saved);
     let env = "NULL";
     if (fields.length) {
       env = "env" + id;
@@ -1395,6 +1659,12 @@ static void visit_E${id}(const void *address) {
     );
     return v;
   }
+  function loop(body, end) {
+    const before = loopStart;
+    loopStart = withs.length;
+    block(body, end);
+    loopStart = before;
+  }
   function block(body, loopEnd) {
     const outer = roots;
     for (const s of body) {
@@ -1408,8 +1678,14 @@ static void visit_E${id}(const void *address) {
         const condition = expr(s.x);
         emit("if(!(" + condition + "))break;");
         roots = before;
-        block(s.body, end);
+        loop(s.body, end);
         emit("} " + end + ":;");
+        continue;
+      }
+      const changes = updates(s);
+      if (changes) {
+        update(s.name, changes);
+        roots = before;
         continue;
       }
       const val = s.range
@@ -1421,14 +1697,16 @@ static void visit_E${id}(const void *address) {
         case "let":
         case "var":
           emit(ctype(s.x.t) + " " + v + " = " + val + ";");
+          track(s.name);
           roots = before;
           protect(s.x.t, v);
           continue;
         case "assign":
           emit(v + " = " + val + ";");
+          if (tracked.has(s.name)) emit(`own_${s.name}=0;`);
           break;
         case "return":
-          emit("return " + val + ";");
+          emit(closing(0) + "return " + val + ";");
           break;
         case "match": {
           roots = before;
@@ -1455,6 +1733,15 @@ static void visit_E${id}(const void *address) {
           emit("}");
           break;
         }
+        case "with":
+          emit(`{ ${ctype(s.x.t)} ${v} = ${val};`);
+          roots = before;
+          protect(s.x.t, v);
+          withs.push(v);
+          block(s.body, loopEnd);
+          withs.pop();
+          emit(`handle_close(${v}); }`);
+          break;
         case "if":
           emit("if (" + val + ") {");
           roots = before;
@@ -1464,10 +1751,10 @@ static void visit_E${id}(const void *address) {
           emit("}");
           break;
         case "break":
-          emit("goto " + loopEnd + ";");
+          emit(closing(loopStart) + "goto " + loopEnd + ";");
           break;
         case "continue":
-          emit("continue;");
+          emit(closing(loopStart) + "continue;");
           break;
         case "for": {
           const end = "end" + uid++;
@@ -1495,14 +1782,14 @@ static void visit_E${id}(const void *address) {
                 "){",
             );
             emit(`${ctype(parameters(s.x.t)[0])} ${v}=${element}; (void)${v};`);
-            block(s.body, end);
+            loop(s.body, end);
             emit("} " + end + ":;");
             break;
           }
           emit(
             "for(int64_t " + v + "=0; " + v + "<" + val + "; ++" + v + ") {",
           );
-          block(s.body, end);
+          loop(s.body, end);
           emit("} " + end + ":;");
           break;
         }
@@ -1511,13 +1798,101 @@ static void visit_E${id}(const void *address) {
     }
     roots = outer;
   }
+  // Load the function on its first call and convert each value both ways.
+  function foreign({ params, result, foreign: f }) {
+    const text = (s) => '"' + s + '"';
+    const name = text(f.symbol);
+    const load = (variable, { library, symbol }) => {
+      emit(`static void *${variable};`);
+      emit(
+        `if(!${variable})${variable}=foreign_symbol(${text(library)},${text(symbol)});`,
+      );
+    };
+    emit("(void)caller;");
+    load("symbol", f);
+    const made = handle(result) ? result : parameters(result)[0];
+    if (handle(made)) load("closer", records.get(made).closes);
+    const kinds = [],
+      values = [];
+    for (const { c, value, param, out } of f.args) {
+      if (out) {
+        emit("void *made=NULL;");
+        kinds.push("void **");
+        values.push("&made");
+        continue;
+      }
+      const p = params[param],
+        v = p && "v_" + p.name;
+      if (c === "Int32") {
+        kinds.push("int32_t");
+        values.push(p ? `foreign_int(${v},${text(p.name)})` : String(value));
+      } else if (!p) {
+        kinds.push(c === "Pointer" ? "void *" : "int64_t");
+        values.push((c === "Pointer" ? "(void *)(intptr_t)" : "") + value);
+      } else if (handle(p.type)) {
+        kinds.push("void *");
+        values.push(`handle_raw(${v},${text(records.get(p.type).name)})`);
+      } else {
+        kinds.push(p.type === "Bool" ? "int" : ctype(p.type));
+        values.push(v);
+      }
+    }
+    const pointer = handle(made) && !f.out;
+    const back = f.c
+      ? "int32_t"
+      : result === "Unit"
+        ? "void"
+        : result === "Bool"
+          ? "int"
+          : pointer
+            ? "void *"
+            : made === "Text"
+              ? "const char *"
+              : ctype(result);
+    const call = `((${back} (*)(${kinds.join(",") || "void"}))symbol)(${values.join(",")})`;
+    if (result === "Unit") return emit(call + "; return 0;");
+    emit(`${back} got=${call};`);
+    if (f.out) {
+      const type = ctype(result);
+      emit("if(got || !made){ if(made)((void (*)(void *))closer)(made);");
+      emit(
+        `return (${type}){.tag=${caseNumber(result, "Err")},.data.p_Err=got}; }`,
+      );
+      emit(
+        `return (${type}){.tag=${caseNumber(result, "Ok")},.data.p_Ok=handle_new(made,closer)};`,
+      );
+    } else if (result.startsWith("Option<")) {
+      const type = ctype(result),
+        value = pointer
+          ? "handle_new(got,closer)"
+          : `foreign_text(got,${name})`;
+      emit(`if(!got)return (${type}){.tag=${caseNumber(result, "None")}};`);
+      emit(
+        `return (${type}){.tag=${caseNumber(result, "Some")},.data.p_Some=${value}};`,
+      );
+    } else if (pointer) {
+      emit(`if(!got)foreign_fault(${name}," returned no value");`);
+      emit("return handle_new(got,closer);");
+    } else if (result === "Text") emit(`return foreign_text(got,${name});`);
+    else emit(result === "Bool" ? "return got!=0;" : "return got;");
+  }
   for (const pair of functions) {
     const f = pair[1];
+    if (f.foreign) {
+      if (!usesForeign) declarations.push(foreignRuntime);
+      usesForeign = true;
+      emit(signature(pair) + " {");
+      foreign(f);
+      emit("}");
+      continue;
+    }
     returnType = f.result;
     roots = hasCaller(f) ? "caller" : "NULL";
     emit(signature(pair) + " {");
     if (!library) emit("source_file=" + sourceName(f.loc.file) + ";");
     if (!library && !f.script) emit(`GUARD(${f.loc.line});`);
+    tracked = findTracked(f.body);
+    for (const p of f.params) track(p.name);
     block(f.body);
     if (f.result === "Unit") emit("return 0;");
     emit("}");
@@ -1587,7 +1962,7 @@ int main(int argc,char **argv) {
   emit("return 0; }");
   return [
     // Sockets and processes need declarations that strict C11 leaves out.
-    ...(usesHttp ? ["#define _POSIX_C_SOURCE 200809L"] : []),
+    ...(usesHttp || usesFiles ? ["#define _POSIX_C_SOURCE 200809L"] : []),
     prelude,
     arithmetic,
     ...(usesDecimals ? [decimalRuntime] : []),

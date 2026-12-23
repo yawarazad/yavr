@@ -59,7 +59,8 @@ test("local names, aliases and diamond imports", () => {
   };
   assert.equal(execute(p), "6 8 10\n");
   assert.equal(execute(isolated, "test"), "PASS base.yavr / one copy\n");
-  assert.equal(seen.size, 3);
+  // Each name is looked up once, beside the file and among the packages.
+  assert.equal([...seen].filter((n) => !n.startsWith("packages/")).length, 3);
 });
 const palette = {
   source:
@@ -202,9 +203,11 @@ test("cap the number of modules", () => {
       execute({
         source: "from f0 import n",
         resolve: (name) =>
-          "from f" +
-          (Number(name.slice(1, -5)) + 1) +
-          " import n as other\npub fn n() = other()",
+          name.startsWith("packages/")
+            ? undefined
+            : "from f" +
+              (Number(name.slice(1, -5)) + 1) +
+              " import n as other\npub fn n() = other()",
       }),
     { code: "E107", message: /32 files/ },
   );

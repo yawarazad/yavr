@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.17   ·   Linux x86-64
+YAVR 0.1.0-alpha.18   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -10,6 +10,11 @@ GLIBCXX_3.4.29 or newer. Use trusted code. Run from the extracted directory.
   ./yavr sales.yavr
   ./yavr calculator.yavr "2 * (3 + 4)"
   ./yavr adventure.yavr
+  ./yavr organise.yavr Downloads
+  ./yavr remind.yavr add "2026-12-24 09:00" "Call Ada"
+  ./yavr links.yavr page.md
+  ./yavr database/expenses.yavr money.db add Lunch 12.50   (SQLite, needs GCC or Clang)
+  ./yavr --native sales.yavr   (native speed, needs GCC or Clang)
   ./yavr logs.yavr < access.log
   ./yavr measurements.yavr
   ./yavr test measurements.yavr
@@ -96,6 +101,14 @@ the service in one terminal and the client in another. The client needs curl.
   ./yavr service/main.yavr 8080
   ./yavr service/client.yavr add "Buy tea"
   ./yavr service/client.yavr list
+
+Two projects in the packages folder share one package. Add your own the same
+way, from a folder or a git address. Git is needed only for addresses.
+
+  cd packages/stock
+  ../../yavr add ../table
+  ../../yavr main.yavr
+  cd ../..
 
 The service saves notes.json. The to-do list saves todo.txt in the current directory.
 

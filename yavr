@@ -12,6 +12,18 @@ import { join, delimiter } from "node:path";
 import { targets } from "./toolchain/source-targets.mjs";
 import { main } from "./cli.mjs";
 import { compileC } from "./native.mjs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  unlinkSync,
+} from "node:fs";
+import { constants as osConstants, homedir, tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { http, serveWorker } from "./toolchain/source-http.mjs";
 import { isUtf8 } from "node:buffer";
 import { writeSync } from "node:fs";
@@ -36,6 +48,7 @@ function writeAll(fd, text) {
     data = data.subarray(n);
   }
 }
+const temporary = [];
 const windows = process.platform === "win32";
 const cc = process.env.CC || (windows ? "gcc" : "cc");
 const execute = () =>
@@ -104,6 +117,128 @@ const execute = () =>
       }
     },
     http,
+    // Build a program once, keep it in the user's cache and run it.
+    runNative(code, args) {
+      const home = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
+      const dir = join(home, "yavr");
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const name = createHash("sha256").update(code).digest("hex").slice(0, 32);
+      const program = join(dir, name + (windows ? ".exe" : "")),
+        kept = join(dir, name + ".c");
+      let same = false;
+      try {
+        accessSync(program, constants.X_OK);
+        same = readFileSync(kept, "utf8") === code;
+      } catch {}
+      if (!same) {
+        const scratch = mkdtempSync(join(dir, "new-"));
+        try {
+          compileC(code, join(scratch, "program"));
+          writeFileSync(join(scratch, "source"), code);
+          renameSync(join(scratch, "program"), program);
+          renameSync(join(scratch, "source"), kept);
+        } finally {
+          rmSync(scratch, { recursive: true, force: true });
+        }
+        // Keep the newest hundred programs.
+        readdirSync(dir)
+          .filter((file) => /^[0-9a-f]{32}\.c$/.test(file))
+          .map((file) => [statSync(join(dir, file)).mtimeMs, file])
+          .sort(([a], [b]) => b - a)
+          .slice(100)
+          .forEach(([, file]) => {
+            rmSync(join(dir, file), { force: true });
+            const old = file.slice(0, -2) + (windows ? ".exe" : "");
+            rmSync(join(dir, old), { force: true });
+          });
+      }
+      const run = spawnSync(program, args, { stdio: "inherit" });
+      if (run.error) throw run.error;
+      return run.status ?? 128 + osConstants.signals[run.signal];
+    },
+    load(bytes) {
+      const module = new WebAssembly.Module(bytes);
+      const { run } = new WebAssembly.Instance(module).exports;
+      return (...args) => {
+        try {
+          return run(...args);
+        } catch {
+          // A trap. The interpreter repeats the call and reports it.
+        }
+      };
+    },
+    // 0 means done, 1 a failure and 2 a more specific one.
+    folders: {
+      info(path) {
+        try {
+          const s = lstatSync(path);
+          const kind = s.isFile()
+            ? "file"
+            : s.isDirectory()
+              ? "folder"
+              : s.isSymbolicLink()
+                ? "link"
+                : "other";
+          const name = path.replace(/(.)\/+$/, "$1");
+          return {
+            name: name === "/" ? name : name.slice(name.lastIndexOf("/") + 1),
+            kind,
+            size: s.isFile() ? s.size : 0,
+            modified: Math.floor(s.mtimeMs / 1000),
+          };
+        } catch {
+          return 1;
+        }
+      },
+      list(path) {
+        let names;
+        try {
+          names = readdirSync(path, { encoding: "buffer" });
+        } catch {
+          return 1;
+        }
+        if (!names.every((name) => isUtf8(name))) return 2;
+        return names
+          .sort(Buffer.compare)
+          .map((name) => this.info(path + "/" + name))
+          .filter((found) => typeof found !== "number");
+      },
+      make(path) {
+        try {
+          mkdirSync(path, { recursive: true });
+          return statSync(path).isDirectory() ? 0 : 1;
+        } catch {
+          return 1;
+        }
+      },
+      move(from, to) {
+        if (this.info(from) === 1) return 1;
+        if (this.info(to) !== 1) return 2;
+        try {
+          renameSync(from, to);
+          return 0;
+        } catch {
+          return 1;
+        }
+      },
+      delete(path) {
+        const found = this.info(path);
+        if (found === 1) return 1;
+        try {
+          if (found.kind === "folder") rmdirSync(path);
+          else unlinkSync(path);
+          return 0;
+        } catch {
+          return 1;
+        }
+      },
+      sleep(seconds) {
+        const end = Date.now() + seconds * 1000;
+        const signal = new Int32Array(new SharedArrayBuffer(4));
+        for (let left; (left = end - Date.now()) > 0;)
+          Atomics.wait(signal, 0, 0, Math.min(left, 1e9));
+      },
+    },
     write(text) {
       writeAll(1, text);
     },
@@ -125,6 +260,54 @@ const execute = () =>
           );
       }
       return readFileSync(path, "utf8");
+    },
+    // Package files. Only temporary folders made here are removed whole.
+    fullPath: (path) => resolve(path),
+    list(dir) {
+      try {
+        return readdirSync(dir, { withFileTypes: true })
+          .filter((f) => f.isFile())
+          .map((f) => f.name);
+      } catch {
+        return null;
+      }
+    },
+    makeFolder(dir) {
+      mkdirSync(dir, { recursive: true });
+    },
+    removeFile(path) {
+      try {
+        unlinkSync(path);
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+      }
+    },
+    removeFolder(dir) {
+      try {
+        rmdirSync(dir);
+      } catch {}
+    },
+    temporary() {
+      temporary.push(mkdtempSync(join(tmpdir(), "yavr-git-")));
+      return temporary.at(-1);
+    },
+    discard() {
+      for (const dir of temporary.splice(0))
+        rmSync(dir, { recursive: true, force: true });
+    },
+    git(args) {
+      const r = spawnSync("git", args, {
+        env: {
+          ...process.env,
+          GIT_TERMINAL_PROMPT: "0",
+          GIT_ALLOW_PROTOCOL: "https:ssh:file",
+        },
+        stdio: ["ignore", "pipe", "ignore"],
+        maxBuffer: 1 << 26,
+      });
+      if (r.error?.code === "ENOENT") return null;
+      const text = isUtf8(r.stdout) && !r.stdout.includes(0);
+      return { code: r.status ?? 1, out: text ? r.stdout.toString() : null };
     },
     mkdir(dir) {
       try {

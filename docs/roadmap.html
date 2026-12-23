@@ -20,13 +20,13 @@
       property="og:description"
       content="See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha18" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha17" />
+    <link rel="stylesheet" href="style.css?v=alpha18" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 17 · 23 December 2026</div>
+            <div class="kicker">Alpha 18 · 23 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -191,9 +191,14 @@
             memory. Host code supplies the controls in the <a href="lab.html">two demos</a>.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
-          <p class="phase">In progress · Everyday programs and a web service work in the CLI and as native executables</p>
+          <p class="phase">Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux</p>
           <p>
-            <strong>New in Alpha 17</strong> · Five everyday programs work: a to-do list that saves to a
+            <strong>New in Alpha 18</strong> · <a href="projects.html#packages">Share code between projects</a> with
+            packages. A lock file keeps the exact commit and checksums, so projects build offline. Programs can use folders, dates and several web requests at once, and
+            <a href="benchmarks.html#direct">run much faster without a build</a>.
+          </p>
+          <p>
+            <strong>Everyday programs</strong> · Five everyday programs work: a to-do list that saves to a
             file, a sales report, a log summary, a calculator and a text adventure. They needed
             <a href="docs.html#values">lists that grow</a>, <a href="docs.html#enums">enums with values</a>,
             <a href="docs.html#function-values">functions as values</a> and <a href="docs.html#files">files</a>.
@@ -241,11 +246,11 @@
             while replacing eight values.
           </p>
           <p>
-            <strong>Next</strong> · Choose the next programs to write, such as one that calls a web service.
-            A <a href="docs.html#http">notes service and its client</a> now handle malformed requests, slow clients and
-            sustained load. External ownership, resource cleanup, packages and concurrency remain open.
-            This phase ends when a small HTTP service and client handle malformed data and sustained
-            load, with memory measured after warm-up and an offline build from locked dependencies.
+            <strong>How it was checked</strong> · One script builds the CLI from a clean checkout. With the network
+            off, it restores packages from the lock file, runs the <a href="docs.html#http">notes service and its client</a>
+            under sustained load with malformed requests, measures memory, and interrupts programs while they
+            write to a <a href="docs.html#c">SQLite database</a>.
+            <a href="https://github.com/yawarazad/yavr/blob/main/bench/acceptance/alpha18.json">See the results</a>.
           </p>
           <h2 id="phase4">4 · Applications and games</h2>
           <p class="phase">Planned</p>
@@ -304,6 +309,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha17"></script>
+    <script src="ui.js?v=alpha18"></script>
   </body>
 </html>

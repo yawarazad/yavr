@@ -1,4 +1,4 @@
-import { storable } from "./types.mjs?v=alpha17";
+import { storable } from "./types.mjs?v=alpha18";
 // Keep nominal type names intact. Count expanded fields once per declaration
 // so a small graph of repeated types cannot generate unbounded C layouts.
 // A list, a map and an enum case refer to their contents, so a record may
@@ -63,6 +63,8 @@ export function recordRules(records, enums, parameters, declared, fail) {
 
   function constructorFields(n) {
     const record = records.get(n.record);
+    if (record.closes)
+      fail(record.name + " values come from C functions", n.loc, "E102");
     if (n.fields[0].slot !== undefined) return record;
     const used = new Set();
     for (const field of n.fields) {

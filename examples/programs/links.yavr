@@ -1,0 +1,74 @@
+# Check every web link in a file, several at a time.
+#   ./yavr links.yavr README.md
+#   ./yavr links.yavr README.md --all
+input file
+input all = false
+
+record Row { link: Text, note: Text, works: Bool }
+
+fn ends_link(c: Text) -> Bool = contains(" \t\n\"'<>()[]{}`|\\", c)
+
+# The text up to the first character that cannot be part of a link.
+fn link_start(text: Text) -> Text:
+    letters = chars(text)
+    size = len(letters)
+    for i in range(len(letters)):
+        if ends_link(letters.get(i, " ")):
+            size = i
+            break
+    while size > 0 and contains(".,;:!?", letters.get(size - 1, "")):
+        size -= 1
+    return text.slice(0, size)
+
+# Each link once, in order, without the part after #.
+fn find_links(text: Text) -> List<Text>:
+    var found: List<Text> = []
+    var seen: Map<Text, Bool> = {}
+    pieces = split(text, "http")
+    for i in range(len(pieces)):
+        piece = pieces.get(i, "")
+        if i > 0 and (starts_with(piece, "://") or starts_with(piece, "s://")):
+            link = split("http" + link_start(piece), "#").get(0, "")
+            if not ends_with(link, "://") and not seen.get(link, false):
+                seen = seen.set(link, true)
+                found = found.append(link)
+    return found
+
+fn judge(link: Text, result: Result<HttpResponse, Text>) -> Row:
+    match result {
+        Ok(page) => { return Row(link: link, note: str(page.status), works: page.status < 400) },
+        # The page exists but is not text, such as an image or a download.
+        Err(problem) => {
+            works = ends_with(problem, "did not send UTF-8 text") or ends_with(problem, "sent more than 16 MiB")
+            return Row(link: link, note: problem, works: works)
+        }
+    }
+
+match read_file(file) {
+    Ok(text) => {
+        links = find_links(text)
+        results = http_get_all(links)
+        broken = 0
+        for i in range(len(links)):
+            row = judge(links.get(i, ""), results.get(i, Err("No answer")))
+            if not row.works:
+                broken += 1
+                print "BROKEN", row.link, row.note
+            else if all:
+                print "ok", row.link, row.note
+        print len(links), "links,", broken, "broken"
+    },
+    Err(problem) => { print problem }
+}
+
+test "links end where the text around them continues":
+    text = "See [a](http://a.test/x), <https://b.test/?q=1&r=2>. Also http://a.test/x#part! And http, http://."
+    assert find_links(text) == ["http://a.test/x", "https://b.test/?q=1&r=2"]
+
+test "a page with an error status is broken":
+    assert not judge("x", Ok(HttpResponse(status: 404, type: "", body: ""))).works
+    assert judge("x", Ok(HttpResponse(status: 200, type: "", body: ""))).works
+
+test "a picture still counts as working":
+    assert judge("x", Err("x did not send UTF-8 text")).works
+    assert not judge("x", Err("Cannot reach x")).works

@@ -1,11 +1,14 @@
-import { builtinRecords } from "./standard.mjs?v=alpha17";
-import { showType } from "./types.mjs?v=alpha17";
+import { builtinRecords } from "./standard.mjs?v=alpha18";
+import { showType } from "./types.mjs?v=alpha18";
 // One project loader is shared by the browser, the CLI and the C backend.
 // Only the host decides where files come from. Imports are sibling identifiers.
 const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);
 export function link(project, parse) {
   const options = typeof project === "string" ? { source: project } : project;
-  const { source, file = "main.yavr", modules = {}, resolve } = options;
+  const { source, file = "main.yavr", modules = {}, unlimited } = options;
+  const open =
+    options.resolve ??
+    ((name) => (Object.hasOwn(modules, name) ? modules[name] : undefined));
   const loaded = new Map(),
     stack = [];
   let size = 0;
@@ -17,24 +20,14 @@ export function link(project, parse) {
     if (stack.includes(filename))
       problem("Circular import: " + [...stack, filename].join(" → "));
     if (loaded.has(filename)) return loaded.get(filename);
-    if (loaded.size >= 32) problem("A project can contain up to 32 files");
-    if (edge) {
-      try {
-        source = resolve
-          ? resolve(filename)
-          : Object.hasOwn(modules, filename)
-            ? modules[filename]
-            : undefined;
-      } catch (err) {
-        problem("Cannot open " + filename + ". " + err.message);
-      }
-      if (typeof source !== "string")
-        problem(
-          "Missing module " + filename + ". Put it beside the entry file.",
-        );
-    }
+    const most = unlimited ? 1000 : 32;
+    if (loaded.size >= most)
+      problem(`A project can contain up to ${most} files`);
     size += source.length;
-    if (size > 250000 && parent) problem("Project limit is 250,000 characters");
+    if (size > (unlimited ? 10000000 : 250000) && parent)
+      problem(
+        `Project limit is ${unlimited ? "10,000,000" : "250,000"} characters`,
+      );
     const unit = parse(source, filename);
     unit.file = filename;
     if (edge && unit.functions.has("main"))
@@ -54,7 +47,11 @@ export function link(project, parse) {
       const key =
         !edge && (!unit.imports.length || name === "main")
           ? name
-          : (edge ? filename.slice(0, -5) : "$entry") + "::" + name;
+          : (edge
+              ? filename.slice(0, -5).replace(/^packages\//, "")
+              : "$entry") +
+            "::" +
+            name;
       const kind = unit.enums.has(name)
         ? "enum"
         : unit.records.has(name)
@@ -65,7 +62,9 @@ export function link(project, parse) {
     unit.symbols = symbols;
     for (const entry of unit.imports) {
       const { module, names, loc } = entry;
-      const other = load(module + ".yavr", undefined, { owner: unit, loc });
+      const found = locate(module, unit, loc);
+      entry.file = found.name;
+      const other = load(found.name, found.source, { owner: unit, loc });
       for (const { name, alias, loc } of names) {
         if (!other.exports.has(name))
           unit.fail(
@@ -89,6 +88,44 @@ export function link(project, parse) {
     }
     stack.pop();
     return unit;
+  }
+  // Look beside the importing file, then among the project's packages. A
+  // package called dates starts at packages/dates/dates.yavr.
+  const opened = new Map();
+  function locate(module, unit, loc) {
+    const folder = unit.file.startsWith("packages/")
+      ? unit.file.slice(0, unit.file.lastIndexOf("/") + 1)
+      : "";
+    const names = [
+      folder + module + ".yavr",
+      `packages/${module}/${module}.yavr`,
+    ];
+    const found = [];
+    for (const name of new Set(names)) {
+      let source;
+      try {
+        if (!opened.has(name)) opened.set(name, open(name));
+        source = opened.get(name);
+      } catch (err) {
+        unit.fail("Cannot open " + name + ". " + err.message, loc, "E107");
+      }
+      if (typeof source === "string") found.push({ name, source });
+    }
+    if (found.length > 1)
+      unit.fail(
+        `${module} is both a file and a package. Rename ${names[0]}.`,
+        loc,
+        "E107",
+      );
+    if (!found.length)
+      unit.fail(
+        "Missing module " +
+          names[0] +
+          ". Put it beside the entry file or add a package with yavr add.",
+        loc,
+        "E107",
+      );
+    return found[0];
   }
   const root = load(file, source);
   const functions = new Map(),
@@ -264,8 +301,8 @@ export function describeProject(units) {
   const position = ({ line, column }) => ({ line, column });
   const files = [...units.values()].map((unit) => ({
     file: unit.file,
-    imports: unit.imports.map(({ module, loc, names }) => ({
-      file: module + ".yavr",
+    imports: unit.imports.map(({ file, loc, names }) => ({
+      file,
       ...position(loc),
       names: names.map(({ name, alias }) => ({ name, alias })),
     })),
@@ -281,6 +318,10 @@ export function describeProject(units) {
       })),
       result: typeName(fn.result),
       consoleAllowed: fn.consoleWrite,
+      ...(fn.foreign
+        ? { library: fn.foreign.library, symbol: fn.foreign.symbol }
+        : {}),
+      ...(fn.usesC ? { usesC: true } : {}),
     })),
     enums: [...unit.enums].map(([name, tags]) => ({
       name,
@@ -299,6 +340,9 @@ export function describeProject(units) {
       name,
       ...position(record.loc),
       public: unit.exports.has(name),
+      ...(record.closes
+        ? { library: record.closes.library, closes: record.closes.symbol }
+        : {}),
       fields: record.fields.map((field) => ({
         name: field.name,
         type: typeName(field.type),
@@ -327,7 +371,7 @@ export function formatProject(info) {
     for (const item of imports)
       result.push(
         "  from " +
-          item.file.slice(0, -5) +
+          item.file.slice(item.file.lastIndexOf("/") + 1, -5) +
           " import " +
           item.names
             .map(({ name, alias }) =>
@@ -352,6 +396,12 @@ export function formatProject(info) {
           " }",
       );
     for (const r of records) {
+      if (r.closes) {
+        result.push(
+          `  ${r.public ? "pub " : ""}type ${r.name} closes ${r.closes} from ${r.library}`,
+        );
+        continue;
+      }
       const fields = r.fields.map((f) => f.name + ": " + f.type).join(", ");
       result.push(
         "  " +
@@ -378,7 +428,8 @@ export function formatProject(info) {
               "(" +
               args +
               ") -> " +
-              f.result,
+              f.result +
+              (f.library ? " from " + f.library : ""),
       );
     }
     for (const t of tests) result.push("  test " + JSON.stringify(t.name));

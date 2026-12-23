@@ -15,6 +15,7 @@ import {
   hostFunctions,
   jsonFunctions,
   textFunctions,
+  timeFunctions,
 } from "../docs/standard.mjs";
 import { showType } from "../docs/types.mjs";
 
@@ -48,6 +49,7 @@ const versioned = [
   "compiler.mjs",
   "cross.mjs",
   "native.mjs",
+  "packages.mjs",
   ...readdirSync(resolve(root, "docs"))
     .filter((name) => /\.(html|mjs|js)$/.test(name))
     .map((name) => "docs/" + name),
@@ -114,6 +116,7 @@ const groups = {
   Decimal: [...decimalFunctions].map(signature),
   Float: [...floatFunctions].map(signature),
   JSON: [...jsonFunctions].map(signature),
+  "Dates and time": [...timeFunctions].map(signature),
   "Entry script only": [
     "args() -> List<Text>",
     "arg(Int, Text) -> Text",

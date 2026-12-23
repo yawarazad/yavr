@@ -1,0 +1,7 @@
+n = int(arg(0, "1"))
+t = 0
+for i in range(n):
+    x = (i * 73 + 19) % 256
+    if x >= 128:
+        t += x
+print t

@@ -72,10 +72,10 @@ struct Web {
     IM3Runtime runtime=nullptr;
     bool ready=false;
     std::unordered_map<string,IM3Function> cache;
-    Web(const uint8_t *bytes,size_t size){
+    Web(const uint8_t *bytes,size_t size,uint32_t stack=2*1024*1024){
         env=m3_NewEnvironment();
         if(!env) return;
-        runtime=m3_NewRuntime(env,2*1024*1024,nullptr);
+        runtime=m3_NewRuntime(env,stack,nullptr);
         if(!runtime) return;
         IM3Module module=nullptr;
         if(m3_ParseModule(env,&module,bytes,static_cast<uint32_t>(size)))return;

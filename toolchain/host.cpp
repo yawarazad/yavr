@@ -1,5 +1,6 @@
 // Native, synchronous host for the same checked frontend used by the website.
 // Only the bundled code runs as JavaScript. User source is data for the parser.
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -146,7 +147,7 @@ static void compile(const string &code, const fs::path &output, bool library) {
         if (library)
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3","-shared","-fPIC",source.c_str(),"-o",target.c_str(),(char*)nullptr);
         else
-            execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-lm","-o",target.c_str(),(char*)nullptr);
+            execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-lm","-ldl","-o",target.c_str(),(char*)nullptr);
         _exit(127);
     }
 #ifdef __linux__
@@ -162,9 +163,136 @@ static void compile(const string &code, const fs::path &output, bool library) {
     fs::copy_file(target,output);
 }
 
+#ifndef _WIN32
+// Build a program once, keep it in the user's cache and become it.
+static void runNative(const string &code,const std::vector<string> &args) {
+    const char *cache=getenv("XDG_CACHE_HOME"),*home=getenv("HOME");
+    if (!(cache && *cache) && !(home && *home)) throw runtime_error("Set HOME to run a native program.");
+    const fs::path dir=(cache && *cache?fs::path(cache):fs::path(home)/".cache")/"yavr";
+    std::error_code ec;
+    fs::create_directories(dir.parent_path(),ec);
+    if (::mkdir(dir.c_str(),0700) && errno!=EEXIST) throw runtime_error("Cannot create "+dir.string());
+    // The name only has to find the program. The kept source decides.
+    uint64_t a=UINT64_C(14695981039346656037),b=UINT64_C(88172645463325252);
+    for (unsigned char c:code) {a=(a^c)*UINT64_C(1099511628211);b=(b+c)*UINT64_C(6364136223846793005)+1;}
+    char name[33];
+    snprintf(name,sizeof(name),"%016llx%016llx",(unsigned long long)a,(unsigned long long)b);
+    const auto program=dir/name,kept=dir/(string(name)+".c");
+    auto slurp=[](const fs::path &path){
+        std::ifstream file(path,std::ios::binary);
+        return string((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
+    };
+    if (access(program.c_str(),X_OK) || slurp(kept)!=code) {
+        const string own=".new-"+std::to_string(getpid());
+        const auto binary=dir/(name+own),source=dir/(name+own+".c");
+        fs::remove(binary,ec);fs::remove(source,ec);
+        try {
+            compile(code,binary,false);
+            writeNew(source,code);
+            fs::rename(binary,program);
+            fs::rename(source,kept);
+        } catch (...) {
+            fs::remove(binary,ec);fs::remove(source,ec);
+            throw;
+        }
+        // Keep the newest hundred programs.
+        std::vector<std::pair<fs::file_time_type,fs::path>> all;
+        for (const auto &item:fs::directory_iterator(dir,ec)) {
+            const auto file=item.path().filename().string();
+            if (file.size()==34 && file.find_first_not_of("0123456789abcdef")==32 && file.substr(32)==".c")
+                all.emplace_back(fs::last_write_time(item.path(),ec),item.path());
+        }
+        std::sort(all.rbegin(),all.rend());
+        for (size_t i=100;i<all.size();i++) {
+            fs::remove(all[i].second,ec);
+            fs::remove(all[i].second.parent_path()/all[i].second.stem(),ec);
+        }
+    }
+    std::vector<char*> argv{const_cast<char*>(program.c_str())};
+    for (const auto &arg:args) argv.push_back(const_cast<char*>(arg.c_str()));
+    argv.push_back(nullptr);
+    std::cout.flush();std::cerr.flush();
+    execv(program.c_str(),argv.data());
+    throw runtime_error("Cannot start "+program.string());
+}
+#endif
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
-              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch };
+              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative };
 #include "http.h"
+static bool validText(const string &s);
+static int files_text(const unsigned char *s,size_t size) {
+    return validText(string(reinterpret_cast<const char*>(s),size));
+}
+#include "files.h"
+#ifdef __linux__
+// Run a compiler-produced module in this process. A trap answers undefined.
+struct Loaded { std::vector<uint8_t> bytes; std::unique_ptr<targets::Web> web; };
+static std::vector<Loaded> loaded;
+static const string runName="run";
+static JSValue runLoaded(JSContext *ctx,JSValueConst,int n,JSValueConst *args,int,JSValue *data) {
+    int32_t which=0;
+    int64_t values[64],result=0;
+    JS_ToInt32(ctx,&which,data[0]);
+    if (n>64) return JS_UNDEFINED;
+    for (int i=0;i<n;i++) if (JS_ToBigInt64(ctx,&values[i],args[i])) return JS_EXCEPTION;
+    if (loaded[size_t(which)].web->call(runName,n,values,result)) return JS_UNDEFINED;
+    return JS_NewBigInt64(ctx,result);
+}
+static JSValue loadModule(JSContext *ctx,JSValueConst,int,JSValueConst *args) {
+    size_t offset=0,length=0,size=0;
+    JSValue buffer=JS_GetTypedArrayBuffer(ctx,args[0],&offset,&length,nullptr);
+    if (JS_IsException(buffer)) return buffer;
+    const uint8_t *bytes=JS_GetArrayBuffer(ctx,&size,buffer);
+    Loaded item;
+    if (bytes) item.bytes.assign(bytes+offset,bytes+offset+length);
+    JS_FreeValue(ctx,buffer);
+    // The engine keeps pointers into these bytes.
+    item.web=std::make_unique<targets::Web>(item.bytes.data(),item.bytes.size(),16*1024*1024);
+    if (!item.web->ready) return JS_UNDEFINED;
+    JSValue which=JS_NewInt32(ctx,int32_t(loaded.size()));
+    loaded.push_back(std::move(item));
+    return JS_NewCFunctionData(ctx,runLoaded,0,0,1,&which);
+}
+#endif
+enum FolderAction { FolderInfo, FolderList, FolderMake, FolderMove, FolderDelete, FolderSleep };
+static JSValue folders(JSContext *ctx,JSValueConst,int,JSValueConst *args,int action) {
+    if (action==FolderSleep) {
+        double seconds=0;
+        JS_ToFloat64(ctx,&seconds,args[0]);
+        files_sleep(seconds<1e12?int64_t(seconds):int64_t(1e12));
+        return JS_UNDEFINED;
+    }
+    const string path=utf8(ctx,args[0]);
+    auto describe=[&](const y_file &f){
+        JSValue out=JS_NewObject(ctx);
+        JS_SetPropertyStr(ctx,out,"name",js(ctx,f.name));
+        JS_SetPropertyStr(ctx,out,"kind",js(ctx,f.kind));
+        JS_SetPropertyStr(ctx,out,"size",JS_NewInt64(ctx,f.size));
+        JS_SetPropertyStr(ctx,out,"modified",JS_NewInt64(ctx,f.modified));
+        return out;
+    };
+    int code=0;
+    if (action==FolderInfo) {
+        y_file found;
+        if ((code=files_info(path.c_str(),&found))) return JS_NewInt32(ctx,code);
+        JSValue out=describe(found);
+        free(found.name);
+        return out;
+    }
+    if (action==FolderList) {
+        y_file *found;
+        size_t count;
+        if ((code=files_list(path.c_str(),&found,&count))) return JS_NewInt32(ctx,code);
+        JSValue out=JS_NewArray(ctx);
+        for (size_t i=0;i<count;i++) JS_SetPropertyUint32(ctx,out,(uint32_t)i,describe(found[i]));
+        files_free(found,count);
+        return out;
+    }
+    if (action==FolderMake) code=files_make(path.c_str());
+    if (action==FolderMove) code=files_move(path.c_str(),utf8(ctx,args[1]).c_str());
+    if (action==FolderDelete) code=files_delete(path.c_str());
+    return JS_NewInt32(ctx,code);
+}
 static JSValue pairs(JSContext *ctx,const y_pair *items,size_t count) {
     JSValue list=JS_NewArray(ctx);
     for (size_t i=0;i<count;i++) {
@@ -198,8 +326,39 @@ static JSValue http(JSContext *ctx,JSValueConst,int,JSValueConst *args,int actio
         http_request_free(&in);
         return out;
     }
+    auto fill=[&](JSValue to,const char *problem,y_response &reply){
+        if (problem) {set(to,"problem",js(ctx,problem));return;}
+        set(to,"status",JS_NewInt64(ctx,reply.status));
+        set(to,"type",js(ctx,reply.type));
+        set(to,"body",js(ctx,reply.body));
+        free(reply.type);free(reply.body);
+    };
     // Keep the texts alive while C reads them.
     std::vector<string> texts;
+    if (action==HttpFetchAll) {
+        JS_FreeValue(ctx,out);
+        out=JS_NewArray(ctx);
+        JSValue length=JS_GetPropertyStr(ctx,args[0],"length");
+        int32_t count=0;
+        JS_ToInt32(ctx,&count,length);
+        for (int32_t i=0;i<count;i++) {
+            JSValue item=JS_GetPropertyUint32(ctx,args[0],i);
+            texts.push_back(utf8(ctx,item));
+            JS_FreeValue(ctx,item);
+        }
+        std::vector<const char*> urls;
+        for (const auto &text:texts) urls.push_back(text.c_str());
+        std::vector<y_response> replies(urls.size());
+        std::vector<char*> problems(urls.size());
+        http_fetch_all(urls.data(),urls.size(),replies.data(),problems.data());
+        for (size_t i=0;i<urls.size();i++) {
+            JSValue reply=JS_NewObject(ctx);
+            fill(reply,problems[i],replies[i]);
+            free(problems[i]);
+            JS_SetPropertyUint32(ctx,out,(uint32_t)i,reply);
+        }
+        return out;
+    }
     JSValue length=JS_GetPropertyStr(ctx,args[2],"length");
     int32_t count=0;
     JS_ToInt32(ctx,&count,length);
@@ -218,11 +377,7 @@ static JSValue http(JSContext *ctx,JSValueConst,int,JSValueConst *args,int actio
     y_response reply;
     const char *problem=http_fetch(JS_IsNull(args[0])?nullptr:method.c_str(),url.c_str(),
                                    headers.data(),headers.size(),body.c_str(),&reply);
-    if (problem) {set(out,"problem",js(ctx,problem));return out;}
-    set(out,"status",JS_NewInt64(ctx,reply.status));
-    set(out,"type",js(ctx,reply.type));
-    set(out,"body",js(ctx,reply.body));
-    free(reply.type);free(reply.body);
+    fill(out,problem,reply);
     return out;
 }
 static bool validText(const string &s) {
@@ -282,6 +437,20 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             compile(arg(0),fs::u8path(arg(1)),JS_ToBool(ctx,args[2]));
             return JS_UNDEFINED;
         }
+#ifndef _WIN32
+        if (action==RunNative) {
+            std::vector<string> list;
+            JSValue length=JS_GetPropertyStr(ctx,args[1],"length");
+            int32_t count=0;
+            JS_ToInt32(ctx,&count,length);
+            for (int32_t i=0;i<count;i++) {
+                JSValue item=JS_GetPropertyUint32(ctx,args[1],i);
+                list.push_back(utf8(ctx,item));
+                JS_FreeValue(ctx,item);
+            }
+            runNative(arg(0),list);
+        }
+#endif
         if (action==Write || action==Warn) {
             auto &out=action==Write?std::cout:std::cerr;
             out<<arg(0);
@@ -356,6 +525,95 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
         return JS_ThrowInternalError(ctx,"%s",e.what());
     }
 }
+// Files and git for packages. Only folders made by temporary() are removed whole.
+enum FileAction { FullPath, List, MakeFolder, RemoveFile, RemoveFolder, Temporary, Discard, Git };
+static std::vector<fs::path> temporaryFolders;
+static JSValue files(JSContext *ctx,JSValueConst,int argc,JSValueConst *args,int action) {
+    try {
+        const auto path=argc&&action!=Git?fs::u8path(utf8(ctx,args[0])):fs::path();
+        std::error_code ec;
+        if (action==FullPath) return js(ctx,fs::absolute(path).lexically_normal().u8string());
+        if (action==List) {
+            fs::directory_iterator at(path,ec);
+            if (ec) return JS_NULL;
+            JSValue out=JS_NewArray(ctx);
+            uint32_t n=0;
+            for (const auto &f:at)
+                if (fs::is_regular_file(f.symlink_status()))
+                    JS_SetPropertyUint32(ctx,out,n++,js(ctx,f.path().filename().u8string()));
+            return out;
+        }
+        if (action==MakeFolder) {fs::create_directories(path);return JS_UNDEFINED;}
+        if (action==RemoveFile) {
+            if (fs::is_directory(fs::symlink_status(path,ec))) throw runtime_error("Expected a file");
+            fs::remove(path);
+            return JS_UNDEFINED;
+        }
+        // This removes a folder only when it is empty.
+        if (action==RemoveFolder) {fs::remove(path,ec);return JS_UNDEFINED;}
+        if (action==Discard) {
+            for (const auto &dir:temporaryFolders) fs::remove_all(dir,ec);
+            temporaryFolders.clear();
+            return JS_UNDEFINED;
+        }
+#ifdef _WIN32
+        return JS_NULL;
+#else
+        if (action==Temporary) {
+            string name=(fs::temp_directory_path()/"yavr-git-XXXXXX").string();
+            if (!mkdtemp(name.data())) throw runtime_error("Cannot create a temporary folder");
+            temporaryFolders.push_back(name);
+            return js(ctx,name);
+        }
+        JSValue length=JS_GetPropertyStr(ctx,args[0],"length");
+        int32_t count=0;
+        JS_ToInt32(ctx,&count,length);
+        std::vector<string> words{"git"};
+        for (int32_t i=0;i<count;i++) {
+            JSValue word=JS_GetPropertyUint32(ctx,args[0],i);
+            words.push_back(utf8(ctx,word));
+            JS_FreeValue(ctx,word);
+        }
+        std::vector<char*> argv;
+        for (auto &word:words) argv.push_back(word.data());
+        argv.push_back(nullptr);
+        int out[2];
+        if (pipe(out)) throw runtime_error("Cannot run git");
+        for (int fd:out) fcntl(fd,F_SETFD,FD_CLOEXEC);
+        // Only this thread uses the environment, so change it before the fork.
+        setenv("GIT_TERMINAL_PROMPT","0",1);
+        setenv("GIT_ALLOW_PROTOCOL","https:ssh:file",1);
+        const pid_t pid=fork();
+        if (!pid) {
+            const int quiet=open("/dev/null",O_RDWR);
+            dup2(quiet,0);dup2(out[1],1);dup2(quiet,2);
+            execvp("git",argv.data());
+            _exit(127);
+        }
+        close(out[1]);
+        string data;
+        char chunk[16384];
+        for (;;) {
+            const ssize_t n=read(out[0],chunk,sizeof(chunk));
+            if (n<0 && errno==EINTR) continue;
+            if (n<=0) break;
+            data.append(chunk,size_t(n));
+        }
+        close(out[0]);
+        int status=0;
+        if (pid<0) throw runtime_error("Cannot run git");
+        while (waitpid(pid,&status,0)<0 && errno==EINTR) {}
+        const int code=WIFEXITED(status)?WEXITSTATUS(status):1;
+        if (code==127) return JS_NULL;
+        JSValue reply=JS_NewObject(ctx);
+        JS_SetPropertyStr(ctx,reply,"code",JS_NewInt32(ctx,code));
+        JS_SetPropertyStr(ctx,reply,"out",validText(data)?js(ctx,data):JS_NULL);
+        return reply;
+#endif
+    } catch (const std::exception &e) {
+        return JS_ThrowInternalError(ctx,"%s",e.what());
+    }
+}
 // Deep calls in a program become deep calls here. Pages are used on demand.
 static const size_t stackSize=sizeof(void*)>4?size_t(512)<<20:size_t(64)<<20;
 #ifdef _WIN32
@@ -384,6 +642,9 @@ static int start(int argc,char **argv) {
     fn("mkdir",1,Mkdir);
     fn("create",2,Create);
     fn("compile",3,Compile);
+#ifndef _WIN32
+    fn("runNative",2,RunNative);
+#endif
 #ifdef __linux__
     fn("targets",4,Targets);
     JS_SetPropertyStr(ctx,api,"wasmEngine",js(ctx,"wasm3 " M3_VERSION));
@@ -396,6 +657,17 @@ static int start(int argc,char **argv) {
     fn("writeText",2,WriteText);
     fn("write",1,Write);
     fn("warn",1,Warn);
+    auto fileFn=[&](const char *name,int n,FileAction action){
+        JS_SetPropertyStr(ctx,api,name,JS_NewCFunctionMagic(ctx,files,name,n,JS_CFUNC_generic_magic,action));
+    };
+    fileFn("fullPath",1,FullPath);
+    fileFn("list",1,List);
+    fileFn("makeFolder",1,MakeFolder);
+    fileFn("removeFile",1,RemoveFile);
+    fileFn("removeFolder",1,RemoveFolder);
+    fileFn("temporary",0,Temporary);
+    fileFn("discard",0,Discard);
+    fileFn("git",1,Git);
     JSValue net=JS_NewObject(ctx);
     auto netFn=[&](const char *name,int n,Action action){
         JS_SetPropertyStr(ctx,net,name,JS_NewCFunctionMagic(ctx,http,name,n,JS_CFUNC_generic_magic,action));
@@ -403,7 +675,22 @@ static int start(int argc,char **argv) {
     netFn("next",1,HttpNext);
     netFn("reply",3,HttpReply);
     netFn("fetch",4,HttpFetch);
+    netFn("fetchAll",1,HttpFetchAll);
     JS_SetPropertyStr(ctx,api,"http",net);
+#ifdef __linux__
+    JS_SetPropertyStr(ctx,api,"load",JS_NewCFunction(ctx,loadModule,"load",1));
+#endif
+    JSValue dirs=JS_NewObject(ctx);
+    auto dirFn=[&](const char *name,int n,FolderAction action){
+        JS_SetPropertyStr(ctx,dirs,name,JS_NewCFunctionMagic(ctx,folders,name,n,JS_CFUNC_generic_magic,action));
+    };
+    dirFn("info",1,FolderInfo);
+    dirFn("list",1,FolderList);
+    dirFn("make",1,FolderMake);
+    dirFn("move",2,FolderMove);
+    dirFn("delete",1,FolderDelete);
+    dirFn("sleep",1,FolderSleep);
+    JS_SetPropertyStr(ctx,api,"folders",dirs);
     JS_SetPropertyStr(ctx,api,"windows",JS_NewBool(ctx,windows));
     JS_SetPropertyStr(ctx,api,"cc",js(ctx,compiler()));
     JS_SetPropertyStr(ctx,api,"platform",js(ctx,platform_name));

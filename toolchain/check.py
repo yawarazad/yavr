@@ -164,13 +164,51 @@ def check(binary):
         assert run(programs / "adventure.yavr", data="up\ntake\ndown\ndown\n").endswith("You are out!\n")
         hits = "h GET / 200 1\n" * 6000
         assert run(programs / "logs.yavr", data=hits).startswith("6000 requests, 0 lines skipped\n")
-        for name in ("todo", "sales", "logs", "calculator", "adventure"):
+        for name in ("todo", "sales", "logs", "calculator", "adventure", "organise", "remind", "links"):
             assert run("test", programs / (name + ".yavr")).count("PASS") == 3
         down = "fn down(n: Int) -> Int:\n    if n == 0:\n        return 0\n    return 1 + down(n - 1)\nprint 1\nprint down("
         assert run("-", data=down + "9000)") == "1\n9000\n"
         assert "Recursion limit exceeded" in run("-", data=down + "20000)", status=3)
         warned = json.loads(run("check", "-", "--json", data="total = 1\ntotl = 2\nprint total"))
         assert warned["warnings"][0]["message"] == "Unused variable totl. Did you mean total?"
+        # Number work moves to the embedded WebAssembly engine.
+        heavy = "t = 0\nfor i in range(3000000):\n    t += i % 7\nprint t\n"
+        start = time.monotonic()
+        assert run("-", data=heavy) == "8999994\n"
+        assert time.monotonic() - start < 5
+        os.environ["XDG_CACHE_HOME"] = str(root / "cache")
+        for _ in range(2):
+            assert run("--native", programs / "calculator.yavr", "2 * (3 + 4)", cc=True) == "2 * (3 + 4) = 14.0\n"
+        # The C library is on every Linux computer.
+        (root / "c.yavr").write_text('extern "libc.so.6" { fn atoi(text: Text) -> Int32 }\nprint atoi("42 cups")\n')
+        assert run("c.yavr", cc=True) == "42\n"
+        # Folders, dates and waiting.
+        mess = root / "mess"
+        mess.mkdir()
+        (mess / "é.pdf").write_text("x")
+        assert run(programs / "organise.yavr", "mess", "--move") == "Moved 1 of 1\n"
+        assert (mess / "Documents/é.pdf").read_text() == "x"
+        remind = programs / "remind.yavr"
+        assert run(remind, "add", "2020-02-29 09:00", "Leap").endswith("Sat 2020-02-29 09:00  Leap (now)\n")
+        assert run(remind, "wait") == "Leap\nNothing left\n"
+        # Add a folder package, run and build with it, then restore it.
+        shutil.copytree(ROOT / "examples/packages/table", root / "table")
+        shop = root / "shop"
+        shop.mkdir()
+        shutil.copy(ROOT / "examples/packages/stock/main.yavr", shop)
+        def in_shop(*args, status=0):
+            r = subprocess.run([cli, *args], cwd=shop, env={"PATH": ""}, capture_output=True, text=True)
+            assert r.returncode == status, r.stdout + r.stderr
+            return r.stdout + r.stderr
+        in_shop("add", "../table")
+        assert (shop / "yavr.lock").read_text() == (ROOT / "examples/packages/stock/yavr.lock").read_text()
+        copy = shop / "packages/table/table.yavr"
+        shutil.rmtree(root / "table")
+        assert in_shop("main.yavr") == "Item    Left\nScones  3\nTea     12\n"
+        copy.write_text(copy.read_text() + "\n")
+        assert "changed after it was added" in in_shop("main.yavr", status=2)
+        assert "has changes" in in_shop("remove", "table", status=2)
+        assert "Install git" in in_shop("add", "https://example.com/other", status=2)
         # A service and its client, with the CLI answering and then calling.
         service = ROOT / "examples/service"
         assert run("test", service / "client.yavr").count("PASS") == 4

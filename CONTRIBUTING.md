@@ -12,6 +12,12 @@ A feature is done when the interpreter and native programs agree on it, under `-
 
 HTTP has two implementations with the same rules. `native-http.mjs` serves native programs and the standalone CLI. `toolchain/source-http.mjs` serves the Node.js launcher. Change both and add the exact request to `http.test.mjs`, which compares every byte of their answers.
 
+C library calls exist only in native programs. `native-foreign.mjs` holds the handles and `foreign` in `compiler.mjs` writes each call. A new way to leave a block must close the handles in `withs` first.
+
+The interpreter turns functions into closures in `docs/yavr.mjs` and moves number work to WebAssembly through `accelerator` in `docs/wasm.mjs`. Neither may change a result, an error or its location. `speed.test.mjs` compares them on random programs. Set `YAVR_CLI=.build/yavr` to test the standalone CLI.
+
+`compiler.mjs` gives a variable an `own_` flag when it is updated from itself. Any use that could keep the value must go through `expr`, which clears the flag. Use `peek` only where the value is read and dropped at once. Define `YAVR_WEAK_HASH` to force map keys to clash.
+
 ## Run a review
 
 Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter, type inference and comparison tool live under docs/ so that the browser and command line share one implementation. The shared CLI lives in cli.mjs. Native lowering lives in compiler.mjs and the Node build host in native.mjs. The standalone host lives in toolchain/host.cpp. The portable checker and direct WebAssembly backend live in docs/portable.mjs and docs/wasm.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Use language.test.mjs for loop control, text functions, project inspection and JSON test reports. Match the shared signatures in docs/standard.mjs when changing the native implementation. Use projects.test.mjs for imports, input and cross-file behavior. Run `node toolchain/release.mjs` after changing an example or a built-in. It rewrites docs/examples.mjs and the built-in reference. The site tests check example output, local links, page metadata and the benchmark summary.
@@ -29,6 +35,13 @@ Read the [specification](SPEC.md) and update the [phase checklist](ROADMAP.md) w
 On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compiler and Node.js 22 or 24 for the contributor suite. Build with `python3 toolchain/build.py`. The build verifies SHA-256 digests of pinned QuickJS and wasm3 archives, compiles independent objects in parallel and reuses unchanged outputs. For an offline build supply `--archive QUICKJS_TAR_XZ --wasm3-archive WASM3_TAR_GZ`. Use `--clean` to force a rebuild. Run `python3 toolchain/check.py` to check the standalone host and `node --test` for the full suite. The [portable tests](targets.test.mjs) exercise arithmetic boundaries, rejected code, web modules and C library calls.
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
+
+## Reproducing the Alpha 18 checks
+
+1. Run `node --test`. Repeat `packages.test.mjs` with the standalone build as `YAVR_CLI=.build/yavr node --test packages.test.mjs`. The tests make their own git repositories and need no network.
+2. Repeat `foreign.test.mjs`, `http.test.mjs` and `updates.test.mjs` with `CC=clang` and the sanitizer wrapper described below.
+3. Run `python3 toolchain/acceptance.py --report /tmp/acceptance.json`. It takes about 3 minutes and needs `unshare` with user namespaces, `ip`, curl and libsqlite3.so.0. It copies the committed files, builds the CLI and runs the rest without a network. Add `--working-tree` to include uncommitted changes. Close other work first, because the load uses every core.
+4. Follow the Alpha 17 steps below with the Alpha 18 sources.
 
 ## Reproducing the Alpha 17 checks
 

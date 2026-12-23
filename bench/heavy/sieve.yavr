@@ -1,0 +1,13 @@
+n = int(arg(0, "10"))
+var flags: List<Bool> = []
+for i in range(n):
+    flags = flags.append(true)
+count = 0
+for i in range(n):
+    if i >= 2 and flags.get(i, false):
+        count += 1
+        j = i * i
+        while j < n:
+            flags = flags.set(j, false)
+            j += i
+print count

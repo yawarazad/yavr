@@ -1,5 +1,5 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha17";
-import { parameters, showType } from "./types.mjs?v=alpha17";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha18";
+import { parameters, showType } from "./types.mjs?v=alpha18";
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );
@@ -345,6 +345,9 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
         case "while":
           join(t, "Bool", s.loc);
           scan(s.body, env, f, sig);
+          break;
+        case "with":
+          scan(s.body, new Map(env).set(s.name, t), f, sig);
           break;
         case "for": {
           const item = fresh();

@@ -1,0 +1,48 @@
+# SQLite through its own C library.
+extern "libsqlite3.so.0":
+    pub type Database closes sqlite3_close_v2
+    type Statement closes sqlite3_finalize
+    fn sqlite3_open(path: Text, db: out Database) -> Int32
+    fn sqlite3_errstr(code: Int32) -> Text
+    fn sqlite3_errmsg(db: Database) -> Text
+    fn sqlite3_prepare_v2(db: Database, sql: Text, _: Int32 = -1, made: out Statement, _: Pointer = 0) -> Int32
+    fn sqlite3_bind_text(rows: Statement, at: Int32, value: Text, _: Int32 = -1, _: Pointer = -1) -> Int32
+    fn sqlite3_step(rows: Statement) -> Int32
+    fn sqlite3_column_count(rows: Statement) -> Int32
+    fn sqlite3_column_text(rows: Statement, at: Int32) -> Option<Text>
+
+pub fn open(path: Text) -> Result<Database, Text>:
+    match sqlite3_open(path) {
+        Ok(db) => { return Ok(db) },
+        Err(code) => { return Err(sqlite3_errstr(code)) }
+    }
+
+fn prepare(db: Database, sql: Text) -> Result<Statement, Text>:
+    match sqlite3_prepare_v2(db, sql) {
+        Ok(rows) => { return Ok(rows) },
+        Err(_) => { return Err(sqlite3_errmsg(db)) }
+    }
+
+# Run one statement. Each ? in it takes the next value. Missing values are "".
+pub fn query(db: Database, sql: Text, values: List<Text>) -> Result<List<List<Text>>, Text>:
+    with rows = prepare(db, sql)?:
+        at = 0
+        for value in values:
+            at += 1
+            if sqlite3_bind_text(rows, at, value) != 0:
+                return Err(sqlite3_errmsg(db))
+        var found: List<List<Text>> = []
+        while true:
+            code = sqlite3_step(rows)
+            if code == 101:
+                return Ok(found)
+            if code != 100:
+                return Err(sqlite3_errmsg(db))
+            var row: List<Text> = []
+            for i in range(sqlite3_column_count(rows)):
+                match sqlite3_column_text(rows, i) {
+                    Some(value) => { row = row.append(value) },
+                    None => { row = row.append("") }
+                }
+            found = found.append(row)
+    return Err("Unreachable")

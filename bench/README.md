@@ -34,6 +34,14 @@ The runner did not pin cores, reserve the host, disable frequency scaling or mea
 
 Check the TOOLS mapping in run.py for exact executable names. Use the version column on the site or in the JSON to match toolchains. Run with ordinary trusted local sources and toolchains. For a new implementation include a standalone input driver, version and build commands, identical algorithms and a new full run with all raw results. Do not merge samples across machines.
 
+## Running a file directly
+
+`python3 bench/direct.py PATH_TO_YAVR` compares running `work.yavr` from source with its native build and Python.
+
+## Longer work next to C
+
+`python3 bench/heavy/run.py PATH_TO_YAVR` compares six native programs with C. They update lists, maps and text, which the main suite does not.
+
 ## Historical data
 
 The [alpha 5 run](../docs/alpha5.json) used a different processor. Treat each run independently. The archived [alpha 2](../docs/results.json) and [alpha 3](../docs/alpha3.json) datasets used a different fourth task. Compare only equivalent workloads and pay attention to compiler versions, host load and variation between runs. The byte filter first appears in [alpha 4](../docs/alpha4.json).

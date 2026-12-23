@@ -20,13 +20,13 @@
       property="og:description"
       content="Compare native YAVR with C, Rust, Zig, Python and 15 other languages. Inspect the commands, medians, 95th percentiles and all 2,400 verified samples."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha18" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha17" />
+    <link rel="stylesheet" href="style.css?v=alpha18" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -414,9 +414,62 @@
         <h2>What the numbers mean</h2>
         <p>
           These are single-machine measurements from 18 December 2026 UTC on a shared AMD EPYC 9V74 80-Core
-          Processor Linux host. Native YAVR emitted C11 and used GCC 14.2 at <code>-O3</code>. The playground
-          uses a separate interpreter. Its speed is outside this comparison.
+          Processor Linux host. Native YAVR emitted C11 and used GCC 14.2 at <code>-O3</code>. The chart
+          covers native builds only.
         </p>
+        <h2 id="direct">Running a file without building it</h2>
+        <p>
+          Running <code>./yavr work.yavr</code> uses an interpreter, which the chart above does not measure. Up to
+          Alpha 17 it was very slow at number work. Alpha 18 prepares each function once and moves loops and
+          recursion over plain numbers to WebAssembly. These are median milliseconds of 31 runs, startup included,
+          on an Intel Core i7-8750H laptop on 23 December 2026.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Workload</th><th>./yavr FILE</th><th>Native build</th><th>Python 3.14.4</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Startup</th><td>12.6</td><td>1.3</td><td>25.1</td></tr>
+            <tr><th>Recursion</th><td>109.2</td><td>2.8</td><td>112.2</td></tr>
+            <tr><th>Greatest common divisor</th><td>43.8</td><td>11.9</td><td>82.0</td></tr>
+            <tr><th>Byte filter</th><td>148.7</td><td>3.4</td><td>171.9</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Loops over text, lists and maps stay in the interpreter and are slower than Python. In single runs, loops
+          of 200,000 to 300,000 steps took 0.2 to 0.5 seconds. Use a native program for heavy work of that kind. The browser playground also uses the
+          interpreter alone. Repeat this with <code>python3 bench/direct.py ./yavr</code>.
+        </p>
+        <p>
+          On Linux with GCC or Clang, <code>./yavr --native work.yavr</code> builds the program on the first run and
+          keeps it. Later runs start the kept program, so they get native speed.
+        </p>
+        <h2 id="heavy">Longer work next to C</h2>
+        <p>
+          The four tasks in the chart never update a list, a map or a text. That hid a serious problem: native
+          programs copied the whole value on each update. These programs do that work. Both sides use GCC at
+          <code>-O3</code>. Times are median milliseconds of seven runs on the same laptop, startup included.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Program</th><th>C</th><th>YAVR native</th><th>YAVR before</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Recursion, fib(38)</th><td>143</td><td>143</td><td>160</td></tr>
+            <tr><th>Add up a list 100 times</th><td>194</td><td>237</td><td>248</td></tr>
+            <tr><th>200 million small sums</th><td>192</td><td>548</td><td>656</td></tr>
+            <tr><th>Primes below 5 million</th><td>31</td><td>65</td><td>over 20,000</td></tr>
+            <tr><th>Count 2 million text keys</th><td>308</td><td>778</td><td>over 20,000</td></tr>
+            <tr><th>Build and split a text</th><td>4</td><td>25</td><td>19,654</td></tr>
+          </tbody>
+        </table>
+        <p>
+          YAVR stops on integer overflow. C with the same checks needs 514 ms for the small sums. The C programs are
+          written for one job: the prime counter knows its size in advance, the table only counts, and the text
+          version counts words without storing them. Repeat this with
+          <code>python3 bench/heavy/run.py ./yavr</code>.
+        </p>
+        <h2>How the chart was measured</h2>
         <p>
           Each timed sample includes launching a new process, parsing one argument, computing and printing one
           answer, and exiting. Compilation is excluded. That favors precompiled programs when the work is
@@ -477,7 +530,7 @@ python3 bench/run.py --only YAVR C Python --trials 30</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha17"></script>
-    <script type="module" src="bench.js?v=alpha17"></script>
+    <script src="ui.js?v=alpha18"></script>
+    <script type="module" src="bench.js?v=alpha18"></script>
   </body>
 </html>
