@@ -20,13 +20,13 @@
       property="og:description"
       content="Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha16" />
+    <link rel="stylesheet" href="style.css?v=alpha17" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -274,8 +274,7 @@ for line in lines():
 2. blue
 3. green</code></pre>
           <p>
-            Repeated calls return the same lines. A final line break adds no extra item. The input limit is
-            65,536 bytes of UTF-8 text without NUL bytes. When you run the source itself from standard input
+            Repeated calls return the same lines. A final line break adds no extra item. The input must be text without NUL bytes. The playground accepts up to 65,536 bytes. When you run the source itself from standard input
             with <code>node yavr -</code>, there is no separate input stream or folder for imports.
           </p>
           <a href="playground.html#lines">Try your own text →</a>
@@ -327,6 +326,6 @@ for line in lines():
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha16"></script>
+    <script src="ui.js?v=alpha17"></script>
   </body>
 </html>

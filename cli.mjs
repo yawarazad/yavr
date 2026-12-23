@@ -1,8 +1,8 @@
-import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha16";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha17";
 import { crossTest } from "./cross.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
-import { emitWasm } from "./docs/wasm.mjs?v=alpha16";
-const version = "0.1.0-alpha.16";
+import { emitWasm } from "./docs/wasm.mjs?v=alpha17";
+const version = "0.1.0-alpha.17";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -125,12 +125,16 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     return BigInt(x);
   }
   function standardInput() {
-    const data = host.stdin(65536);
-    if (data === null)
-      throw Object.assign(Error("Input limit is 65,536 bytes"), {
-        code: "R003",
-      });
-    return data;
+    return host.stdin(0);
+  }
+  // Report warnings on standard error, away from the program's own output.
+  function warned(program) {
+    if (!json)
+      for (const w of program.warnings)
+        host.warn(
+          `${sibling(file, w.file)}:${w.line}:${w.column} ${w.code} ${w.message}\n`,
+        );
+    return program;
   }
   function project(path, args = []) {
     const stdin = path === "-";
@@ -146,6 +150,11 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       resolve,
       args,
       input: stdin ? "" : standardInput,
+      readLine: stdin ? undefined : host.readLine,
+      files: { read: host.readText, write: host.writeText },
+      http: host.http,
+      unlimited: true,
+      write: mode === "run" && !json ? host.write : undefined,
     };
   }
   function createProject(dir) {
@@ -172,7 +181,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
   }
   try {
     if (!file || (separator >= 0 && mode !== "run")) invalid();
-    let result, output;
+    let result, output, program;
     if (mode === "new" && !rest.length) output = createProject(file);
     else {
       const source = project(
@@ -218,7 +227,8 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           );
         return crossTest(source, file, rest, host, json);
       } else if (mode === "test" && !rest.length && json) {
-        result = execute(source, "test-json");
+        program = prepare(source);
+        result = program.executeMode("test-json");
       } else if (mode === "build") {
         const options = new Map();
         for (let i = 0; i < rest.length; i += 2) {
@@ -265,6 +275,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
           invalid();
+        program = warned(prepare(source));
         const code =
           target === "header"
             ? emitHeader(source)
@@ -289,11 +300,15 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       else if (
         mode === "run" ||
         (["test", "check", "inspect"].includes(mode) && !rest.length)
-      )
-        output = execute(source, mode);
-      else invalid();
+      ) {
+        program = warned(prepare(source));
+        output = program.executeMode(mode);
+      } else invalid();
     }
-    return ok(json ? JSON.stringify(result || { output }) + "\n" : output);
+    if (!json) return ok(output);
+    const report = result || { output };
+    if (program?.warnings.length) report.warnings = program.warnings;
+    return ok(JSON.stringify(report) + "\n");
   } catch ({ code = "E001", message, line, column, side, tests, file: unit }) {
     const path = side === "after" ? rest[0] : file;
     const origin =

@@ -1,0 +1,127 @@
+# The rules of the notes service. Nothing here touches the network or a file,
+# so every rule has a test.
+pub record Note { id: Int, text: Text }
+pub record Notes { next: Int, items: List<Note> }
+pub record Answer { status: Int, body: Json, notes: Notes }
+
+pub fn empty() -> Notes = Notes(next: 1, items: [])
+
+fn problem(status: Int, message: Text, notes: Notes) -> Answer:
+    return Answer(status: status, body: json_object({"error": json_string(message)}), notes: notes)
+
+fn note_json(note: Note) -> Json:
+    return json_object({"id": json_number(note.id), "text": json_string(note.text)})
+
+fn list_json(items: List<Note>) -> Json:
+    var out: List<Json> = []
+    for note in items:
+        out = out.append(note_json(note))
+    return json_array(out)
+
+fn matching(items: List<Note>, find: Text) -> List<Note>:
+    var out: List<Note> = []
+    for note in items:
+        if contains(lower(note.text), lower(find)):
+            out = out.append(note)
+    return out
+
+fn add(notes: Notes, body: Text) -> Answer:
+    text = trim(body)
+    if text == "":
+        return problem(400, "Write something first", notes)
+    note = Note(id: notes.next, text: text)
+    changed = Notes(next: notes.next + 1, items: notes.items.append(note))
+    return Answer(status: 201, body: note_json(note), notes: changed)
+
+fn remove(notes: Notes, id: Text) -> Answer:
+    var kept: List<Note> = []
+    for note in notes.items:
+        if str(note.id) != id:
+            kept = kept.append(note)
+    if len(kept) == len(notes.items):
+        return problem(404, "No note " + id, notes)
+    return Answer(status: 200, body: list_json(kept), notes: Notes(next: notes.next, items: kept))
+
+# Decide the answer to one request and the notes that remain afterwards.
+pub fn handle(request: HttpRequest, notes: Notes) -> Answer:
+    parts = split(request.path, "/")
+    if parts.get(1, "") != "notes" or len(parts) > 3:
+        return problem(404, "Try /notes", notes)
+    if len(parts) == 3:
+        if request.method == "DELETE":
+            return remove(notes, parts.get(2, ""))
+        return problem(405, "Use DELETE", notes)
+    if request.method == "GET":
+        found = matching(notes.items, request.query.get("find", ""))
+        return Answer(status: 200, body: list_json(found), notes: notes)
+    if request.method == "POST":
+        return add(notes, request.body)
+    return problem(405, "Use GET or POST", notes)
+
+fn read_note(data: Json) -> Option<Note>:
+    match json_fields(data) {
+        Some(fields) => {
+            id = json_as_int(fields.get("id", json_null()))
+            text = json_as_text(fields.get("text", json_null()))
+            match id {
+                Some(number) => {
+                    match text {
+                        Some(words) => { return Some(Note(id: number, text: words)) },
+                        None => { return None }
+                    }
+                },
+                None => { return None }
+            }
+        },
+        None => { return None }
+    }
+
+# Read a list of notes, from the saved file or from the service.
+pub fn read_notes(text: Text) -> Result<Notes, Text>:
+    match parse_json(text) {
+        Ok(data) => {
+            match json_items(data) {
+                Some(items) => {
+                    notes = empty()
+                    for item in items:
+                        match read_note(item) {
+                            Some(note) => {
+                                next = notes.next
+                                if note.id >= next:
+                                    next = note.id + 1
+                                notes = Notes(next: next, items: notes.items.append(note))
+                            },
+                            None => { return Err("Expected an id and a text") }
+                        }
+                    return Ok(notes)
+                },
+                None => { return Err("Expected a list of notes") }
+            }
+        },
+        Err(e) => { return Err("Line " + str(e.line) + ": " + e.message) }
+    }
+
+pub fn write_notes(notes: Notes) -> Text = format_json(list_json(notes.items))
+
+fn ask(method: Text, path: Text, body: Text) -> HttpRequest:
+    return HttpRequest(method: method, path: path, query: {}, headers: {}, body: body)
+
+test "a note can be added, found and removed":
+    one = handle(ask("POST", "/notes", " Buy tea "), empty())
+    assert one.status == 201
+    assert write_notes(one.notes) == "[{\"id\":1,\"text\":\"Buy tea\"}]"
+    request = HttpRequest(method: "GET", path: "/notes", query: {"find": "TEA"}, headers: {}, body: "")
+    assert format_json(handle(request, one.notes).body) == write_notes(one.notes)
+    assert handle(ask("DELETE", "/notes/1", ""), one.notes).notes.items == []
+
+test "mistakes get a useful status":
+    assert handle(ask("GET", "/", ""), empty()).status == 404
+    assert handle(ask("PUT", "/notes", ""), empty()).status == 405
+    assert handle(ask("POST", "/notes", "  "), empty()).status == 400
+    assert handle(ask("DELETE", "/notes/7", ""), empty()).status == 404
+
+test "saved notes keep their numbers":
+    text = "[{\"id\":4,\"text\":\"é\"}]"
+    assert read_notes(text) == Ok(Notes(next: 5, items: [Note(id: 4, text: "é")]))
+    assert read_notes("{}") == Err("Expected a list of notes")
+    assert read_notes("[1]") == Err("Expected an id and a text")

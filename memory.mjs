@@ -4,6 +4,8 @@ export const memoryRuntime = String.raw`
 typedef struct allocation {
   struct allocation *next;
   size_t size;
+  // List storage counts the elements written so far. Other blocks keep 0.
+  int64_t used;
   unsigned marked, pinned;
   max_align_t data[];
 } allocation;
@@ -20,9 +22,22 @@ static size_t heap_bytes, next_gc = MIN_GROWTH;
 static int cleanup_registered;
 static uintptr_t *text_roots;
 static size_t text_count, text_capacity;
+// Values can nest without limit. Visit them from a list, not by recursion.
+typedef struct { YTrace visit; const void *address; } YWork;
+static YWork *work;
+static size_t work_count, work_capacity;
 
+static void gc_push(YTrace visit, const void *address) {
+  if (work_count == work_capacity) {
+    work_capacity = work_capacity ? work_capacity * 2 : 64;
+    work = work_capacity > SIZE_MAX / sizeof(*work) ? NULL : realloc(work, work_capacity * sizeof(*work));
+    if (!work) fault(0, "Allocation failed");
+  }
+  work[work_count++] = (YWork){visit, address};
+}
 static void release_all(void) {
   free(text_roots);
+  free(work);
   while (blocks) {
     allocation *old = blocks;
     blocks = old->next;
@@ -53,6 +68,15 @@ static int mark_block(const void *data) {
   if (!data || header(data)->marked) return 0;
   header(data)->marked = 1;
   return 1;
+}
+static int64_t list_used(const void *items, int64_t length) {
+  int64_t used = header(items)->used;
+  return used > length ? used : length;
+}
+// A function value starts with its captured values, which start with a visitor.
+static void trace_fn(const void *address) {
+  const void *env = *(const void *const *)address;
+  if (mark_block(env)) gc_push(*(const YTrace *)env, env);
 }
 // The command input cache must remain available for a later args() or lines().
 static void *permanent(size_t bytes, int line) {
@@ -94,6 +118,10 @@ static void collect(const YRoot *roots) {
   for (const YRoot *r = roots; r; r = r->parent) {
     if (r->trace) r->trace(r->address);
     else mark_block(r->address);
+    while (work_count) {
+      YWork next = work[--work_count];
+      next.visit(next.address);
+    }
   }
   if (text_roots && text_count > 1)
     qsort(text_roots, text_count, sizeof(*text_roots), address_order);
@@ -123,5 +151,35 @@ static inline void gc_poll(const YRoot *roots) {
   if (heap_bytes < next_gc) return;
 #endif
   collect(roots);
+}
+`;
+// Calls may nest until the stack is nearly full. Programs ask for up to 64 MiB
+// and keep a quarter of what they get for the C library and the collector.
+export const stackRuntime = String.raw`
+#ifndef YAVR_STACK
+#define YAVR_STACK (64 * 1024 * 1024)
+#endif
+static uintptr_t stack_floor;
+#define GUARD(line) \
+  if ((uintptr_t)__builtin_frame_address(0) < stack_floor) fault(line, "Recursion limit exceeded")
+static void stack_init(void) {
+  uintptr_t here = (uintptr_t)__builtin_frame_address(0);
+  size_t size = YAVR_STACK;
+#ifdef _WIN32
+  size = 1024 * 1024;
+#elif !defined(__wasm__)
+  struct rlimit limit;
+  if (getrlimit(RLIMIT_STACK, &limit)) size = 4 * 1024 * 1024;
+  else {
+    if (limit.rlim_cur != RLIM_INFINITY && limit.rlim_cur < size) {
+      struct rlimit more = limit;
+      more.rlim_cur = limit.rlim_max == RLIM_INFINITY || limit.rlim_max > size ? size : limit.rlim_max;
+      if (!setrlimit(RLIMIT_STACK, &more)) limit = more;
+    }
+    if (limit.rlim_cur != RLIM_INFINITY && limit.rlim_cur < size) size = limit.rlim_cur;
+  }
+#endif
+  size -= size / 4;
+  stack_floor = here > size ? here - size : 1;
 }
 `;

@@ -107,7 +107,7 @@ def build():
     cc, cxx = os.getenv("CC") or "cc", os.getenv("CXX") or "c++"
     flags = ["-O2", f"-ffile-prefix-map={ROOT}=.", "-ffunction-sections", "-fdata-sections"]
     cflags = [cc, *flags, "-fwrapv", "-std=gnu11", "-D_GNU_SOURCE"]
-    linker = ["-Wl,--gc-sections", "-lm", "-ldl"]
+    linker = ["-Wl,--gc-sections", "-lm", "-ldl", "-pthread"]
     compilers = {tool: subprocess.check_output([tool, "--version"]).decode(errors="replace") for tool in (cc, cxx)}
     # Include tool identity, command, source inputs and output checksum in each
     # cache entry. Interrupted builds never publish an incomplete output.
@@ -150,8 +150,12 @@ def build():
     data = BUILD / "bundle.h"
     data.write_text(header)
     host = TOOLS / "host.cpp"
+    # The standalone CLI and compiled programs share one HTTP implementation.
+    source = (ROOT / "native-http.mjs").read_text(encoding="utf-8")
+    http = BUILD / "http.h"
+    http.write_text(re.search(r"httpRuntime = String\.raw`(.*?)`;", source, re.S)[1], encoding="utf-8")
     executable = cached(BUILD / "yavr", [cxx, "-std=c++17", *flags, "-I", js, "-I", wm,
-        "-I", BUILD, host, *objects, *linker, "-s"], [host, TOOLS / "targets.hpp", data, *objects])
+        "-I", BUILD, host, *objects, *linker, "-s"], [host, TOOLS / "targets.hpp", http, data, *objects])
     subprocess.run([executable, "--version"], check=True, env={"PATH": ""})
     print("Ready", executable)
 

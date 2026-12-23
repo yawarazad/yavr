@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.16   ·   Linux x86-64
+YAVR 0.1.0-alpha.17   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -6,6 +6,11 @@ GLIBCXX_3.4.29 or newer. Use trusted code. Run from the extracted directory.
 
   ./yavr doctor
   ./yavr hello.yavr
+  ./yavr todo.yavr add "Buy tea"
+  ./yavr sales.yavr
+  ./yavr calculator.yavr "2 * (3 + 4)"
+  ./yavr adventure.yavr
+  ./yavr logs.yavr < access.log
   ./yavr measurements.yavr
   ./yavr test measurements.yavr
   ./yavr inspect measurements.yavr --json
@@ -82,7 +87,17 @@ from zero. Native decimal code requires a compiler with __int128 support.
 The native memory example keeps eight keys and an earlier snapshot. Its
 million updates should print 8 Some([entry, 0]) Some([entry, 999999]).
 Native executables reclaim unreachable temporary storage. Keeping more
-data can still exhaust system memory. The interpreter retains its step limit.
+data can still exhaust system memory. Programs run until they finish.
+Press Ctrl+C to stop one.
+
+The service folder holds a web service that keeps notes, and its client. Run
+the service in one terminal and the client in another. The client needs curl.
+
+  ./yavr service/main.yavr 8080
+  ./yavr service/client.yavr add "Buy tea"
+  ./yavr service/client.yavr list
+
+The service saves notes.json. The to-do list saves todo.txt in the current directory.
 
 The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0.
 It runs without separate Node.js or Python installations. Records, maps, floats and decimals work in

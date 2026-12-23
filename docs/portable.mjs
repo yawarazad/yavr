@@ -53,6 +53,11 @@ export function portable(program) {
         !["Int", "Bool"].includes(n.t) ||
         n.builtin ||
         n.propagate ||
+        n.callee ||
+        n.get ||
+        n.lambda ||
+        n.fnref ||
+        n.method ||
         n.record ||
         n.field ||
         n.tag ||

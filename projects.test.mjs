@@ -332,7 +332,7 @@ test("argument and stdin transport in CLI", () => {
   assert.equal(cli(["examples/numbers.yavr", "-10", "8"]).stdout, "Total -2\n");
   assert.equal(cli(["-", "42"], "print arg(0)").stdout, "42\n");
   assert.equal(cli(["examples/numbers.yavr", "X"]).status, 3);
-  assert.equal(cli(["examples/lines.yavr"], "x".repeat(65537)).status, 3);
+  assert.equal(cli(["examples/lines.yavr"], "x".repeat(65537)).status, 0);
 });
 test("native programs agree on modules, arguments, enums, conversions and lines", (t) => {
   const dir = folder(t);
@@ -362,7 +362,8 @@ test("native programs agree on modules, arguments, enums, conversions and lines"
   assert.match(fault.stderr, /util.yavr, line 1/);
   const stdin = compile("print len(lines())");
   assert.equal(stdin([], "x".repeat(65536)).stdout, "1\n");
-  assert.equal(stdin([], "x".repeat(65537)).status, 3);
+  assert.equal(stdin([], "x\n".repeat(200000)).stdout, "200000\n");
+  assert.equal(stdin([], "x\0").status, 3);
   const convert = compile("print int(arg(0))");
   for (const x of ["", "no", "9223372036854775808", " 1", "1.2", "+"])
     assert.equal(convert([x]).status, 3);

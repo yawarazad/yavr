@@ -1,11 +1,23 @@
-import { builtins } from "./standard.mjs?v=alpha16";
-import { inferSignatures } from "./infer.mjs?v=alpha16";
-import { recordRules } from "./records.mjs?v=alpha16";
+import {
+  builtins,
+  collectionFunctions,
+  builtinRecords,
+  hostFunctions,
+  orderable,
+} from "./standard.mjs?v=alpha17";
+import {
+  parameters,
+  isFunction,
+  storable,
+  showType,
+} from "./types.mjs?v=alpha17";
+import { inferSignatures } from "./infer.mjs?v=alpha17";
+import { recordRules } from "./records.mjs?v=alpha17";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha16";
+} from "./generics.mjs?v=alpha17";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -18,56 +30,86 @@ const isList = (t) => t?.startsWith("List<");
 const isMap = (t) => t?.startsWith("Map<");
 const high = 1n << 63n;
 
-// Types are stored in canonical spelling. Split only on the outermost comma.
-export function parameters(type) {
-  const start = type.indexOf("<");
-  if (start < 0) return [];
-  let depth = 0;
-  for (let i = start + 1; i < type.length - 1; i++) {
-    if (type[i] === "<") depth++;
-    if (type[i] === ">") depth--;
-    if (type[i] === "," && depth === 0)
-      return [type.slice(start + 1, i), type.slice(i + 1, -1)];
-  }
-  return [type.slice(start + 1, -1)];
-}
+// Each case maps to the types of the values it carries.
 export function variants(t, enums) {
-  if (enums.has(t)) return new Map(enums.get(t).map((tag) => [tag, null]));
+  if (enums.has(t)) {
+    const { payloads } = enums.get(t);
+    return new Map(
+      enums
+        .get(t)
+        .map((tag) => [tag, (payloads.get(tag) ?? []).map((p) => p.type)]),
+    );
+  }
   if (t.startsWith("Option<"))
     return new Map([
-      ["Some", parameters(t)[0]],
-      ["None", null],
+      ["Some", parameters(t)],
+      ["None", []],
     ]);
   if (t.startsWith("Result<")) {
     const [ok, err] = parameters(t);
     return new Map([
-      ["Ok", ok],
-      ["Err", err],
+      ["Ok", [ok]],
+      ["Err", [err]],
     ]);
   }
 }
-export function validate(functions, tests, fail, enums, scopes, records) {
+// Edit distance, stopping at 3. Transposed letters count as two edits.
+function distance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        row[j] + 1,
+        next[j - 1] + 1,
+        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length];
+}
+export function validate(
+  functions,
+  tests,
+  fail,
+  enums,
+  scopes,
+  records,
+  warnings = [],
+) {
   if (!functions.size && !tests.size && !enums.size && !records.size)
     fail('Try a first line like print "Hello, world!"');
   // Shared by all modules. User declarations alone appear in project inspection.
-  const fields = ["line", "column", "message"].map((name, slot) => ({
-    name,
-    slot,
-    type: name === "message" ? "Text" : "Int",
-  }));
-  records.set("JsonError", {
-    name: "JsonError",
-    fields,
-    byName: new Map(fields.map((f) => [f.name, f])),
-  });
+  for (const [name, types] of builtinRecords) {
+    const fields = types.map(([name, type], slot) => ({ name, slot, type }));
+    records.set(name, {
+      name,
+      fields,
+      byName: new Map(fields.map((f) => [f.name, f])),
+    });
+  }
   function mapType(item, loc) {
     if (/\bUnit\b/.test(item)) fail("A map cannot store Unit", loc, "E102");
+    noFunctions(item, loc);
     return "Map<Text," + item + ">";
   }
   const roots = [];
+  function noFunctions(t, loc) {
+    if (/\bFn</.test(t))
+      fail(
+        "Functions can be passed, named and returned. They cannot be stored inside another value.",
+        loc,
+        "E102",
+      );
+  }
   function declared(t, loc, typeParameters) {
     if (typeParameters?.includes(t)) return;
     const args = parameters(t);
+    if (isFunction(t)) {
+      if (args.at(-1) === "Unit")
+        fail("A function value needs a result", loc, "E102");
+    } else args.forEach((arg) => noFunctions(arg, loc));
     if (isMap(t)) mapType(args[1], loc);
     if (args.length) args.forEach((arg) => declared(arg, loc, typeParameters));
     else if (
@@ -77,13 +119,19 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     )
       fail("Unknown type " + t, loc, "E102");
   }
-  const rules = recordRules(records, parameters, declared, fail);
-  inferSignatures(functions, tests, fail, parameters, rules);
+  const rules = recordRules(records, enums, parameters, declared, fail);
+  inferSignatures(functions, tests, fail, enums, rules);
   function needsContext(n) {
     if (n.list) return n.list.every(needsContext);
     if (n.entries) return n.entries.every(({ item }) => needsContext(item));
     if (n.set) return needsContext(n.set) && needsContext(n.item);
-    if (n.get) return needsContext(n.get);
+    if (n.method)
+      return (
+        needsContext(n.args[0]) &&
+        (n.method !== "append" || needsContext(n.args[1]))
+      );
+    if (n.get)
+      return needsContext(n.get) && (!n.fallback || needsContext(n.fallback));
     if (n.name === "Some" && n.args?.length === 1)
       return needsContext(n.args[0]);
     return n.tag === "None" || (["Ok", "Err"].includes(n.name) && !!n.args);
@@ -92,7 +140,11 @@ export function validate(functions, tests, fail, enums, scopes, records) {
   function requireType(got, want, loc, field) {
     if (want && got !== want)
       fail(
-        "Expected " + want + (field ? " for " + field : "") + ", found " + got,
+        "Expected " +
+          showType(want) +
+          (field ? " for " + field : "") +
+          ", found " +
+          showType(got),
         loc,
         "E102",
       );
@@ -105,10 +157,47 @@ export function validate(functions, tests, fail, enums, scopes, records) {
       ["print", "range", "Some", "Ok", "Err"].includes(name)
     )
       fail("Duplicate name " + name, loc, "E101");
-    env.set(name, { type, mutable });
+    const cell = { type, mutable, name, loc };
+    env.set(name, cell);
+    return cell;
+  }
+  // A misspelled assignment introduces a variable that nothing reads.
+  function unused({ name, loc }, env) {
+    if (/^[_$]/.test(name)) return;
+    const close = [...env.keys()]
+      .filter((other) => other !== name && name.length > 2)
+      .map((other) => [distance(name, other), other])
+      .filter(([d]) => d < 3 && d < name.length - 1)
+      .sort(([a], [b]) => a - b)[0];
+    warnings.push({
+      code: "W001",
+      message:
+        "Unused variable " +
+        name +
+        "." +
+        (close ? " Did you mean " + close[1] + "?" : ""),
+      file: loc.file,
+      line: loc.line,
+      column: loc.column,
+    });
+  }
+  // Names a lambda reads from the surrounding scope, in order of appearance.
+  function captures(lambda, env) {
+    const found = new Set();
+    function visit(n) {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (n.name && (n.callee || (!n.args && !n.fnref && !n.kind)))
+        if (env.has(n.name)) found.add(n.name);
+      for (const [key, child] of Object.entries(n))
+        if (!["loc", "params", "captures"].includes(key)) visit(child);
+    }
+    visit(lambda.body);
+    return [...found].map((name) => ({ name, type: env.get(name).type }));
   }
   function block(body, outer, fn, inLoop = false) {
-    const env = new Map(outer);
+    const env = new Map(outer),
+      introduced = [];
     function lookup(name, loc) {
       if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
       return env.get(name);
@@ -116,7 +205,69 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     function expr(n, want, field) {
       const { loc, name, op } = n;
       function infer() {
+        if (n.lambda) {
+          const scope = new Map(env);
+          for (const p of n.params) {
+            declared(p.type, p.loc, fn.typeParameters);
+            bind(scope, p.name, p.type, false, p.loc);
+          }
+          if (/\bUnit\b/.test(n.type))
+            fail("A function value needs a result", loc, "E102");
+          block(n.body, scope, {
+            result: n.type,
+            lambda: true,
+            typeParameters: fn.typeParameters,
+          });
+          n.captures = captures(n, env);
+          return "Fn<" + [...n.params.map((p) => p.type), n.type].join() + ">";
+        }
+        if (n.fnref) {
+          const f = functions.get(n.fnref);
+          if (f.typeParameters)
+            fail(
+              "Wrap the generic function to choose its types, as in fn(x) = " +
+                name +
+                "(x)",
+              loc,
+              "E102",
+            );
+          if (f.consoleWrite)
+            fail("A function that prints cannot be passed on", loc, "E105");
+          return (
+            "Fn<" + [...f.params.map((p) => p.type), f.result].join() + ">"
+          );
+        }
+        if (n.method) {
+          const [base, a, b] = n.args;
+          if (n.method === "append") {
+            let hint = isList(want) ? want : undefined;
+            if (!hint && needsContext(base)) hint = "List<" + expr(a) + ">";
+            const t = expr(base, hint);
+            if (!isList(t))
+              fail("append needs a List, found " + showType(t), loc, "E102");
+            expr(a, parameters(t)[0]);
+            return t;
+          }
+          const t = expr(base, needsContext(base) ? want : undefined);
+          if (n.method === "remove") {
+            if (!isMap(t))
+              fail("remove needs a Map, found " + showType(t), loc, "E102");
+            expr(a, "Text");
+            return t;
+          }
+          if (!isList(t) && t !== "Text")
+            fail("slice needs a List or Text, found " + t, loc, "E102");
+          expr(a, "Int");
+          expr(b, "Int");
+          return t;
+        }
         if (n.propagate) {
+          if (fn.lambda)
+            fail(
+              "Use ? in a named function. A short function cannot return early.",
+              loc,
+              "E102",
+            );
           if (!fn.result?.startsWith("Result<"))
             fail("Use ? inside a function returning Result", loc, "E102");
           const expected = parameters(fn.result)[1];
@@ -166,7 +317,7 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           n.slot = field.slot;
           return field.type;
         }
-        if (n.tag) {
+        if (n.tag && !n.args) {
           if (n.tag === "None") {
             if (!want?.startsWith("Option<"))
               fail("None needs an Option type", loc, "E102");
@@ -175,33 +326,53 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           const type = n.tag.split(".")[0];
           if (!enums.get(type)?.includes(n.tag))
             fail("Unknown variant " + n.tag, loc, "E104");
+          const types = enums.get(type).payloads.get(n.tag) ?? [];
+          const given = n.payload ?? [];
+          if (types.length !== given.length)
+            fail(
+              n.tag.split("::").at(-1) +
+                (types.length
+                  ? " carries " +
+                    types.length +
+                    (types.length === 1 ? " value" : " values")
+                  : " carries no value"),
+              loc,
+              "E104",
+            );
+          given.forEach((arg, i) => expr(arg, types[i].type));
           return type;
         }
         if (n.get) {
           let hint;
-          if (want?.startsWith("Option<") && needsContext(n.get)) {
-            const item = parameters(want)[0];
+          const item = n.fallback
+            ? want
+            : want?.startsWith("Option<")
+              ? parameters(want)[0]
+              : undefined;
+          if (item && needsContext(n.get)) {
             if (n.get.entries || n.get.set) hint = mapType(item, loc);
             if (n.get.list) hint = "List<" + item + ">";
           }
           const t = expr(n.get, hint);
-          if (isMap(t)) {
-            expr(n.index, "Text");
-            return "Option<" + parameters(t)[1] + ">";
-          }
-          if (!isList(t)) fail("get needs a List or Map", loc, "E102");
-          expr(n.index, "Int");
-          return "Option<" + parameters(t)[0] + ">";
+          if (!isMap(t) && !isList(t))
+            fail("get needs a List or Map", loc, "E102");
+          expr(n.index, isMap(t) ? "Text" : "Int");
+          const found = parameters(t).at(-1);
+          if (!n.fallback) return "Option<" + found + ">";
+          expr(n.fallback, found);
+          return found;
         }
         if (n.set) {
           // An initial update can establish the value type of an empty map.
-          const inferItem = !isMap(want) && needsContext(n.set);
+          const known = isMap(want) || isList(want);
+          const inferItem = !known && needsContext(n.set) && !n.set.list;
           const t = inferItem
             ? expr(n.set, mapType(expr(n.item), n.item.loc))
-            : expr(n.set, isMap(want) ? want : undefined);
-          if (!isMap(t)) fail("set needs a Map", loc, "E102");
-          expr(n.index, "Text");
-          if (!inferItem) expr(n.item, parameters(t)[1]);
+            : expr(n.set, known ? want : undefined);
+          if (!isMap(t) && !isList(t))
+            fail("set needs a List or Map", loc, "E102");
+          expr(n.index, isMap(t) ? "Text" : "Int");
+          if (!inferItem) expr(n.item, parameters(t).at(-1));
           return t;
         }
         if (n.args && ["Some", "Ok", "Err"].includes(name)) {
@@ -244,29 +415,57 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           return "List<" + element + ">";
         }
         if (n.args) {
+          const local = env.get(name);
+          if (isFunction(local?.type)) {
+            local.read = true;
+            n.callee = true;
+            const types = parameters(local.type),
+              result = types.pop();
+            if (n.args.length !== types.length)
+              fail(
+                name + " expects " + types.length + " arguments",
+                loc,
+                "E102",
+              );
+            n.args.forEach((arg, i) => expr(arg, types[i]));
+            return result;
+          }
           if (name === "print") {
             if (!fn.consoleWrite)
               fail(
-                fn.test
-                  ? "Tests cannot print"
-                  : "print needs uses {ConsoleWrite} in a function with an explicit return type",
+                fn.lambda
+                  ? "A function value cannot print. Return the text instead."
+                  : fn.test
+                    ? "Tests cannot print"
+                    : "print needs uses {ConsoleWrite} in a function with an explicit return type",
                 loc,
                 "E105",
               );
             if (!n.args.length)
               fail("Give print at least one value", loc, "E102");
-            for (const arg of n.args)
-              if (/\bUnit\b/.test(expr(arg)))
+            for (const arg of n.args) {
+              const t = expr(arg);
+              if (/\bUnit\b/.test(t))
                 fail(
                   "A function without a result cannot be printed",
                   arg.loc,
                   "E102",
                 );
+              if (isFunction(t))
+                fail("Call the function to print its result", arg.loc, "E102");
+            }
             return "Unit";
           }
           const f = functions.get(name);
           if (!f && builtins.has(name)) {
             const [params, result] = builtins.get(name);
+            if (hostFunctions.has(name) && fn !== functions.get("main"))
+              fail(
+                name +
+                  " is only available in the entry script. Pass the value into your function.",
+                loc,
+                "E105",
+              );
             if (n.args.length !== params.length)
               fail(
                 name +
@@ -289,6 +488,53 @@ export function validate(functions, tests, fail, enums, scopes, records) {
             });
             n.builtin = name;
             return result;
+          }
+          if (!f && collectionFunctions.has(name)) {
+            const count = collectionFunctions.get(name)[0].length;
+            if (n.args.length !== count)
+              fail(
+                name +
+                  " expects " +
+                  count +
+                  (count === 1 ? " argument" : " arguments"),
+                loc,
+                "E102",
+              );
+            n.builtin = name;
+            const first = n.args[0];
+            const t = expr(first, needsContext(first) ? want : undefined);
+            if (name === "keys") {
+              if (!isMap(t)) fail("keys expects a map", loc, "E102");
+              return "List<Text>";
+            }
+            if (!isList(t)) fail(name + " expects a list", loc, "E102");
+            const item = parameters(t)[0];
+            let key = item;
+            if (name === "sort_by") {
+              const by = expr(n.args[1]);
+              const types = isFunction(by) ? parameters(by) : [];
+              if (types.length !== 2 || types[0] !== item)
+                fail(
+                  "sort_by expects a function from " +
+                    showType(item) +
+                    " to a number or text, found " +
+                    showType(by),
+                  n.args[1].loc,
+                  "E102",
+                );
+              key = types[1];
+            }
+            if (!orderable.includes(key))
+              fail(
+                name === "sort"
+                  ? "sort orders numbers and text. Use sort_by to choose a key for " +
+                      showType(item)
+                  : "sort_by needs a number or text as the key, found " +
+                      showType(key),
+                loc,
+                "E102",
+              );
+            return t;
           }
           if (!f && ["args", "arg", "lines", "str", "int"].includes(name)) {
             if (
@@ -365,6 +611,7 @@ export function validate(functions, tests, fail, enums, scopes, records) {
             for (const type of n.typeArguments) {
               if (/\bUnit\b/.test(type))
                 fail("A type argument cannot contain Unit", loc, "E102");
+              noFunctions(type, loc);
               declared(type, loc, fn.typeParameters);
             }
             const replace = substitution(f, n.typeArguments, loc, fail);
@@ -375,7 +622,11 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           n.args.forEach((arg, i) => expr(arg, f.params[i].type));
           return f.result;
         }
-        if (name) return lookup(name, loc).type;
+        if (name) {
+          const cell = lookup(name, loc);
+          if (!n.update) cell.read = true;
+          return cell.type;
+        }
         if (n.unary) {
           if (n.unary === "not") return expr(n.a, "Bool");
           if (n.a.value === high) return "Int";
@@ -390,6 +641,8 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           const t = expr(first);
           if (/\bUnit\b/.test(t))
             fail("Unit does not support equality", loc, "E102");
+          if (isFunction(t))
+            fail("Functions do not support equality", loc, "E102");
           expr(second, t);
           return "Bool";
         }
@@ -398,19 +651,29 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           expr(n.b, "Bool");
           return "Bool";
         }
-        const t = expr(n.a);
-        if (!numeric.includes(t) && !(op === "+" && t === "Text"))
+        // An empty list takes its type from the other side.
+        const swap = op === "+" && needsContext(n.a);
+        const t = swap ? expr(n.b, want) : expr(n.a);
+        if (swap) expr(n.a, t);
+        const compared = ["<", "<=", ">", ">="].includes(op);
+        if (
+          !numeric.includes(t) &&
+          !(t === "Text" && (op === "+" || compared)) &&
+          !(op === "+" && isList(t))
+        )
           fail(
             op === "+"
-              ? "Use + with two numbers or two strings"
+              ? "Use + with two numbers, two strings or two lists"
               : "Expected Int, Decimal or Float, found " + t,
             loc,
             "E102",
           );
         expr(n.b, t);
-        return ["<", "<=", ">", ">="].includes(op) ? "Bool" : t;
+        return compared ? "Bool" : t;
       }
-      return (n.t = requireType(infer(), want, loc, field));
+      const type = infer();
+      if (!isFunction(type)) noFunctions(type, loc);
+      return (n.t = requireType(type, want, loc, field));
     }
     let returns = false;
     for (const s of body) {
@@ -420,12 +683,14 @@ export function validate(functions, tests, fail, enums, scopes, records) {
         case "let":
         case "var":
           if (s.type) declared(s.type, loc, fn.typeParameters);
-          bind(env, name, expr(x, s.type), kind === "var", loc);
+          introduced.push(
+            bind(env, name, expr(x, s.type), kind === "var", loc),
+          );
           break;
         case "assign": {
           if (!env.has(name)) {
             s.kind = "var";
-            bind(env, name, expr(x), true, loc);
+            introduced.push(bind(env, name, expr(x), true, loc));
             break;
           }
           const cell = lookup(name, loc);
@@ -454,6 +719,19 @@ export function validate(functions, tests, fail, enums, scopes, records) {
             fail("match expects an enum, Option or Result", loc, "E104");
           let complete = true;
           for (const arm of s.arms) {
+            if (arm.tag === "_") {
+              if (arm !== s.arms.at(-1) || !remaining.size)
+                fail(
+                  remaining.size
+                    ? "Put the _ case last"
+                    : "Every case is already covered. Remove the _ case.",
+                  arm.loc,
+                  "E104",
+                );
+              remaining.clear();
+              if (!block(arm.body, env, fn, inLoop)) complete = false;
+              continue;
+            }
             if (!remaining.has(arm.tag))
               fail(
                 "Unexpected or repeated case " + arm.tag + " for " + t,
@@ -462,10 +740,12 @@ export function validate(functions, tests, fail, enums, scopes, records) {
               );
             const payload = remaining.get(arm.tag);
             remaining.delete(arm.tag);
-            if (!!payload !== !!arm.binding)
+            if (payload.length !== arm.bindings.length)
               fail("Invalid pattern for " + arm.tag, arm.loc, "E104");
             const scope = new Map(env);
-            if (arm.binding) bind(scope, arm.binding, payload, false, arm.loc);
+            arm.bindings.forEach((name, i) =>
+              bind(scope, name, payload[i], false, arm.loc),
+            );
             if (!block(arm.body, scope, fn, inLoop)) complete = false;
           }
           if (remaining.size)
@@ -512,6 +792,7 @@ export function validate(functions, tests, fail, enums, scopes, records) {
         }
       }
     }
+    for (const cell of introduced) if (!cell.read) unused(cell, env);
     return returns;
   }
   for (const fn of functions.values()) {

@@ -287,14 +287,17 @@ for i in range(65):
   );
 });
 
-test("escaped text is bounded after quoting", (t) => {
+test("the playground bounds escaped text after quoting", (t) => {
   const source = "print json_string(arg(0))",
     args = ["\n".repeat(25000)];
   assert.throws(() => execute({ source, args }), {
     code: "R002",
     message: "Text limit exceeded",
   });
-  assert.match(compiled(t, source, "main", args, 3), /Text limit exceeded/);
+  // The limit protects shared pages. Installed programs can write more.
+  const expected = JSON.stringify(args[0]) + "\n";
+  assert.equal(execute({ source, args, unlimited: true }), expected);
+  assert.equal(compiled(t, source, "main", args), expected);
 });
 
 test("JSON values survive repeated collections, generic calls and map snapshots", (t) => {

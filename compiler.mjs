@@ -1,14 +1,23 @@
-import { builtins, jsonFunctions } from "./docs/standard.mjs?v=alpha16";
+import {
+  builtins,
+  jsonFunctions,
+  hostFunctions,
+  httpFunctions,
+  collectionFunctions,
+} from "./docs/standard.mjs?v=alpha17";
 import { jsonRuntime } from "./native-json.mjs";
+import { httpRuntime, httpValues } from "./native-http.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { parameters, variants } from "./docs/check.mjs?v=alpha16";
-import { memoryRuntime } from "./memory.mjs";
+import { variants } from "./docs/check.mjs?v=alpha17";
+import { parameters, isFunction } from "./docs/types.mjs?v=alpha17";
+import { memoryRuntime, stackRuntime } from "./memory.mjs";
+import { collectionRuntime, textRuntime } from "./native-collections.mjs";
 import { mapRuntime } from "./maps.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha16";
-import { prepare } from "./docs/yavr.mjs?v=alpha16";
+import { portable } from "./docs/portable.mjs?v=alpha17";
+import { prepare } from "./docs/yavr.mjs?v=alpha17";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -18,8 +27,11 @@ const prelude = String.raw`
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+#if !defined(_WIN32) && !defined(__wasm__)
+#include <sys/resource.h>
+#endif
 static const char *source_file="main.yavr";
-static void fault(int line, const char *message) {
+static _Noreturn void fault(int line, const char *message) {
   fprintf(stderr,"%s, line %d: %s\n",source_file,line,message);
   exit(3);
 }
@@ -39,16 +51,32 @@ static const char **arguments(int line){
 }
 static int64_t line_count;
 static const char **line_values;
+// Read to the end of a file. The result always has room for a final NUL.
+static char *read_all(FILE *file,size_t *size,int line){
+  size_t room=4096,n;
+  char *buf=malloc(room);
+  *size=0;
+  while(buf && (n=fread(buf+*size,1,room-*size-1,file))){
+    *size+=n;
+    if(room-*size<2048){
+      char *more=room>SIZE_MAX/2?NULL:realloc(buf,room*=2);
+      if(!more)free(buf);
+      buf=more;
+    }
+  }
+  if(!buf)fault(line,"Allocation failed");
+  return buf;
+}
 static void read_lines(int line){
   if(line_values)return;
-  char *buf=permanent(65537,line);
-  size_t size=0;
-  int ch;
-  while((ch=getchar())!=EOF){
-    if(size==65536 || ch==0)fault(line,"Expected up to 65,536 bytes of text without NUL bytes");
-    buf[size++]=(char)ch;
-  }
+  size_t size;
+  fflush(stdout);
+  char *data=read_all(stdin,&size,line);
   if(ferror(stdin))fault(line,"Cannot read standard input");
+  if(memchr(data,0,size))fault(line,"Expected text without NUL bytes");
+  char *buf=permanent(size+1,line);
+  memcpy(buf,data,size);
+  free(data);
   buf[size]=0;
   size_t count=1;
   for(size_t i=0;i<size;i++)if(buf[i]=='\n')count++;
@@ -160,11 +188,8 @@ static text_parts split_text(const char *s,const char *sep,int line){
 }
 static const char *join_parts(int64_t count,const char **items,const char *sep,int line){
   if(!count)return "";
-  int64_t units=(count-1)*text_len(sep,1);
   size_t width=strlen(sep), bytes=(size_t)(count-1)*width;
   for(int64_t i=0;i<count;i++){
-    units+=text_len(items[i],1);
-    if(units>50000)fault(line,"Text limit exceeded");
     bytes+=strlen(items[i]);
   }
   char *out=allocate(bytes+1,line), *p=out;
@@ -182,13 +207,15 @@ static const char *replace_text(const char *s,const char *sep,const char *with,i
   return join_parts(parts.length,parts.items,with,line);
 }
 static const char *join_text(const char *a,const char *b,int line) {
-  if(text_len(a,1)+text_len(b,1)>50000) fault(line,"Text limit exceeded");
   size_t x=strlen(a),y=strlen(b);
   char *p=allocate(x+y+1,line);
   memcpy(p,a,x);
   memcpy(p+x,b,y+1);
   return p;
 }
+${stackRuntime}
+${collectionRuntime}
+${textRuntime}
 `;
 const arithmetic = String.raw`
 static int64_t add(int64_t a,int64_t b,int l) {
@@ -278,7 +305,7 @@ const libraryPrelude = String.raw`
 #include <stdint.h>
 #include <setjmp.h>
 static _Thread_local jmp_buf fault_target;
-static void fault(int line, const char *message) { longjmp(fault_target, 1); }
+static _Noreturn void fault(int line, const char *message) { longjmp(fault_target, 1); }
 `;
 // Scalar ABI 1 uses only fixed-width values and caller-owned output storage.
 export function emitHeader(source) {
@@ -326,95 +353,158 @@ export function emitCheckedC(program, entry, exports) {
   const entryName = resolveEntry(entry);
   if (!library && program.functions.get(entryName)?.typeParameters)
     abort("Choose a concrete entry function that calls " + entry);
-  // Generate inner types first so every union stores complete values.
+  // Name a type before describing it, so that types can refer to each other
+  // through lists and enum cases. A value stored directly comes first.
   const types = new Map(),
     declarations = [];
   let usesMaps = false;
   let usesDecimals = false;
   let usesFloats = false;
-  let usesJson = false;
-  function ctype(t) {
+  let usesJson = false,
+    usesHttp = false;
+  // An enum whose cases carry values is a pointer to an immutable block.
+  const boxed = (t) => enums.has(t) && enums.get(t).payloads.size > 0;
+  const plain = (t) => enums.has(t) && !boxed(t);
+  const scalar = (t) =>
+    ["Int", "Decimal", "Float", "Bool", "Unit"].includes(t) || plain(t);
+  const pending = [],
+    complete = new Set();
+  function typeName(t) {
     if (t === "Decimal") usesDecimals = true;
     if (t === "Float") {
       usesFloats = true;
       return "double";
     }
     if (t === "Text" || t === "Json") return "const char*";
-    if (["Int", "Decimal", "Bool", "Unit"].includes(t) || enums.has(t))
-      return "int64_t";
+    if (scalar(t)) return "int64_t";
     if (types.has(t)) return types.get(t);
+    const name = "Y" + types.size;
+    types.set(t, name);
     if (t.startsWith("Map<")) {
       if (!usesMaps) declarations.push(mapRuntime);
       usesMaps = true;
-      const name = "Y" + types.size;
-      types.set(t, name);
       declarations.push("typedef YMap " + name + ";");
       return name;
     }
-    if (records.has(t)) {
-      const fields = records
-        .get(t)
-        .fields.map((field) => ctype(field.type) + " m" + field.slot + ";");
-      const name = "Y" + types.size;
-      types.set(t, name);
-      declarations.push(
-        "typedef struct { " + fields.join(" ") + " } " + name + ";",
-      );
-      return name;
+    if (boxed(t)) declarations.push(`typedef const struct ${name}_s *${name};`);
+    else declarations.push(`typedef struct ${name}_s ${name};`);
+    pending.push(t);
+    return name;
+  }
+  function describe(t) {
+    if (!types.has(t)) typeName(t);
+    if (complete.has(t) || t.startsWith("Map<") || scalar(t)) return;
+    if (t === "Text" || t === "Json") return;
+    complete.add(t);
+    function field(type, name) {
+      const c = typeName(type);
+      if (!boxed(type)) describe(type);
+      return c + " " + name + ";";
     }
-    if (t.startsWith("List<")) {
-      const item = ctype(t.slice(5, -1));
-      const name = "Y" + types.size;
-      types.set(t, name);
-      declarations.push(
-        "typedef struct { int64_t length; " + item + " *items; } " + name + ";",
+    let fields;
+    if (records.has(t))
+      fields = records.get(t).fields.map((f) => field(f.type, "m" + f.slot));
+    else if (t.startsWith("List<"))
+      fields = ["int64_t length;", typeName(parameters(t)[0]) + " *items;"];
+    else if (isFunction(t)) {
+      const args = parameters(t).map(typeName),
+        result = args.pop();
+      fields = [
+        "const void *env;",
+        `${result} (*call)(${["const YRoot *", "const void *", ...args].join(", ")});`,
+      ];
+    } else {
+      const cases = variants(t, enums);
+      if (!cases) abort("Unsupported type " + t);
+      const members = [...cases].flatMap(([tag, types], i) =>
+        !types.length
+          ? []
+          : boxed(t)
+            ? `struct { ${types.map((type, k) => field(type, "m" + k)).join(" ")} } c${i};`
+            : field(types[0], "p_" + tag),
       );
-      return name;
+      fields = ["int tag;", "union { " + members.join(" ") + " } data;"];
     }
-    const cases = variants(t, enums);
-    if (!cases) abort("Unsupported type " + t);
-    const fields = [...cases]
-      .filter(([, payload]) => payload)
-      .map(([tag, type]) => ctype(type) + " p_" + tag + ";");
-    const name = "Y" + types.size;
-    types.set(t, name);
     declarations.push(
-      "typedef struct { int tag; union { " +
-        fields.join(" ") +
-        " } data; } " +
-        name +
-        ";",
+      "struct " + types.get(t) + "_s { " + fields.join(" ") + " };",
     );
+  }
+  function ctype(t) {
+    const name = typeName(t);
+    while (pending.length) describe(pending.shift());
     return name;
   }
   const caseNumber = (type, tag) =>
     [...variants(type, enums).keys()].indexOf(tag);
+  // C expressions for the active case and for one value that it carries.
+  const caseOf = (t, v) => (plain(t) ? v : v + (boxed(t) ? "->tag" : ".tag"));
+  const carried = (t, v, tag, k) =>
+    boxed(t) ? `${v}->data.c${caseNumber(t, tag)}.m${k}` : `${v}.data.p_${tag}`;
   // Generate a visitor only for types that can reference heap storage.
   // Inspect the active variant only. Map branches and list storage can be
   // shared across arbitrarily many snapshots.
   const traces = new Map();
   function tracer(t) {
     if (t === "Text" || t === "Json") return "trace_text";
-    if (enums.has(t) || ["Int", "Decimal", "Float", "Bool", "Unit"].includes(t))
-      return null;
+    if (scalar(t)) return null;
+    if (isFunction(t)) return "trace_fn";
     if (traces.has(t)) return traces.get(t);
     const type = ctype(t),
       body = [];
+    const name = "trace_" + type;
+    const visitor = (fn, lines) =>
+      declarations.push(`static void ${fn}(const void *address) {
+  const ${type} *v = address;
+  ${lines.join("\n  ")}
+}`);
+    if (t.startsWith("Map<") || t.startsWith("List<") || boxed(t)) {
+      traces.set(t, name);
+      declarations.push(`static void ${name}(const void *address);`);
+      if (t.startsWith("Map<")) {
+        const item = tracer(parameters(t)[1]);
+        body.push(`trace_nodes(v->root, ${item ?? "NULL"});`);
+        visitor("visit_" + type, body);
+        visitor(name, [`if (v->root) gc_push(visit_${type}, v);`]);
+      } else if (t.startsWith("List<")) {
+        const item = tracer(parameters(t)[0]);
+        if (!item) visitor(name, ["mark_block(v->items);"]);
+        else {
+          // Arguments and input lines are pinned along with their text.
+          body.push(
+            "int64_t n=list_used(v->items, v->length);",
+            `for (int64_t i=0;i<n;i++) ${item}(&v->items[i]);`,
+          );
+          visitor("visit_" + type, body);
+          visitor(name, [
+            "if (!v->items || header(v->items)->pinned) return;",
+            `if (mark_block(v->items)) gc_push(visit_${type}, v);`,
+          ]);
+        }
+      } else {
+        for (const [tag, payload] of variants(t, enums))
+          payload.forEach((item, k) => {
+            const trace = tracer(item);
+            if (trace)
+              body.push(
+                `if ((*v)->tag==${caseNumber(t, tag)}) ${trace}(&${carried(t, "(*v)", tag, k)});`,
+              );
+          });
+        if (body.length) visitor("visit_" + type, body);
+        visitor(name, [
+          body.length
+            ? `if (mark_block(*v)) gc_push(visit_${type}, v);`
+            : "mark_block(*v);",
+        ]);
+      }
+      return name;
+    }
     if (records.has(t)) {
       for (const field of records.get(t).fields) {
         const trace = tracer(field.type);
         if (trace) body.push(`${trace}(&v->m${field.slot});`);
       }
-    } else if (t.startsWith("Map<")) {
-      const item = tracer(parameters(t)[1]);
-      body.push(`trace_nodes(v->root, ${item ?? "NULL"});`);
-    } else if (t.startsWith("List<")) {
-      const item = tracer(parameters(t)[0]);
-      body.push("if (!mark_block(v->items)) return;");
-      if (item)
-        body.push(`for (int64_t i=0;i<v->length;i++) ${item}(&v->items[i]);`);
     } else {
-      for (const [tag, payload] of variants(t, enums)) {
+      for (const [tag, [payload]] of variants(t, enums)) {
         const trace = payload && tracer(payload);
         if (trace)
           body.push(
@@ -422,85 +512,78 @@ export function emitCheckedC(program, entry, exports) {
           );
       }
     }
-    const name = body.length ? "trace_" + type : null;
-    if (name)
-      declarations.push(`static void ${name}(const void *address) {
-  const ${type} *v = address;
-  ${body.join("\n  ")}
-}`);
-    traces.set(t, name);
-    return name;
+    // A field that leads back here has already produced the visitor.
+    if (traces.has(t)) return traces.get(t);
+    if (body.length) visitor(name, body);
+    traces.set(t, body.length ? name : null);
+    return traces.get(t);
   }
-  const collectionEquality = new Set();
   function mapItem(t, node) {
     return `(*(${ctype(t)} const *)${node}->value)`;
   }
-  function equal(t, a, b) {
-    if (records.has(t)) {
-      const tests = records
-        .get(t)
-        .fields.map(({ type, slot }) =>
-          equal(type, a + ".m" + slot, b + ".m" + slot),
-        );
-      return "(" + tests.join(" && ") + ")";
-    }
-    if (t.startsWith("Map<")) {
-      const type = ctype(t),
-        fn = "eq_" + type;
-      if (!collectionEquality.has(type)) {
+  const compared = new Set();
+  function equal(t, a, b, line) {
+    if (t === "Text" || t === "Json") return "(strcmp(" + a + "," + b + ")==0)";
+    if (scalar(t)) return "(" + a + "==" + b + ")";
+    const type = ctype(t),
+      fn = "eq_" + type;
+    if (!compared.has(t)) {
+      compared.add(t);
+      const signature = `static int ${fn}(${type} a, ${type} b, int line)`;
+      declarations.push(signature + ";");
+      let body;
+      if (records.has(t))
+        body = records
+          .get(t)
+          .fields.map(
+            ({ type, slot }) =>
+              `if(!${equal(type, "a.m" + slot, "b.m" + slot, "line")})return 0;`,
+          );
+      else if (t.startsWith("Map<")) {
         const item = parameters(t)[1];
-        const test = equal(item, mapItem(item, "a"), mapItem(item, "b"));
-        declarations.push(`static int ${fn}_nodes(const YNode *a, YMap other) {
+        const test = equal(
+          item,
+          mapItem(item, "a"),
+          mapItem(item, "b"),
+          "line",
+        );
+        declarations.push(`static int ${fn}_nodes(const YNode *a, YMap other, int line) {
   if (!a) return 1;
   const YNode *b = map_find(other, a->key);
-  return b && (${test}) && ${fn}_nodes(a->child[0], other) && ${fn}_nodes(a->child[1], other);
-}
-static int ${fn}(YMap a, YMap b) {
-  return a.root == b.root || (a.length == b.length && ${fn}_nodes(a.root, b));
+  return b && ${test} && ${fn}_nodes(a->child[0], other, line) && ${fn}_nodes(a->child[1], other, line);
 }`);
-        collectionEquality.add(type);
-      }
-      return `${fn}(${a},${b})`;
-    }
-    if (t.startsWith("List<")) {
-      const type = ctype(t),
-        fn = "eq_" + type;
-      if (!collectionEquality.has(type)) {
-        const test = equal(t.slice(5, -1), "a.items[i]", "b.items[i]");
-        declarations.push(
-          "static int " +
-            fn +
-            "(" +
-            type +
-            " a," +
-            type +
-            " b) {" +
-            "if(a.length!=b.length)return 0; for(int64_t i=0;i<a.length;i++){if(!(" +
-            test +
-            "))return 0;} return 1;}",
+        body = [
+          "if(a.root==b.root)return 1;",
+          `if(a.length!=b.length || !${fn}_nodes(a.root, b, line))return 0;`,
+        ];
+      } else if (t.startsWith("List<")) {
+        const test = equal(
+          parameters(t)[0],
+          "a.items[i]",
+          "b.items[i]",
+          "line",
         );
-        collectionEquality.add(type);
+        body = [
+          "if(a.length!=b.length)return 0;",
+          `for(int64_t i=0;i<a.length;i++) if(!${test})return 0;`,
+        ];
+      } else {
+        body = [
+          ...(boxed(t) ? ["if(a==b)return 1;"] : []),
+          `if(${caseOf(t, "a")}!=${caseOf(t, "b")})return 0;`,
+        ];
+        for (const [tag, items] of variants(t, enums))
+          items.forEach((item, k) =>
+            body.push(
+              `if(${caseOf(t, "a")}==${caseNumber(t, tag)} && !${equal(item, carried(t, "a", tag, k), carried(t, "b", tag, k), "line")})return 0;`,
+            ),
+          );
       }
-      return fn + "(" + a + "," + b + ")";
-    }
-    if (t === "Text" || t === "Json") return "(strcmp(" + a + "," + b + ")==0)";
-    const cases = variants(t, enums);
-    if (!cases || enums.has(t)) return "(" + a + "==" + b + ")";
-    const checks = [a + ".tag==" + b + ".tag"];
-    for (const [tag, type] of cases) {
-      if (!type) continue;
-      const field = ".data.p_" + tag;
-      checks.push(
-        "(" +
-          a +
-          ".tag!=" +
-          caseNumber(t, tag) +
-          " || " +
-          equal(type, a + field, b + field) +
-          ")",
+      declarations.push(
+        `${signature} {\n  GUARD(line);\n  ${body.join("\n  ")}\n  return 1;\n}`,
       );
     }
-    return "(" + checks.join(" && ") + ")";
+    return `${fn}(${a},${b},${line})`;
   }
   const target = functions.get(entryName);
   if (!library && !target) abort("Missing entry " + entry);
@@ -522,14 +605,18 @@ static int ${fn}(YMap a, YMap b) {
     ctype(f.result) +
     " " +
     names.get(name) +
-    "(int depth" +
-    (hasCaller(f) ? ", const YRoot *caller" : "") +
-    f.params.map((p) => ", " + ctype(p.type) + " v_" + p.name).join("") +
+    "(" +
+    ([
+      ...(hasCaller(f) ? ["const YRoot *caller"] : []),
+      ...f.params.map((p) => ctype(p.type) + " v_" + p.name),
+    ].join(", ") || "void") +
     ")";
-  const out = [];
+  let out = [];
   let uid = 0;
   const emit = (s) => out.push(s);
-  for (const pair of functions) emit(signature(pair) + ";");
+  const prototypes = [...functions].map((pair) => signature(pair) + ";");
+  // Function values become ordinary C functions ahead of the code using them.
+  const lifted = [];
   // The generated stack links are immutable. Restoring this compiler-side
   // cursor drops a scope on every edge, including break, continue and return.
   let roots;
@@ -557,50 +644,58 @@ static int ${fn}(YMap a, YMap b) {
     emit(`const YNode **${nodes}=map_order(${v},${line});`);
     return nodes;
   }
+  const shown = new Set();
   function display(t, v, line) {
-    if (t === "Text" || t === "Json") emit("fputs(" + v + ",stdout);");
-    else if (t === "Bool") emit("fputs(" + v + ' ? "true" : "false",stdout);');
-    else if (t === "Int") emit('printf("%" PRId64,(int64_t)(' + v + "));");
-    else if (t === "Decimal") emit("dec_show(" + v + ");");
-    else if (t === "Float") emit("fp_show(" + v + ");");
-    else if (records.has(t)) {
+    if (t === "Text" || t === "Json") return emit("fputs(" + v + ",stdout);");
+    if (t === "Bool")
+      return emit("fputs(" + v + ' ? "true" : "false",stdout);');
+    if (t === "Int") return emit('printf("%" PRId64,(int64_t)(' + v + "));");
+    if (t === "Decimal") return emit("dec_show(" + v + ");");
+    if (t === "Float") return emit("fp_show(" + v + ");");
+    const type = ctype(t),
+      fn =
+        "show_" + type + (plain(t) ? "_" + [...enums.keys()].indexOf(t) : "");
+    if (!shown.has(t)) {
+      shown.add(t);
+      const saved = out;
+      out = [];
+      const head = `static void ${fn.replace(/[^\w]/g, "_")}(${type} v, int line)`;
+      declarations.push(head + ";");
+      emit(head + " {");
+      emit("GUARD(line);");
+      contents(t, type);
+      emit("}");
+      declarations.push(out.join("\n"));
+      out = saved;
+    }
+    emit(`${fn.replace(/[^\w]/g, "_")}(${v},${line});`);
+  }
+  function contents(t) {
+    if (records.has(t)) {
       const record = records.get(t);
       emit('fputs("' + record.name + '(",stdout);');
       for (const { name, type, slot } of record.fields) {
         emit('fputs("' + (slot ? ", " : "") + name + ': ",stdout);');
-        display(type, v + ".m" + slot, line);
+        display(type, "v.m" + slot, "line");
       }
       emit("putchar(')');");
     } else if (t.startsWith("Map<")) {
-      const nodes = orderedNodes(v, line),
-        item = parameters(t)[1],
-        i = "i" + uid++;
-      emit(`putchar('{'); for(int64_t ${i}=0;${i}<${v}.length;++${i}){`);
+      const item = parameters(t)[1];
+      emit("const YNode **nodes=map_order(v,line);");
+      emit("putchar('{'); for(int64_t i=0;i<v.length;++i){");
       emit(
-        `if(${i})fputs(", ",stdout); fputs(${nodes}[${i}]->key,stdout); fputs(": ",stdout);`,
+        'if(i)fputs(", ",stdout); fputs(nodes[i]->key,stdout); fputs(": ",stdout);',
       );
-      display(item, mapItem(item, `${nodes}[${i}]`), line);
+      display(item, mapItem(item, "nodes[i]"), "line");
       emit("} putchar('}');");
     } else if (t.startsWith("List<")) {
-      const i = "i" + uid++;
-      emit(
-        "putchar('['); for(int64_t " +
-          i +
-          "=0;" +
-          i +
-          "<" +
-          v +
-          ".length;++" +
-          i +
-          "){",
-      );
-      emit("if(" + i + ')fputs(", ",stdout);');
-      display(t.slice(5, -1), v + ".items[" + i + "]", line);
+      emit("putchar('['); for(int64_t i=0;i<v.length;++i){");
+      emit('if(i)fputs(", ",stdout);');
+      display(parameters(t)[0], "v.items[i]", "line");
       emit("} putchar(']');");
     } else {
-      const subject = enums.has(t) ? v : v + ".tag";
-      emit("switch(" + subject + "){");
-      for (const [tag, payload] of variants(t, enums)) {
+      emit("switch(" + caseOf(t, "v") + "){");
+      for (const [tag, items] of variants(t, enums)) {
         emit(
           "case " +
             caseNumber(t, tag) +
@@ -608,11 +703,11 @@ static int ${fn}(YMap a, YMap b) {
             tag.split("::").at(-1) +
             '",stdout);',
         );
-        if (payload) {
-          emit("putchar('(');");
-          display(payload, v + ".data.p_" + tag, line);
-          emit("putchar(')');");
-        }
+        items.forEach((item, k) => {
+          emit(k ? 'fputs(", ",stdout);' : "putchar('(');");
+          display(item, carried(t, "v", tag, k), "line");
+        });
+        if (items.length) emit("putchar(')');");
         emit("break; }");
       }
       emit("}");
@@ -647,8 +742,14 @@ static int ${fn}(YMap a, YMap b) {
       n.list ||
       n.entries ||
       n.set ||
-      (op === "+" && t === "Text") ||
+      n.method ||
+      n.lambda ||
+      n.payload ||
+      (boxed(t) && n.tag) ||
+      (op === "+" && (t === "Text" || t.startsWith("List<"))) ||
       jsonFunctions.has(n.builtin) ||
+      hostFunctions.has(n.builtin) ||
+      collectionFunctions.has(n.builtin) ||
       (n.builtin && (t === "Text" || t === "List<Text>")) ||
       (n.name === "print" && n.args.some((arg) => tracer(arg.t)))
     )
@@ -659,9 +760,24 @@ static int ${fn}(YMap a, YMap b) {
       return temp(t, "(" + ctype(t) + "){" + fields.join(",") + "}");
     }
     if (n.field) return expr(n.base) + ".m" + n.slot;
+    if (n.lambda) return lambda(n);
+    if (n.fnref) return reference(n);
+    if (n.method) return method(n);
     if (n.tag) {
       const id = caseNumber(t, n.tag);
-      if (enums.has(t)) return String(id);
+      if (plain(t)) return String(id);
+      if (boxed(t)) {
+        const values = (n.payload ?? []).map(expr);
+        const block = "block" + uid++,
+          type = ctype(t);
+        emit(
+          `struct ${type}_s *${block}=allocate(sizeof(*${block}),${loc.line});`,
+        );
+        emit(
+          `*${block}=(struct ${type}_s){.tag=${id}${values.length ? `,.data.c${id}={${values.join(",")}}` : ""}};`,
+        );
+        return temp(t, block);
+      }
       const payload = n.args
         ? ", .data.p_" + n.tag + " = " + expr(n.args[0])
         : "";
@@ -690,6 +806,20 @@ static int ${fn}(YMap a, YMap b) {
       });
       return v;
     }
+    if (n.set && t.startsWith("List<")) {
+      const list = expr(n.set),
+        i = temp("Int", expr(n.index)),
+        item = expr(n.item);
+      emit(
+        `if(${i}<0 || ${i}>=${list}.length)fault(${loc.line},"Index out of range");`,
+      );
+      const v = temp(
+        t,
+        `(${ctype(t)}){.length=${list}.length,.items=list_copy(${list}.items,${list}.length,sizeof(*${list}.items),${loc.line})}`,
+      );
+      emit(`${v}.items[${i}]=${item};`);
+      return v;
+    }
     if (n.entries || n.set) {
       const v = temp(t, n.set ? expr(n.set) : "(YMap){0}");
       for (const { key, item } of n.entries ?? [
@@ -703,6 +833,20 @@ static int ${fn}(YMap a, YMap b) {
         );
         roots = saved;
       }
+      return v;
+    }
+    if (n.fallback) {
+      const from = expr(n.get),
+        key = temp(n.index.t, expr(n.index));
+      const v = temp(t, expr(n.fallback));
+      if (n.get.t.startsWith("Map<")) {
+        const node = "node" + uid++;
+        emit(`const YNode *${node}=map_find(${from},${key});`);
+        emit(`if(${node})${v}=${mapItem(t, node)};`);
+      } else
+        emit(
+          `if(${key}>=0 && ${key}<${from}.length)${v}=${from}.items[${key}];`,
+        );
       return v;
     }
     if (n.get && n.get.t.startsWith("Map<")) {
@@ -745,9 +889,10 @@ static int ${fn}(YMap a, YMap b) {
       );
       return v;
     }
+    if (collectionFunctions.has(n.builtin)) return collection(n);
     if (n.builtin) {
       if (builtins.has(n.builtin)) {
-        const [a, b, c] = n.args.map(expr);
+        const [a, b, c, d] = n.args.map(expr);
         const l = loc.line;
         if (jsonFunctions.has(n.builtin) && !usesJson) {
           // The projections share the map runtime, including insertion order.
@@ -755,7 +900,68 @@ static int ${fn}(YMap a, YMap b) {
           declarations.push(jsonRuntime);
           usesJson = true;
         }
+        if (httpFunctions.has(n.builtin) && !usesHttp) {
+          ctype("Map<Text,Text>");
+          declarations.push(httpRuntime, httpValues);
+          usesHttp = true;
+        }
         switch (n.builtin) {
+          case "respond": {
+            const problem = "problem" + uid++;
+            emit(`const char *${problem}=http_reply(${a},${b},${c});`);
+            emit(`if(${problem})fault(${l},${problem});`);
+            return "0";
+          }
+          case "next_request": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Err")}}`);
+            const ok = v + ".data.p_Ok",
+              request = "request" + uid++;
+            emit(
+              `{ y_request ${request}; const char *problem=http_next(${a},&${request});`,
+            );
+            emit(
+              `if(problem) ${v}.data.p_Err=copy_span(problem,strlen(problem),${l});`,
+            );
+            emit(`else { ${v}.tag=${caseNumber(t, "Ok")};`);
+            for (const [slot, name] of [
+              [0, "method"],
+              [1, "path"],
+              [4, "body"],
+            ])
+              emit(
+                `${ok}.m${slot}=copy_span(${request}.${name},strlen(${request}.${name}),${l});`,
+              );
+            emit(
+              `${ok}.m2=http_map(${request}.query,${request}.queries,${l});`,
+            );
+            emit(
+              `${ok}.m3=http_map(${request}.headers,${request}.header_count,${l}); }`,
+            );
+            emit(`http_request_free(&${request}); }`);
+            return v;
+          }
+          case "http_get":
+          case "http_send": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Err")}}`);
+            const ok = v + ".data.p_Ok";
+            const given =
+              n.builtin === "http_get"
+                ? `NULL,${a},(YMap){0},""`
+                : `${a},${b},${c},${d}`;
+            emit(
+              `{ y_response reply; const char *problem=http_exchange(${given},&reply,${l});`,
+            );
+            emit(
+              `if(problem) ${v}.data.p_Err=copy_span(problem,strlen(problem),${l});`,
+            );
+            emit(
+              `else { ${v}.tag=${caseNumber(t, "Ok")}; ${ok}.m0=reply.status;`,
+            );
+            emit(`${ok}.m1=copy_span(reply.type,strlen(reply.type),${l});`);
+            emit(`${ok}.m2=copy_span(reply.body,strlen(reply.body),${l}); }`);
+            emit("free(reply.type);free(reply.body); }");
+            return v;
+          }
           case "parse_json": {
             const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Err")}}`);
             const err = v + ".data.p_Err";
@@ -824,6 +1030,32 @@ static int ${fn}(YMap a, YMap b) {
             return temp(t, `dec_round(${a},${b},${l})`);
           case "format_decimal":
             return temp(t, `dec_string(dec_round(${a},${b},${l}),${b},${l})`);
+          case "read_line": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
+            emit(
+              `if(read_line(&${v}.data.p_Some,${l})) ${v}.tag=${caseNumber(t, "Some")};`,
+            );
+            return v;
+          }
+          case "read_file":
+          case "write_file": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Err")}}`);
+            const args = [a, ...(b ? [b] : []), `&${v}.data.p_Err`, l];
+            emit(
+              `if(${n.builtin}(${args.join(",")})) ${v}.tag=${caseNumber(t, "Ok")};`,
+            );
+            return v;
+          }
+          case "chars": {
+            const parts = "parts" + uid++;
+            emit(`text_parts ${parts}=text_chars(${a},${l});`);
+            return temp(
+              t,
+              `(${ctype(t)}){.length=${parts}.length,.items=${parts}.items}`,
+            );
+          }
+          case "url_encode":
+            return temp(t, `url_encode(${a},${l})`);
           case "trim":
             return temp(t, `trim_text(${a},${l})`);
           case "lower":
@@ -951,12 +1183,20 @@ static int ${fn}(YMap a, YMap b) {
         emit("putchar(10);");
         return "0";
       }
+      if (n.callee) {
+        const f = "v_" + n.name;
+        const result = temp(
+          t,
+          `${f}.call(${[roots, f + ".env", ...args].join(", ")})`,
+        );
+        emit("source_file=" + sourceName(loc.file) + ";");
+        return result;
+      }
       const result = temp(
         t,
         names.get(n.name) +
-          "(depth + 1" +
-          (library ? "" : ", " + roots) +
-          args.map((x) => ", " + x).join("") +
+          "(" +
+          [...(library ? [] : [roots]), ...args].join(", ") +
           ")",
       );
       if (!library && functions.get(n.name).loc.file !== loc.file)
@@ -1000,6 +1240,16 @@ static int ${fn}(YMap a, YMap b) {
     const b = expr(n.b);
     if (op === "+" && t === "Text")
       return temp(t, "join_text(" + a + "," + b + "," + loc.line + ")");
+    if (op === "+" && t.startsWith("List<")) {
+      const v = temp(
+        t,
+        `(${ctype(t)}){.length=${a}.length+${b}.length,.items=list_extend(${a}.items,${a}.length,${b}.length,sizeof(*${a}.items),${loc.line})}`,
+      );
+      emit(
+        `if(${b}.length)memcpy(${v}.items+${a}.length,${b}.items,(size_t)${b}.length*sizeof(*${v}.items));`,
+      );
+      return v;
+    }
     const helper = {
       "+": "add",
       "-": "sub",
@@ -1010,8 +1260,140 @@ static int ${fn}(YMap a, YMap b) {
     if (helper)
       return temp(t, prefix + helper + "(" + [a, b, loc.line].join(",") + ")");
     if (op === "==" || op === "!=")
-      return temp(t, (op === "!=" ? "!" : "") + equal(n.a.t, a, b));
+      return temp(t, (op === "!=" ? "!" : "") + equal(n.a.t, a, b, loc.line));
+    if (n.a.t === "Text") return temp(t, `strcmp(${a},${b}) ${op} 0`);
     return temp(t, a + " " + op + " " + b);
+  }
+  // Compile the body as its own C function. A short function keeps a copy of
+  // each value it uses in a block that starts with that block's visitor.
+  function lambda(n) {
+    const id = uid++,
+      { line, file } = n.loc;
+    const saved = { out, roots, returnType };
+    const fields = n.captures.map((c, i) => ctype(c.type) + " m" + i + ";");
+    if (fields.length) {
+      const visits = n.captures.flatMap(({ type }, i) => {
+        const trace = tracer(type);
+        return trace ? `${trace}(&env->m${i});` : [];
+      });
+      lifted.push(
+        `struct E${id} { YTrace visit; ${fields.join(" ")} };
+static void visit_E${id}(const void *address) {
+  const struct E${id} *env = address; (void)env;
+  ${visits.join("\n  ")}
+}`,
+      );
+    }
+    out = [];
+    roots = "caller";
+    returnType = n.type;
+    const params = n.params.map((p) => ctype(p.type) + " v_" + p.name);
+    emit(
+      `static ${ctype(n.type)} lambda${id}(${["const YRoot *caller", "const void *address", ...params].join(", ")}) {`,
+    );
+    emit(`GUARD(${line});`);
+    emit("source_file=" + sourceName(file) + ";");
+    if (fields.length) emit(`const struct E${id} *env=address;`);
+    n.captures.forEach((c, i) =>
+      emit(`${ctype(c.type)} v_${c.name}=env->m${i};`),
+    );
+    block(n.body);
+    emit("}");
+    lifted.push(out.join("\n"));
+    ({ out, roots, returnType } = saved);
+    let env = "NULL";
+    if (fields.length) {
+      env = "env" + id;
+      emit(`struct E${id} *${env}=allocate(sizeof(*${env}),${line});`);
+      const values = n.captures.map((c) => "v_" + c.name);
+      emit(
+        `*${env}=(struct E${id}){${["visit_E" + id, ...values].join(",")}};`,
+      );
+    }
+    return temp(n.t, `(${ctype(n.t)}){.env=${env},.call=lambda${id}}`);
+  }
+  const wrappers = new Set();
+  function reference(n) {
+    const target = names.get(n.fnref),
+      f = functions.get(n.fnref);
+    if (!wrappers.has(target)) {
+      wrappers.add(target);
+      const params = f.params.map((p, i) => ctype(p.type) + " a" + i);
+      lifted.push(
+        `static ${ctype(f.result)} value_${target}(${["const YRoot *caller", "const void *env", ...params].join(", ")}) {
+  return ${target}(${["caller", ...params.map((_, i) => "a" + i)].join(", ")});
+}`,
+      );
+    }
+    return temp(n.t, `(${ctype(n.t)}){.env=NULL,.call=value_${target}}`);
+  }
+  function method(n) {
+    const { t, loc } = n,
+      line = loc.line;
+    const [v, a, b] = n.args.map(expr);
+    if (n.method === "remove") return temp(t, `map_remove(${v},${a},${line})`);
+    if (n.method === "append") {
+      const list = temp(
+        t,
+        `(${ctype(t)}){.length=${v}.length+1,.items=list_extend(${v}.items,${v}.length,1,sizeof(*${v}.items),${line})}`,
+      );
+      emit(`${list}.items[${v}.length]=${a};`);
+      return list;
+    }
+    if (t === "Text") return temp(t, `slice_text(${v},${a},${b},${line})`);
+    const from = temp("Int", `clamp(${a},${v}.length)`),
+      to = temp("Int", `clamp(${b},${v}.length)`);
+    emit(`if(${to}<${from})${to}=${from};`);
+    return temp(
+      t,
+      `(${ctype(t)}){.length=${to}-${from},.items=${to}==${from}?NULL:list_copy(${v}.items+${from},${to}-${from},sizeof(*${v}.items),${line})}`,
+    );
+  }
+  function collection(n) {
+    const { t, loc, builtin } = n,
+      line = loc.line,
+      i = "i" + uid++;
+    const [source, by] = n.args.map(expr);
+    const make = (length) =>
+      `(${ctype(t)}){.length=0,.items=allocate(list_bytes(${length},sizeof(*((${ctype(t)}*)0)->items),${line}),${line})}`;
+    if (builtin === "keys") {
+      const nodes = orderedNodes(source, line);
+      const v = temp(t, make(source + ".length"));
+      emit(
+        `for(int64_t ${i}=0;${i}<${source}.length;${i}++)${v}.items[${v}.length++]=${nodes}[${i}]->key;`,
+      );
+      return v;
+    }
+    let keys = source,
+      key = parameters(t)[0];
+    if (by) {
+      key = parameters(n.args[1].t)[1];
+      const type = ctype("List<" + key + ">");
+      keys = temp(
+        "List<" + key + ">",
+        `(${type}){.length=0,.items=allocate(list_bytes(${source}.length,sizeof(*((${type}*)0)->items),${line}),${line})}`,
+      );
+      emit(`for(int64_t ${i}=0;${i}<${source}.length;${i}++){`);
+      const saved = roots;
+      const value = temp(
+        key,
+        `${by}.call(${roots}, ${by}.env, ${source}.items[${i}])`,
+      );
+      emit(`${keys}.items[${keys}.length++]=${value}; }`);
+      roots = saved;
+      emit("source_file=" + sourceName(loc.file) + ";");
+      poll();
+    }
+    const compare = { Text: "cmp_text", Float: "cmp_float" }[key] ?? "cmp_int";
+    const order = "order" + uid++;
+    emit(
+      `int64_t *${order}=sort_order(${keys}.items,${source}.length,sizeof(*${keys}.items),${compare},${line});`,
+    );
+    const v = temp(t, make(source + ".length"));
+    emit(
+      `for(int64_t ${i}=0;${i}<${source}.length;${i}++)${v}.items[${v}.length++]=${source}.items[${order}[${i}]];`,
+    );
+    return v;
   }
   function block(body, loopEnd) {
     const outer = roots;
@@ -1052,26 +1434,25 @@ static int ${fn}(YMap a, YMap b) {
           roots = before;
           const type = s.x.t,
             subject = temp(type, val);
-          emit("switch (" + subject + (enums.has(type) ? "" : ".tag") + ") {");
+          emit("switch (" + caseOf(type, subject) + ") {");
           for (const arm of s.arms) {
-            emit("case " + caseNumber(type, arm.tag) + ": {");
-            if (arm.binding) {
-              const payload = variants(type, enums).get(arm.tag);
+            emit(
+              (arm.tag === "_"
+                ? "default"
+                : "case " + caseNumber(type, arm.tag)) + ": {",
+            );
+            arm.bindings.forEach((name, k) => {
+              const payload = variants(type, enums).get(arm.tag)[k];
               emit(
-                ctype(payload) +
-                  " v_" +
-                  arm.binding +
-                  " = " +
-                  subject +
-                  ".data.p_" +
-                  arm.tag +
-                  ";",
+                `${ctype(payload)} v_${name} = ${carried(type, subject, arm.tag, k)}; (void)v_${name};`,
               );
-            }
+            });
             block(arm.body, loopEnd);
             emit("break; }");
           }
-          emit("default: fault(" + s.loc.line + ', "Invalid case"); }');
+          if (s.arms.at(-1).tag !== "_")
+            emit("default: fault(" + s.loc.line + ', "Invalid case");');
+          emit("}");
           break;
         }
         case "if":
@@ -1113,7 +1494,7 @@ static int ${fn}(YMap a, YMap b) {
                 i +
                 "){",
             );
-            emit(`${ctype(parameters(s.x.t)[0])} ${v}=${element};`);
+            emit(`${ctype(parameters(s.x.t)[0])} ${v}=${element}; (void)${v};`);
             block(s.body, end);
             emit("} " + end + ":;");
             break;
@@ -1136,9 +1517,7 @@ static int ${fn}(YMap a, YMap b) {
     roots = hasCaller(f) ? "caller" : "NULL";
     emit(signature(pair) + " {");
     if (!library) emit("source_file=" + sourceName(f.loc.file) + ";");
-    emit(
-      "if(depth > 100) fault(" + f.loc.line + ',"Recursion limit exceeded");',
-    );
+    if (!library && !f.script) emit(`GUARD(${f.loc.line});`);
     block(f.body);
     if (f.result === "Unit") emit("return 0;");
     emit("}");
@@ -1151,14 +1530,16 @@ static int ${fn}(YMap a, YMap b) {
       emit("if(!result)return 2;");
       emit("if(setjmp(fault_target))return 1;");
       emit(
-        "*result=" +
-          names.get(key) +
-          "(" +
-          ["1", ...args].join(",") +
-          "); return 0; }",
+        "*result=" + names.get(key) + "(" + args.join(",") + "); return 0; }",
       );
     }
-    return [libraryPrelude, arithmetic, ...declarations, ...out].join("\n");
+    return [
+      libraryPrelude,
+      arithmetic,
+      ...declarations,
+      ...prototypes,
+      ...out,
+    ].join("\n");
   }
   emit(String.raw`
 #ifdef _WIN32
@@ -1178,12 +1559,13 @@ int wmain(int argc,wchar_t **wide) {
   }
 #else
 int main(int argc,char **argv) {
-#endif`);
+#endif
+  stack_init();`);
   if (entry === "main") {
     if (command)
       emit("int status=read_inputs(argc,argv); if(status>=0)return status;");
     emit("arg_count=argc-1; arg_values=argv+1;");
-    emit(names.get(entryName) + (hasCaller(target) ? "(1, NULL);" : "(1);"));
+    emit(names.get(entryName) + (hasCaller(target) ? "(NULL);" : "();"));
   } else {
     emit(
       "if(argc!=2) return 2; char *end; errno=0; intmax_t n=strtoimax(argv[1],&end,10);",
@@ -1191,7 +1573,7 @@ int main(int argc,char **argv) {
     emit(
       "if(errno || *end || end==argv[1] || n>INT64_MAX || n<INT64_MIN) return 2;",
     );
-    const result = names.get(entryName) + "(1,NULL,n)";
+    const result = names.get(entryName) + "(NULL,n)";
     if (target.result === "Int")
       emit('printf("%" PRId64 "\\n",' + result + ");");
     else if (target.result === "Decimal")
@@ -1204,12 +1586,16 @@ int main(int argc,char **argv) {
   }
   emit("return 0; }");
   return [
+    // Sockets and processes need declarations that strict C11 leaves out.
+    ...(usesHttp ? ["#define _POSIX_C_SOURCE 200809L"] : []),
     prelude,
     arithmetic,
     ...(usesDecimals ? [decimalRuntime] : []),
     ...(usesFloats ? [floatRuntime] : []),
     ...(usesFloats && usesDecimals ? [decimalToFloat] : []),
     ...declarations,
+    ...prototypes,
+    ...lifted,
     ...out,
   ].join("\n");
 }

@@ -1,26 +1,33 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha16";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha17";
 import {
   textFunctions,
   textOperation,
   decimalFunctions,
   floatFunctions,
   jsonFunctions,
-} from "./standard.mjs?v=alpha16";
-import { Json, jsonOperation } from "./json.mjs?v=alpha16";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha16";
+  collectionFunctions,
+  builtinRecords,
+  hostFunctions,
+  httpFunctions,
+  compareText,
+} from "./standard.mjs?v=alpha17";
+import { Json, jsonOperation } from "./json.mjs?v=alpha17";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha17";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha16";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha16";
-import { validate } from "./check.mjs?v=alpha16";
+} from "./decimal.mjs?v=alpha17";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha17";
+import { validate } from "./check.mjs?v=alpha17";
+import { isFunction } from "./types.mjs?v=alpha17";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
 );
 const min = -(1n << 63n),
-  max = ~min;
+  max = ~min,
+  near = 1n << 60n;
 const primitiveKinds = new Map([
   ["Int", "bigint"],
   ["Float", "number"],
@@ -29,7 +36,7 @@ const primitiveKinds = new Map([
   ["Unit", "undefined"],
 ]);
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result Json JsonError".split(
+  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result Json JsonError HttpRequest HttpResponse".split(
     " ",
   ),
 );
@@ -38,6 +45,7 @@ function parse(source, file) {
     enumLocations = new Map();
   const imports = [],
     exports = new Set();
+  let hidden = 0;
   const tokens = [],
     functions = new Map(),
     enums = new Map(),
@@ -94,6 +102,8 @@ function parse(source, file) {
       );
     return pop();
   }
+  // An underscore discards a value. Give it a name no program can spell.
+  const binding = () => (eat("_") ? "$" + hidden++ : id());
   function readText() {
     const token = tokens[at];
     try {
@@ -142,19 +152,62 @@ function parse(source, file) {
         field = id();
       if (field === "get" && eat("(")) {
         const index = expr();
+        const fallback = eat(",") ? expr() : undefined;
         need(")");
         base = { get: base, index, loc };
+        if (fallback) base.fallback = fallback;
       } else if (field === "set" && eat("(")) {
         const index = expr();
         need(",");
         const item = expr();
         need(")");
         base = { set: base, index, item, loc: member };
+      } else if (peek() === "(" && tokens[at].line === member.line) {
+        const count = { append: 1, remove: 1, slice: 2 }[field];
+        pop();
+        const args = seq(")", () => expr());
+        if (count === undefined) {
+          // The linker knows whether this names an enum case.
+          if (!base.name || base.args) unknownMethod(field, member);
+          base = { base, field, payload: args, loc: member };
+        } else {
+          if (args.length !== count)
+            fail(
+              field +
+                (count === 1
+                  ? " expects one argument"
+                  : " expects a start and an end"),
+              member,
+              "E102",
+            );
+          base = { method: field, args: [base, ...args], loc: member };
+        }
       } else base = { base, field, loc: member };
     }
     return base;
   }
+  function unknownMethod(name, loc) {
+    fail(
+      "Unknown method " +
+        name +
+        ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
+      loc,
+      "E101",
+    );
+  }
   function atom(loc) {
+    if (peek() === "fn" && tokens[at + 1]?.s === "(") {
+      pop();
+      pop();
+      const params = seq(")", () => {
+        const loc = tokens[at],
+          name = binding();
+        return { name, loc, type: eat(":") ? type() : undefined };
+      });
+      need("=");
+      const x = expr();
+      return { lambda: true, params, body: [{ kind: "return", x, loc }], loc };
+    }
     if (eat("(")) {
       const a = expr();
       need(")");
@@ -201,7 +254,7 @@ function parse(source, file) {
     if (eat("false")) return { value: false, loc };
     if (eat("None")) return { tag: "None", loc };
     const name =
-      peek() === "JsonError" && tokens[at + 1]?.s === "(" ? pop() : id();
+      builtinRecords.has(peek()) && tokens[at + 1]?.s === "(" ? pop() : id();
     if (eat("(")) {
       if (peek() !== ")" && tokens[at + 1]?.s === ":") {
         const fields = seq(")", () => {
@@ -218,19 +271,23 @@ function parse(source, file) {
   }
   function arm() {
     const loc = tokens[at];
-    let tag, binding;
+    let tag,
+      bindings = [];
     if (eat("None")) tag = "None";
+    else if (peek() === "_" && tokens[at + 1]?.s === "=>") tag = pop();
     else {
       tag = id();
-      if (eat(".")) tag += "." + id();
-      else {
+      if (eat(".")) {
+        tag += "." + id();
+        if (eat("(")) bindings = seq(")", binding);
+      } else {
         need("(");
-        binding = id();
+        bindings = [binding()];
         need(")");
       }
     }
     need("=>");
-    return { tag, binding, loc, body: block() };
+    return { tag, bindings, loc, body: block() };
   }
   // Braced blocks and indented blocks build exactly the same statements.
   function block(header) {
@@ -306,7 +363,7 @@ function parse(source, file) {
       need("{");
       st.arms = seq("}", arm);
     } else if (eat("for")) {
-      st.name = id();
+      st.name = binding();
       need("in");
       st.x = expr();
       st.body = block(loc);
@@ -324,7 +381,12 @@ function parse(source, file) {
       const assignment = pop();
       st.x = expr();
       if (assignment !== "=")
-        st.x = { op: assignment[0], a: { name: st.name, loc }, b: st.x, loc };
+        st.x = {
+          op: assignment[0],
+          a: { name: st.name, loc, update: true },
+          b: st.x,
+          loc,
+        };
     } else if (kind === "print" && !printCall()) {
       pop();
       if (nextLine() || peek() === "}")
@@ -344,10 +406,20 @@ function parse(source, file) {
         );
       if (st.x.set)
         fail(
-          "set returns a new map. Assign or use the result.",
+          "set returns a new collection. Assign or use the result.",
           st.x.loc,
           "E102",
         );
+      if (st.x.method)
+        fail(
+          st.x.method +
+            " returns a new value. Assign it, as in items = items." +
+            st.x.method +
+            "(...)",
+          st.x.loc,
+          "E102",
+        );
+      if (st.x.payload) unknownMethod(st.x.field, st.x.loc);
       if (!st.x.args && !st.x.propagate)
         fail("Expected a function call or an assignment", loc);
     }
@@ -356,6 +428,12 @@ function parse(source, file) {
   }
   function type() {
     const t = pop();
+    if (t === "fn") {
+      need("(");
+      const args = seq(")", type);
+      need("->");
+      return "Fn<" + [...args, type()].join(",") + ">";
+    }
     if (
       ["List", "Option", "Result"].includes(t) ||
       (t === "Map" && peek() === "<")
@@ -513,7 +591,19 @@ function parse(source, file) {
       )
         fail("Duplicate type " + name, loc, "E101");
       need("{");
-      const tags = seq("}", () => name + "." + id());
+      const payloads = new Map();
+      const tags = seq("}", () => {
+        const loc = tokens[at],
+          tag = name + "." + id();
+        if (eat("(")) {
+          const types = seq(")", () => ({ loc: tokens[at], type: type() }));
+          if (!types.length)
+            fail("Give the case a type or drop the parentheses", loc, "E104");
+          payloads.set(tag, types);
+        }
+        return tag;
+      });
+      tags.payloads = payloads;
       if (!tags.length || new Set(tags).size !== tags.length)
         fail("An enum needs distinct cases", loc, "E104");
       enumLocations.set(name, loc);
@@ -631,10 +721,19 @@ export function prepare(project) {
     fail,
     options,
   } = link(project, parse);
-  let budget = 50000,
+  // Shared pages need a program that always stops. The command line passes
+  // unlimited and leaves long loops, deep calls and large text to the user.
+  const { unlimited, write: sink } = options;
+  const maxSteps = unlimited ? Infinity : 50000,
+    maxText = unlimited ? Infinity : 50000,
+    maxOutput = unlimited ? Infinity : 20000,
+    maxDepth = unlimited ? 10000 : 100;
+  let budget = maxSteps,
     output = "",
-    depth = 0;
-  validate(functions, tests, fail, enums, scopes, records);
+    depth = 0,
+    current;
+  const warnings = [];
+  validate(functions, tests, fail, enums, scopes, records, warnings);
   const command = commandInterface(functions.get("main")?.inputs);
   let inputValues;
   const argv = options.args ?? [];
@@ -643,31 +742,102 @@ export function prepare(project) {
     argv.some((s) => typeof s !== "string" || s.includes("\0"))
   )
     fail("Arguments must be text without NUL bytes", undefined, "R003");
-  let lines;
+  function flush() {
+    if (sink && output) {
+      sink(output);
+      output = "";
+    }
+  }
+  function textLine(line, loc) {
+    if (line.includes("\0"))
+      fail("Expected text without NUL bytes", loc, "R003");
+    return line.endsWith("\r") ? line.slice(0, -1) : line;
+  }
+  // read_line takes one line at a time. lines returns whatever remains.
+  let lines, unread;
+  function readLine(loc) {
+    flush();
+    let line;
+    if (lines) line = undefined;
+    else if (options.readLine) line = options.readLine() ?? undefined;
+    else {
+      unread ??= inputText(loc);
+      line = unread.shift();
+    }
+    return line === undefined
+      ? { tag: "None" }
+      : { tag: "Some", payload: textLine(line, loc) };
+  }
   function inputLines(loc) {
-    if (lines) return lines;
+    flush();
+    return (lines ??= (unread ?? inputText(loc)).map((s) => textLine(s, loc)));
+  }
+  function inputText(loc) {
     const text =
       typeof options.input === "function"
         ? options.input()
         : (options.input ?? "");
     if (
       typeof text !== "string" ||
-      text.includes("\0") ||
-      new TextEncoder().encode(text).length > 65536
+      (!unlimited && new TextEncoder().encode(text).length > 65536)
     )
-      fail(
-        "Expected up to 65,536 bytes of text without NUL bytes",
-        loc,
-        "R003",
-      );
-    lines = text === "" ? [] : text.split("\n");
-    if (text.endsWith("\n")) lines.pop();
-    return (lines = lines.map((line) =>
-      line.endsWith("\r") ? line.slice(0, -1) : line,
-    ));
+      fail("Expected up to 65,536 bytes of text", loc, "R003");
+    const parts = text === "" ? [] : text.split("\n");
+    if (text.endsWith("\n")) parts.pop();
+    return parts;
+  }
+  // Reading and writing files never faults. The program decides what to do.
+  function fileOperation(name, path, text) {
+    flush();
+    const done = (payload) => ({ tag: "Ok", payload });
+    const failed = (payload) => ({ tag: "Err", payload });
+    if (!options.files) return failed("Files are unavailable here");
+    if (name === "write_file")
+      return options.files.write(path, text)
+        ? done(undefined)
+        : failed("Cannot write " + path);
+    const result = options.files.read(path);
+    if (result === undefined) return failed("Cannot read " + path);
+    if (result === null) return failed(path + " is not UTF-8 text");
+    return done(result);
+  }
+  // The host moves requests and responses. Only misuse of respond faults.
+  function httpOperation(name, args, loc) {
+    flush();
+    const { http } = options;
+    const failed = (payload) => ({ tag: "Err", payload });
+    if (name === "respond") {
+      const problem = http
+        ? http.reply(Number(args[0]), args[1], args[2])
+        : "No request is waiting for an answer";
+      if (problem) fail(problem, loc, "R003");
+      return;
+    }
+    if (!http) return failed("HTTP is unavailable here");
+    const reply =
+      name === "next_request"
+        ? http.next(Number(args[0]))
+        : name === "http_get"
+          ? http.fetch(null, args[0], [], "")
+          : http.fetch(args[0], args[1], [...args[2]], args[3]);
+    if (reply.problem) return failed(reply.problem);
+    const [record, values] = reply.request
+      ? [
+          "HttpRequest",
+          [
+            reply.request.method,
+            reply.request.path,
+            new Map(reply.request.query),
+            new Map(reply.request.headers),
+            reply.request.body,
+          ],
+        ]
+      : ["HttpResponse", [BigInt(reply.status), reply.type, reply.body]];
+    return { tag: "Ok", payload: { record, values } };
   }
   function check(value, t, loc) {
-    if (typeof value === primitiveKinds.get(t)) return value;
+    if (unlimited || typeof value === primitiveKinds.get(t)) return value;
+    if (isFunction(t)) return value;
     if (t === "Decimal" && value instanceof Decimal) return value;
     if (t === "Json" && value instanceof Json) return value;
     if (records.has(t)) {
@@ -694,10 +864,13 @@ export function prepare(project) {
   }
   function range(v, loc) {
     if (typeof v === "number") return checkedFloat(v, fail, loc);
+    // Comparing small integers is much faster in the embedded engine.
+    if (v < near && v > -near) return v;
     if (v < min || v > max) fail("Integer overflow", loc, "R001");
     return v;
   }
   function step(loc) {
+    current = loc;
     if (--budget < 0) fail("Preview step limit exceeded", loc, "R002");
   }
   // Only cross-target mode observes test calls. Ordinary runs allocate no trace.
@@ -706,9 +879,10 @@ export function prepare(project) {
     if (name === "print") {
       if (!allowed) fail("print needs uses {ConsoleWrite}", loc, "E105");
       function write(text) {
-        if (output.length + text.length > 20000)
+        if (output.length + text.length > maxOutput)
           fail("Output limit exceeded", loc, "R002");
         output += text;
+        if (output.length > 8192) flush();
       }
       function display(v) {
         step(loc);
@@ -745,6 +919,11 @@ export function prepare(project) {
             display(v.payload);
             write(")");
           }
+          v.items?.forEach((item, i) => {
+            write(i ? ", " : "(");
+            display(item);
+          });
+          if (v.items) write(")");
         } else write(String(v));
       }
       args.forEach((v, i) => {
@@ -760,10 +939,10 @@ export function prepare(project) {
       fail(name + " requires ConsoleWrite", loc, "E105");
     if (args.length !== f.params.length)
       fail("Wrong argument count for " + name, loc, "E102");
-    if (++depth > 100) fail("Recursion limit exceeded", loc, "R002");
-    const env = new Map();
+    if (++depth > maxDepth) fail("Recursion limit exceeded", loc, "R002");
+    const scope = new Map();
     f.params.forEach((p, i) =>
-      env.set(p.name, { v: check(args[i], p.type, loc) }),
+      scope.set(p.name, { v: check(args[i], p.type, loc) }),
     );
     // A nested public call from within an export is implementation detail.
     // Calls in the test's argument expressions finish before entering here.
@@ -771,7 +950,7 @@ export function prepare(project) {
     if (observer) trace = undefined;
     let returned;
     try {
-      returned = run(f.body, env, f.consoleWrite, false)?.v;
+      returned = enter(f.body, scope, f.consoleWrite, false)?.v;
     } catch (signal) {
       if (!(signal instanceof ReturnErr)) throw signal;
       returned = signal.result;
@@ -785,186 +964,339 @@ export function prepare(project) {
     }
     return result;
   }
-  function run(body, outer, allowed, test) {
-    const env = new Map(outer);
-    function same(a, b, loc) {
-      step(loc);
-      if (a === b) return true;
-      if (a instanceof Decimal) return a.units === b.units;
-      if (a instanceof Json) return a.text === b.text;
-      if (a && typeof a === "object") {
-        if (Array.isArray(a))
-          return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
-        if (a instanceof Map) {
-          if (a.size !== b.size) return false;
-          for (const [key, item] of a)
-            if (!b.has(key) || !same(item, b.get(key), loc)) return false;
-          return true;
-        }
-        if (a.record)
-          return (
-            a.record === b.record &&
-            a.values.every((v, i) => same(v, b.values[i], loc))
-          );
-        return a.tag === b.tag && same(a.payload, b.payload, loc);
-      }
-      return false;
+  // A short function keeps the values its names had when it was created.
+  function callValue(f, args, loc) {
+    if (f.fnref) return call(f.fnref, args, false, loc);
+    if (++depth > maxDepth) fail("Recursion limit exceeded", loc, "R002");
+    const scope = new Map();
+    for (const [name, v] of f.captured) scope.set(name, { v });
+    f.lambda.params.forEach((p, i) => scope.set(p.name, { v: args[i] }));
+    try {
+      return enter(f.lambda.body, scope, false, false).v;
+    } finally {
+      depth--;
     }
-    function value(n) {
-      const { loc, op } = n;
-      step(loc);
-      if (n.inputIndex !== undefined) return inputValues[n.inputIndex];
-      if (n.propagate) {
-        const result = value(n.propagate);
-        if (result.tag === "Err") throw new ReturnErr(result);
-        return result.payload;
+  }
+  function ordered(a, b) {
+    if (typeof a === "string") return compareText(a, b);
+    if (a instanceof Decimal) {
+      a = a.units;
+      b = b.units;
+    }
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  // Names never shadow each other, so every block of a call shares one scope.
+  // The frame of the active call also says whether it may print.
+  let env, allowed;
+  function enter(body, scope, console, test) {
+    const caller = env,
+      permission = allowed;
+    env = scope;
+    allowed = console;
+    try {
+      return run(body, test);
+    } finally {
+      env = caller;
+      allowed = permission;
+    }
+  }
+  function same(a, b, loc) {
+    step(loc);
+    if (a === b) return true;
+    if (a instanceof Decimal) return a.units === b.units;
+    if (a instanceof Json) return a.text === b.text;
+    if (a && typeof a === "object") {
+      if (Array.isArray(a))
+        return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
+      if (a instanceof Map) {
+        if (a.size !== b.size) return false;
+        for (const [key, item] of a)
+          if (!b.has(key) || !same(item, b.get(key), loc)) return false;
+        return true;
       }
-      if (n.units !== undefined) return new Decimal(n.units);
-      if ("value" in n)
-        return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
-      if (n.tag)
-        return { tag: n.tag, payload: n.args ? value(n.args[0]) : undefined };
-      if (n.record) {
-        const values = new Array(n.fields.length);
-        for (const field of n.fields) values[field.slot] = value(field.x);
-        return { record: n.record, values };
-      }
-      if (n.field) return value(n.base).values[n.slot];
-      if (n.entries) {
-        const map = new Map();
-        for (const { key, item } of n.entries) map.set(value(key), value(item));
-        return map;
-      }
-      if (n.set) {
-        const map = value(n.set),
-          key = value(n.index),
-          item = value(n.item);
-        return new Map(map).set(key, item);
-      }
-      if (n.get) {
-        const items = value(n.get),
-          i = value(n.index);
-        if (items instanceof Map)
-          return items.has(i)
-            ? { tag: "Some", payload: items.get(i) }
-            : { tag: "None" };
-        return i < 0n || i >= BigInt(items.length)
-          ? { tag: "None" }
-          : { tag: "Some", payload: items[Number(i)] };
-      }
-      if (n.list) return n.list.map(value);
-      if (n.builtin) {
-        if (jsonFunctions.has(n.builtin))
-          return jsonOperation(n.builtin, n.args.map(value)[0], fail, loc);
-        if (floatFunctions.has(n.builtin)) {
-          const [a, b] = n.args.map(value);
-          return floatOperation(n.builtin, a, b, fail, loc);
-        }
-        if (decimalFunctions.has(n.builtin)) {
-          const [a, b] = n.args.map(value);
-          return decimalOperation(n.builtin, a, b, fail, loc);
-        }
-        if (textFunctions.has(n.builtin))
-          return textOperation(n.builtin, n.args.map(value), fail, loc);
-        if (n.builtin === "args") return argv;
-        if (n.builtin === "lines") return inputLines(loc);
-        const xs = value(n.args[0]);
-        if (n.builtin === "arg") {
-          const fallback = n.args[1] ? value(n.args[1]) : "";
-          return xs >= 0n && xs < BigInt(argv.length)
-            ? argv[Number(xs)]
-            : fallback;
-        }
-        if (n.builtin === "int") {
-          if (!/^[+-]?[0-9]+$/.test(xs))
-            fail("Expected a decimal integer", loc, "R003");
-          return range(BigInt(xs), loc);
-        }
-        if (n.builtin === "str") return String(xs);
-        if (n.builtin === "len" && xs instanceof Map) return BigInt(xs.size);
-        if (n.builtin === "len")
-          return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
-        return xs.reduce(
-          (acc, item) => {
-            step(loc);
-            if (n.t === "Decimal")
-              return decimalOperation("+", acc, item, fail, loc);
-            return range(acc + item, loc);
-          },
-          n.t === "Decimal" ? new Decimal(0n) : n.t === "Float" ? 0 : 0n,
+      if (a.record)
+        return (
+          a.record === b.record &&
+          a.values.every((v, i) => same(v, b.values[i], loc))
         );
-      }
-      if (n.args) return call(n.name, n.args.map(value), allowed, loc);
-      if (n.name) {
-        if (!env.has(n.name)) fail("Unknown name " + n.name, loc, "E101");
-        return env.get(n.name).v;
-      }
-      if (n.unary === "-" && n.a.value === -min) return min;
-      if (n.unary === "-" && n.a.units === -min) return new Decimal(min);
-      const a = value(n.a);
-      if (n.unary && n.t === "Decimal")
-        return decimalOperation("negate", a, undefined, fail, loc);
-      if (n.unary && n.t === "Float") return -a || 0;
-      if (n.unary)
-        return n.unary === "not"
-          ? !check(a, "Bool", loc)
-          : range(-check(a, "Int", loc), loc);
-      if (op === "and")
-        return check(a, "Bool", loc) && check(value(n.b), "Bool", loc);
-      if (op === "or")
-        return check(a, "Bool", loc) || check(value(n.b), "Bool", loc);
-      const b = value(n.b);
-      if (op === "==" || op === "!=") {
-        const equal = same(a, b, loc);
-        return op === "==" ? equal : !equal;
-      }
-      if (a instanceof Decimal) return decimalOperation(op, a, b, fail, loc);
-      if (op === "+" && n.t === "Text") {
-        if (a.length + b.length > 50000)
-          fail("Text limit exceeded", loc, "R002");
-        return a + b;
-      }
-      check(a, n.a.t, loc);
-      check(b, n.a.t, loc);
-      if ((op === "/" || op === "%") && !b)
-        fail("Division by zero", loc, "R001");
-      switch (op) {
-        case "+":
-          return range(a + b, loc);
-        case "-":
-          return range(a - b, loc);
-        case "*":
-          return range(a * b, loc);
-        case "/":
-          return range(a / b, loc);
-        case "%":
-          return range(a % b, loc);
-        case "<":
-          return a < b;
-        case ">":
-          return a > b;
-        case "<=":
-          return a <= b;
-        case ">=":
-          return a >= b;
-      }
+      if (a.items)
+        return (
+          a.tag === b.tag && a.items.every((v, i) => same(v, b.items[i], loc))
+        );
+      return a.tag === b.tag && same(a.payload, b.payload, loc);
     }
+    return false;
+  }
+  // Collections are immutable values. A variable that alone holds the
+  // result of its last update is marked as the owner, so that a loop such as
+  // xs = xs.append(x) can extend it in place. Any other read ends that.
+  function peek(n) {
+    return n.name && !n.args && !n.fnref && env.has(n.name)
+      ? env.get(n.name).v
+      : value(n);
+  }
+  function owned(cell, x) {
+    const items = x.set
+      ? [value(x.index), value(x.item)]
+      : x.args.slice(1).map(value);
+    let v = cell.v;
+    if (v.owner !== cell) {
+      v = v instanceof Map ? new Map(v) : v.slice();
+      v.owner = cell;
+      cell.v = v;
+    }
+    update(v, x.set ? "set" : x.method, items, x.loc);
+  }
+  function update(v, method, [a, b], loc) {
+    if (method === "append") v.push(a);
+    else if (method === "remove") v.delete(a);
+    else if (v instanceof Map) v.set(a, b);
+    else {
+      if (a < 0n || a >= BigInt(v.length))
+        fail("Index out of range", loc, "R003");
+      v[Number(a)] = b;
+    }
+    return v;
+  }
+  function value(n) {
+    const { loc, op } = n;
+    step(loc);
+    if (op) return operation(n, op, loc);
+    if (n.name && !n.args && !n.fnref) {
+      const { v } = env.get(n.name);
+      if (v?.owner) v.owner = undefined;
+      return v;
+    }
+    if (n.lambda)
+      return {
+        lambda: n,
+        captured: n.captures.map(({ name }) => {
+          const { v } = env.get(name);
+          if (v?.owner) v.owner = undefined;
+          return [name, v];
+        }),
+      };
+    if (n.fnref) return { fnref: n.fnref };
+    if (n.method) {
+      const v = value(n.args[0]);
+      const [a, b] = n.args.slice(1).map(value);
+      if (n.method === "slice") {
+        const all = typeof v === "string" ? [...v] : v;
+        const size = BigInt(all.length);
+        const clamp = (i) => Number(i < 0n ? 0n : i > size ? size : i);
+        const part = all.slice(clamp(a), clamp(b));
+        return typeof v === "string" ? part.join("") : part;
+      }
+      return update(
+        v instanceof Map ? new Map(v) : v.slice(),
+        n.method,
+        [a, b],
+        loc,
+      );
+    }
+    if (n.inputIndex !== undefined) return inputValues[n.inputIndex];
+    if (n.propagate) {
+      const result = value(n.propagate);
+      if (result.tag === "Err") throw new ReturnErr(result);
+      return result.payload;
+    }
+    if (n.units !== undefined) return new Decimal(n.units);
+    if ("value" in n)
+      return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
+    if (n.payload) return { tag: n.tag, items: n.payload.map(value) };
+    if (n.tag)
+      return { tag: n.tag, payload: n.args ? value(n.args[0]) : undefined };
+    if (n.record) {
+      const values = new Array(n.fields.length);
+      for (const field of n.fields) values[field.slot] = value(field.x);
+      return { record: n.record, values };
+    }
+    if (n.field) return value(n.base).values[n.slot];
+    if (n.entries) {
+      const map = new Map();
+      for (const { key, item } of n.entries) map.set(value(key), value(item));
+      return map;
+    }
+    if (n.set) {
+      const v = value(n.set),
+        key = value(n.index),
+        item = value(n.item);
+      return update(
+        v instanceof Map ? new Map(v) : v.slice(),
+        "set",
+        [key, item],
+        loc,
+      );
+    }
+    if (n.get) {
+      const items = peek(n.get),
+        i = value(n.index);
+      if (n.fallback) {
+        const other = value(n.fallback);
+        if (items instanceof Map) return items.has(i) ? items.get(i) : other;
+        return i < 0n || i >= BigInt(items.length) ? other : items[Number(i)];
+      }
+      if (items instanceof Map)
+        return items.has(i)
+          ? { tag: "Some", payload: items.get(i) }
+          : { tag: "None" };
+      return i < 0n || i >= BigInt(items.length)
+        ? { tag: "None" }
+        : { tag: "Some", payload: items[Number(i)] };
+    }
+    if (n.list) return n.list.map(value);
+    if (n.builtin) {
+      if (jsonFunctions.has(n.builtin))
+        return jsonOperation(
+          n.builtin,
+          n.args.map(value)[0],
+          fail,
+          loc,
+          maxText,
+        );
+      if (floatFunctions.has(n.builtin)) {
+        const [a, b] = n.args.map(value);
+        return floatOperation(n.builtin, a, b, fail, loc);
+      }
+      if (decimalFunctions.has(n.builtin)) {
+        const [a, b] = n.args.map(value);
+        return decimalOperation(n.builtin, a, b, fail, loc);
+      }
+      if (textFunctions.has(n.builtin))
+        return textOperation(n.builtin, n.args.map(value), fail, loc, maxText);
+      if (n.builtin === "read_line") return readLine(loc);
+      if (httpFunctions.has(n.builtin))
+        return httpOperation(n.builtin, n.args.map(value), loc);
+      if (hostFunctions.has(n.builtin))
+        return fileOperation(n.builtin, ...n.args.map(value));
+      if (collectionFunctions.has(n.builtin)) {
+        const [items, by] = n.args.map(value);
+        if (n.builtin === "keys") return [...items.keys()];
+        if (!by) {
+          for (const _ of items) step(loc);
+          return items.slice().sort(ordered);
+        }
+        const keyed = items.map((item) => ({
+          item,
+          key: callValue(by, [item], loc),
+        }));
+        return keyed.sort((a, b) => ordered(a.key, b.key)).map((x) => x.item);
+      }
+      if (n.builtin === "args") return argv;
+      if (n.builtin === "lines") return inputLines(loc);
+      const xs = n.builtin === "len" ? peek(n.args[0]) : value(n.args[0]);
+      if (n.builtin === "arg") {
+        const fallback = n.args[1] ? value(n.args[1]) : "";
+        return xs >= 0n && xs < BigInt(argv.length)
+          ? argv[Number(xs)]
+          : fallback;
+      }
+      if (n.builtin === "int") {
+        if (!/^[+-]?[0-9]+$/.test(xs))
+          fail("Expected a decimal integer", loc, "R003");
+        return range(BigInt(xs), loc);
+      }
+      if (n.builtin === "str") return String(xs);
+      if (n.builtin === "len" && xs instanceof Map) return BigInt(xs.size);
+      if (n.builtin === "len")
+        return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
+      return xs.reduce(
+        (acc, item) => {
+          step(loc);
+          if (n.t === "Decimal")
+            return decimalOperation("+", acc, item, fail, loc);
+          return range(acc + item, loc);
+        },
+        n.t === "Decimal" ? new Decimal(0n) : n.t === "Float" ? 0 : 0n,
+      );
+    }
+    if (n.callee) return callValue(env.get(n.name).v, n.args.map(value), loc);
+    if (n.args) return call(n.name, n.args.map(value), allowed, loc);
+    if (n.unary === "-" && n.a.value === -min) return min;
+    if (n.unary === "-" && n.a.units === -min) return new Decimal(min);
+    let a = value(n.a);
+    if (n.unary && n.t === "Decimal")
+      return decimalOperation("negate", a, undefined, fail, loc);
+    if (n.unary && n.t === "Float") return -a || 0;
+    if (n.unary)
+      return n.unary === "not"
+        ? !check(a, "Bool", loc)
+        : range(-check(a, "Int", loc), loc);
+  }
+  function operation(n, op, loc) {
+    let a = value(n.a);
+    if (op === "and")
+      return check(a, "Bool", loc) && check(value(n.b), "Bool", loc);
+    if (op === "or")
+      return check(a, "Bool", loc) || check(value(n.b), "Bool", loc);
+    let b = value(n.b);
+    if (op === "==" || op === "!=") {
+      const equal = same(a, b, loc);
+      return op === "==" ? equal : !equal;
+    }
+    if (a instanceof Decimal) return decimalOperation(op, a, b, fail, loc);
+    if (op === "+" && n.t === "Text") {
+      if (a.length + b.length > maxText)
+        fail("Text limit exceeded", loc, "R002");
+      return a + b;
+    }
+    if (Array.isArray(a)) return a.concat(b);
+    if (typeof a === "string") {
+      a = compareText(a, b);
+      b = 0;
+    }
+    if (n.a.t !== "Text") check(a, n.a.t, loc);
+    if (n.a.t !== "Text") check(b, n.a.t, loc);
+    if ((op === "/" || op === "%") && !b) fail("Division by zero", loc, "R001");
+    switch (op) {
+      case "+":
+        return range(a + b, loc);
+      case "-":
+        return range(a - b, loc);
+      case "*":
+        return range(a * b, loc);
+      case "/":
+        return range(a / b, loc);
+      case "%":
+        return range(a % b, loc);
+      case "<":
+        return a < b;
+      case ">":
+        return a > b;
+      case "<=":
+        return a <= b;
+      case ">=":
+        return a >= b;
+    }
+  }
+  function run(body, test) {
     for (const s of body) {
       step(s.loc);
       if (s.kind === "while") {
         while (check(value(s.x), "Bool", s.loc)) {
           step(s.loc);
-          const signal = run(s.body, env, allowed, test);
+          const signal = run(s.body, test);
           if (signal?.loop === "break") break;
           if (signal && !signal.loop) return signal;
         }
         continue;
       }
+      // Extend a collection in place when no other value can see it.
+      if (
+        s.kind === "assign" &&
+        (s.x.set || ["append", "remove"].includes(s.x.method))
+      ) {
+        const cell = env.get(s.name),
+          base = s.x.set ?? s.x.args[0];
+        if (cell?.mutable && base.name === s.name && !base.args) {
+          owned(cell, s.x);
+          continue;
+        }
+      }
       const v = s.range ? value(s.x.args[0]) : s.x ? value(s.x) : undefined;
       switch (s.kind) {
         case "let":
         case "var":
-          if (env.has(s.name)) fail("Duplicate name " + s.name, s.loc, "E101");
           if (s.type) check(v, s.type, s.loc);
           env.set(s.name, { v, mutable: s.kind === "var", type: s.type });
           break;
@@ -979,20 +1311,16 @@ export function prepare(project) {
           break;
         }
         case "match": {
-          const arm = s.arms.find((arm) => arm.tag === v.tag);
-          const bindings = new Map(env);
-          if (arm.binding) bindings.set(arm.binding, { v: v.payload });
-          const ret = run(arm.body, bindings, allowed, test);
+          const arm = s.arms.find((a) => a.tag === v.tag || a.tag === "_");
+          arm.bindings.forEach((name, i) =>
+            env.set(name, { v: v.items ? v.items[i] : v.payload }),
+          );
+          const ret = run(arm.body, test);
           if (ret) return ret;
           break;
         }
         case "if": {
-          const r = run(
-            check(v, "Bool", s.loc) ? s.yes : s.no,
-            env,
-            allowed,
-            test,
-          );
+          const r = run(check(v, "Bool", s.loc) ? s.yes : s.no, test);
           if (r) return r;
           break;
         }
@@ -1003,12 +1331,8 @@ export function prepare(project) {
           if (s.range) {
             for (let i = 0n; i < v; i++) {
               step(s.loc);
-              const ret = run(
-                s.body,
-                new Map(env).set(s.name, { v: i }),
-                allowed,
-                test,
-              );
+              env.set(s.name, { v: i });
+              const ret = run(s.body, test);
               if (ret?.loop === "break") break;
               if (ret && !ret.loop) return ret;
             }
@@ -1016,12 +1340,8 @@ export function prepare(project) {
           }
           for (const item of v instanceof Map ? v.keys() : v) {
             step(s.loc);
-            const r = run(
-              s.body,
-              new Map(env).set(s.name, { v: item }),
-              allowed,
-              test,
-            );
+            env.set(s.name, { v: item });
+            const r = run(s.body, test);
             if (r?.loop === "break") break;
             if (r && !r.loop) return r;
           }
@@ -1057,7 +1377,20 @@ export function prepare(project) {
         f?.loc,
         "E102",
       );
-    return call(name, [range(BigInt(input), f.loc)], false, f.loc);
+    return guard(() => call(name, [range(BigInt(input), f.loc)], false, f.loc));
+  }
+  // The host's own stack can run out before the call limit does.
+  function guard(action) {
+    try {
+      return action();
+    } catch (e) {
+      if (
+        !e.code &&
+        (e instanceof RangeError || /stack overflow/i.test(e.message))
+      )
+        fail("Recursion limit exceeded", current, "R002");
+      throw e;
+    }
   }
   const inspect = () => ({
     ...describeProject(units),
@@ -1073,10 +1406,10 @@ export function prepare(project) {
       for (const [title, body] of tests) {
         if (observer && !observer.start(title)) continue;
         trace = observer;
-        budget = 50000;
+        budget = maxSteps;
         depth = 0;
         try {
-          run(body, new Map(), false, true);
+          guard(() => enter(body, new Map(), false, true));
           results.push({ name: title, passed: true });
           output += "PASS " + title + "\n";
         } catch (e) {
@@ -1129,7 +1462,12 @@ export function prepare(project) {
         if (parsed.output) return parsed.output;
         inputValues = parsed.values;
       }
-      call("main", [], true, functions.get("main").loc);
+      try {
+        guard(() => call("main", [], true, functions.get("main").loc));
+      } finally {
+        // Keep everything printed before a fault.
+        flush();
+      }
     }
     return output;
   }
@@ -1142,6 +1480,7 @@ export function prepare(project) {
     entry,
     inspect,
     command,
+    warnings,
   };
 }
 export function execute(source, mode = "run") {

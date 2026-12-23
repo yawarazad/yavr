@@ -1,0 +1,116 @@
+# A small text adventure. Bring the lamp to the cellar to find the way out.
+# Type a direction, take, look or quit.
+enum Direction { North, South, Up, Down }
+enum Command { Go(Direction), Take, Look, Quit, Unknown(Text) }
+enum Status { Playing, Won, Left }
+record Exit { to: Direction, room: Text }
+record Room { about: Text, exits: List<Exit> }
+record Game { room: Text, items: Map<Text, Text>, bag: List<Text>, status: Status }
+record Turn { game: Game, reply: Text }
+
+fn world() -> Map<Text, Room>:
+    return {
+        "hall": Room(about: "A cold hall. Stairs lead up and down.", exits: [
+            Exit(to: Direction.Up, room: "attic"),
+            Exit(to: Direction.Down, room: "cellar"),
+            Exit(to: Direction.North, room: "kitchen")
+        ]),
+        "attic": Room(about: "A dusty attic.", exits: [Exit(to: Direction.Down, room: "hall")]),
+        "kitchen": Room(about: "An empty kitchen.", exits: [Exit(to: Direction.South, room: "hall")]),
+        "cellar": Room(about: "It is dark here.", exits: [Exit(to: Direction.Up, room: "hall")])
+    }
+
+fn start() -> Game = Game(room: "hall", items: {"attic": "lamp", "kitchen": "spoon"}, bag: [], status: Status.Playing)
+
+fn read_command(line: Text) -> Command:
+    word = lower(trim(line))
+    commands = {
+        "north": Command.Go(Direction.North),
+        "south": Command.Go(Direction.South),
+        "up": Command.Go(Direction.Up),
+        "down": Command.Go(Direction.Down),
+        "take": Command.Take,
+        "look": Command.Look,
+        "quit": Command.Quit
+    }
+    return commands.get(word, Command.Unknown(word))
+
+fn has(items: List<Text>, wanted: Text) -> Bool:
+    for item in items:
+        if item == wanted:
+            return true
+    return false
+
+fn describe(game: Game) -> Text:
+    about = "Nowhere."
+    match world().get(game.room) {
+        Some(room) => { about = room.about },
+        None => {}
+    }
+    match game.items.get(game.room) {
+        Some(item) => { return about + " There is a " + item + "." },
+        None => { return about }
+    }
+
+fn move(game: Game, direction: Direction) -> Turn:
+    match world().get(game.room) {
+        Some(room) => {
+            for exit in room.exits:
+                if exit.to == direction:
+                    moved = Game(room: exit.room, items: game.items, bag: game.bag, status: game.status)
+                    if exit.room == "cellar" and has(game.bag, "lamp"):
+                        won = Game(room: exit.room, items: game.items, bag: game.bag, status: Status.Won)
+                        return Turn(game: won, reply: "The lamp shows a door. You are out!")
+                    return Turn(game: moved, reply: describe(moved))
+        },
+        None => {}
+    }
+    return Turn(game: game, reply: "You cannot go that way.")
+
+fn play(game: Game, command: Command) -> Turn:
+    match command {
+        Command.Go(direction) => { return move(game, direction) },
+        Command.Take => {
+            match game.items.get(game.room) {
+                Some(item) => {
+                    taken = Game(room: game.room, items: game.items.remove(game.room), bag: game.bag.append(item), status: game.status)
+                    return Turn(game: taken, reply: "You take the " + item + ".")
+                },
+                None => { return Turn(game: game, reply: "There is nothing to take.") }
+            }
+        },
+        Command.Look => { return Turn(game: game, reply: describe(game)) },
+        Command.Quit => {
+            left = Game(room: game.room, items: game.items, bag: game.bag, status: Status.Left)
+            return Turn(game: left, reply: "Goodbye.")
+        },
+        Command.Unknown(word) => { return Turn(game: game, reply: "I do not know how to " + word + ".") }
+    }
+
+game = start()
+print describe(game)
+while game.status == Status.Playing:
+    match read_line() {
+        Some(line) => {
+            turn = play(game, read_command(line))
+            game = turn.game
+            print turn.reply
+        },
+        None => { break }
+    }
+
+fn replay(commands: List<Text>) -> Game:
+    game = start()
+    for command in commands:
+        game = play(game, read_command(command)).game
+    return game
+
+test "the lamp opens the way out":
+    assert replay(["up", "take", "down", "Down"]).status == Status.Won
+    assert replay(["down"]).status == Status.Playing
+
+test "an item can be taken once":
+    assert replay(["north", "take", "take"]).bag == ["spoon"]
+
+test "walls":
+    assert replay(["south"]) == start()

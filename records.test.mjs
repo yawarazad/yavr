@@ -278,7 +278,7 @@ test("module errors identify the field in the file with the mistake", () => {
 });
 
 test("mutually recursive and excessively expanded record graphs fail before C generation", () => {
-  assert.throws(() => emitC("record A { b: B }\nrecord B { a: List<A> }"), {
+  assert.throws(() => emitC("record A { b: B }\nrecord B { a: Option<A> }"), {
     code: "E102",
     line: 2,
     message: /Recursive/,
@@ -337,7 +337,7 @@ test("two million by-value native record updates fit the default arena", (t) => 
     assert.equal(compiled(t, program, ["2000000"]), "2000000 1999999000000\n");
   }
   const body = emitC(source).match(
-    /static int64_t f0\(int depth\) \{([\s\S]+?)\n#ifdef _WIN32/,
+    /static int64_t f0\(void\) \{([\s\S]+?)\n#ifdef _WIN32/,
   );
   assert.ok(body);
   assert.doesNotMatch(body[1], /allocate\(/);

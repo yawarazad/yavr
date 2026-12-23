@@ -108,6 +108,18 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "first.yavr": "examples/first.yavr",
     "readings.yavr": "examples/readings.yavr",
     "measurements.yavr": "examples/measurements.yavr",
+    ...Object.fromEntries(
+      ["main", "notes", "client"].map((name) => [
+        "service/" + name + ".yavr",
+        "examples/service/" + name + ".yavr",
+      ]),
+    ),
+    ...Object.fromEntries(
+      ["todo", "sales", "logs", "calculator", "adventure"].map((name) => [
+        name + ".yavr",
+        "examples/programs/" + name + ".yavr",
+      ]),
+    ),
     "memory.yavr": "bench/memory/main.yavr",
     "hello.yavr": "examples/hello.yavr",
     "signal.yavr": "examples/portable/signal.yavr",

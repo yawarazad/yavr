@@ -1,8 +1,8 @@
 # YAVR language specification
 
-**0.1.0-alpha.16 · 23 December 2026 · Experimental**
+**0.1.0-alpha.17 · 23 December 2026 · Experimental**
 
-This document describes the behaviour implemented in Alpha 16. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
+This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
 [Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
@@ -50,8 +50,10 @@ test "half a cent rounds up":
 | `Result<T,E>` | Either `Ok(value)` or `Err(error)`. Use a result annotation when the other case cannot be inferred. |
 | `Json` | One immutable, validated [JSON value](#71-json). |
 | `JsonError` | Built-in record with `line: Int`, `column: Int` and `message: Text`. |
+| `HttpRequest`, `HttpResponse` | Built-in records for [HTTP](#73-http). |
 | Named record | A value with distinct typed fields. Field access, equality and printing use the declaration. |
-| Named enum | A finite set of distinct, unparameterized cases declared with `enum Light { Red, Green }` and constructed with `Light.Red`. |
+| Named enum | A finite set of distinct cases. A case can [carry values](#37-enums-with-values), as in `enum Shape { Rect(Int, Int), Point }`. Construct one with `Shape.Point` or `Shape.Rect(2, 3)`. |
+| `fn(A, B) -> R` | A pure [function value](#38-functions-as-values). It can be passed, named, returned and called. |
 
 An ordinary function has one static signature in the linked project. A generic function has an annotated signature whose type parameters are inferred at each call. Arguments, operations and return expressions constrain inference before execution. Annotate a parameter or result if its type is ambiguous. There is no implicit conversion between numbers, text and booleans. Functions cannot be overloaded.
 
@@ -72,7 +74,7 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 - Supply every field by name exactly once. Initializers run once from left to right in the written order. Labels determine where the values go. A field type supplies context for `[]`, `None`, `Ok` and `Err`. Constructors have no defaults or positional form.
 - A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. Use `order.items.get(0)` for a list field or `order.prices.get("tea")` for a map field. Read fields named `get` or `set` without parentheses.
 - Fields are immutable. A mutable binding can receive a new value of the same record type. Existing copies retain their values. Equality compares each field using its own equality rule. Printing uses the original type name and declaration order, as in `Item(name: Tea, price: 25, count: 2)`. This display form is for people and does not quote strings.
-- Records may contain other records, enums, lists, maps, options and results. Reject `Unit` at any depth and cycles even through a container. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. Collection length does not affect this count.
+- Records may contain other records, enums, lists, maps, options and results. Reject `Unit` and function types at any depth. A record can contain itself through a list, a map or an enum case, as in `record Folder { name: Text, folders: List<Folder> }`. A direct field or an `Option` of the same record is rejected with `E102`. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. Collection length does not affect this count.
 - Duplicate field names produce `E101`. Unknown, missing or mistyped fields produce `E102`. For example, `tea.prcie` points to `prcie`, and `price: false` points to `false`. Assigning to a field produces `E103`.
 - Native programs store records by value. Record construction itself requires no arena allocation. Operations in an initializer, such as list creation, still follow the normal allocation rules. The layout is internal and has no foreign calling convention.
 
@@ -96,8 +98,9 @@ This prints `Some(25) Some(28) None` followed by `tea` and `café` on separate l
 - A literal uses braces around comma-separated `key: value` pairs. Keys are expressions of type `Text`. Compare them exactly, including case, whitespace and Unicode composition. The empty string is a valid key.
 - Infer a single value type from the entries or from the expected type. Every value must match, even when a later entry replaces it. Values can include maps, records, lists, options and results. Reject `Unit` at any depth. Give an empty literal a type when context is insufficient, as in `var counts: Map<Text, Int> = {}`. An initial update such as `{}.set("tea", 1)` also fixes the type.
 - Evaluate each key and then its value exactly once, from left to right. For a repeated key, the last value wins and the key keeps its original position. `len(m)` counts distinct keys.
-- `m.get(key)` returns `Some(value)` for a present key and `None` for an absent key. A stored `None` therefore yields `Some(None)`. A list still takes an integer index.
+- `m.get(key)` returns `Some(value)` for a present key and `None` for an absent key. A stored `None` therefore yields `Some(None)`. `m.get(key, fallback)` returns the plain value and uses the fallback for an absent key. The fallback is always evaluated. Lists accept both forms with an integer index.
 - `m.set(key, value)` evaluates the receiver, key and value in that order. It returns a new map with one key added or replaced. Earlier copies retain their contents. Discarding the result, using a non-text key or supplying a value of the wrong type produces `E102`.
+- `m.remove(key)` returns a new map without the key. Removing an absent key returns an equal map. Setting a removed key again places it last. `keys(m)` returns the keys as a `List<Text>` in iteration order.
 - `for key in m` evaluates `m` once and visits the original keys in order of first insertion. The loop binding is immutable. Printing follows that order and uses the same unquoted text display as records. Equality compares key sets and corresponding values recursively, independent of insertion order.
 - Native updates copy the affected path in a balanced tree and share unchanged branches. The collector preserves branches reachable from any live snapshot. Maps remain outside scalar ABI v1.
 
@@ -170,14 +173,85 @@ The program prints `Some(42)`, `Some(tea)`, `Some(Book(title: Dune))` and `None`
 
 [First item example](examples/first.yavr) · [Generic function tests](generics.test.mjs)
 
+### 3.6 Lists
+
+```yavr
+var squares: List<Int> = []
+for n in range(3):
+    squares = squares.append(n * n)
+
+print squares, squares.slice(1, 9), squares.get(2), squares.get(9), squares.get(9, 0)
+print sort(["tea", "jam"]), sort_by(["tea", "jam"], fn(word) = -len(word))
+```
+
+The program prints `[0, 1, 4] [1, 4] Some(4) None 0` and `[jam, tea] [tea, jam]`.
+
+- Lists are values. `xs.append(x)`, `xs.set(i, x)`, `xs.slice(from, to)` and `xs + ys` return a new list. Earlier copies keep their contents. Discarding the result of an update produces `E102`.
+- `xs.set` with an index outside the list stops with `R003`. `slice` includes `from` and excludes `to`. It clamps both ends to the list and returns an empty list when they cross. `text.slice(from, to)` follows the same rule and counts code points.
+- `sort(xs)` orders `Int`, `Decimal`, `Float` or `Text` in ascending order. `sort_by(xs, key)` calls `key` once for each item and orders by the results. Both keep items with equal keys in their original order.
+- Text is ordered by code point, without regard to language. `"Z" < "a"` and `"z" < "é"` are true. The same order applies to `<`, `<=`, `>` and `>=` on text.
+- When the only reference to a list is the variable being reassigned, `xs = xs.append(x)` updates the storage in place, so building a list takes time proportional to its length. The result is the same either way.
+
+[Collection tests](collections.test.mjs)
+
+### 3.7 Enums with values
+
+```yavr
+enum Shape { Rect(Int, Int), Point }
+
+fn area(shape: Shape) -> Int:
+    match shape {
+        Shape.Rect(width, height) => { return width * height },
+        _ => { return 0 }
+    }
+
+for shape in [Shape.Rect(2, 3), Shape.Point]:
+    print shape, area(shape)
+```
+
+The program prints `Shape.Rect(2, 3) 6` and `Shape.Point 0`.
+
+- List the types a case carries in parentheses. They are positional. Supply every one when constructing the case. `Unit` and function types are not allowed.
+- An enum can carry itself directly, as in `enum Expr { Number(Int), Add(Expr, Expr) }`.
+- A pattern names the enum and case and gives one name for each value. Write `_` to ignore a value. The names are immutable.
+- `_ => { ... }` as the last arm covers every case not yet named. It works for `Option` and `Result` too. An arm after it, or a `_` arm with nothing left to cover, is an error.
+- Equality compares the case and then each value. Printing uses the form shown above.
+
+[Enum tests](enums.test.mjs) · [Calculator](examples/programs/calculator.yavr)
+
+### 3.8 Functions as values
+
+```yavr
+fn filter<T>(items: List<T>, keep: fn(T) -> Bool) -> List<T>:
+    var out: List<T> = []
+    for item in items:
+        if keep(item):
+            out = out.append(item)
+    return out
+
+fn adder(by: Int) -> fn(Int) -> Int = fn(n) = n + by
+limit = 10
+add = adder(1)
+print filter([4, 12, 30], fn(n) = n > limit), add(10)
+```
+
+The program prints `[12, 30] 11`.
+
+- Write a function type as `fn(A, B) -> R`. Pass a declared function by name or write a short function `fn(x, y) = expression`. The context usually fixes the parameter types. Otherwise annotate them, as in `fn(x: Int) = x + 1`.
+- A short function copies the values of the outer names it uses when it is created. Later assignments do not affect it.
+- Function values are pure. They cannot print, read input or use files. A short function cannot contain `?`. Wrap a generic function in a short function to pass it.
+- Function values cannot be stored in lists, maps, records or enum cases. They cannot be compared or printed.
+
+[Function tests](functions.test.mjs)
+
 ## 4. Evaluation and control flow
 
 Expressions evaluate operands and call arguments from left to right. In increasing precedence, the groups are `or`, `and`, comparisons, addition and subtraction, multiplication and division and remainder, then unary `-` and `not`. Binary operators associate left. Use parentheses to group expressions and combine comparisons with `and`. Only the selected side of a short-circuit operation is evaluated after its left operand.
 
-- Arithmetic and ordered comparisons require two operands of the same numeric type. `+` also accepts two strings. Integer overflow, division by zero and remainder by zero are runtime faults. Minimum integer divided by −1 overflows. Its remainder by −1 is zero.
+- Arithmetic and ordered comparisons require two operands of the same numeric type. `+` also joins two strings or two lists of the same type. Ordered comparisons also accept two strings. Integer overflow, division by zero and remainder by zero are runtime faults. Minimum integer divided by −1 overflows. Its remainder by −1 is zero.
 - Equality and inequality compare values of the same type. Lists compare in order and tagged values compare by case and payload. Use `str` to convert an integer, decimal, float or boolean to text.
 - First assignment to a fresh name introduces a mutable variable. A later assignment updates it with a value of the same type. `let` creates an immutable binding and `var` an explicit mutable one. Compound updates apply the corresponding binary operation.
-- A block inherits outer bindings. It can update an outer variable. New locals end at the block boundary. A declaration cannot shadow an in-scope binding. Parameters, loop variables and pattern payloads are immutable.
+- A block inherits outer bindings. It can update an outer variable. New locals end at the block boundary. A declaration cannot shadow an in-scope binding. `for _ in range(3)` repeats a block without naming the value. Parameters, loop variables and pattern payloads are immutable.
 - `if`, `else if` and `else` select the first matching branch. A `while` loop evaluates its condition before each iteration. A `for` loop visits list elements or map keys in order, or counts from zero to the exclusive upper bound in `range(n)`. Evaluate the bound once. Non-positive bounds run zero iterations. `break` exits the nearest loop. `continue` advances it.
 - A function uses an expression after `=` or a block with `return`. Every reachable path in a non-Unit function must return a value. A top-level script cannot use `return`.
 
@@ -194,7 +268,7 @@ print total([5, -1, 7])
 
 ## 5. Cases and recoverable results
 
-A match selects one arm by case. Cover each case exactly once. Bind a payload for cases that carry one. A missing or repeated case is a checker error. A list access such as `items.get(i)` returns `None` for a negative or out-of-bounds index.
+A match selects one arm by case. Cover each case exactly once or finish with a [`_` arm](#37-enums-with-values). Bind a payload for cases that carry one. A missing or repeated case is a checker error. A list access such as `items.get(i)` returns `None` for a negative or out-of-bounds index.
 
 ```yavr
 fn first(items: List<Text>) -> Text:
@@ -251,11 +325,13 @@ Named tests live beside declarations. `assert` expects a boolean and belongs ins
 | `parse_decimal(text)` | Return `Option<Decimal>`. Accept an optional sign, one or more ASCII digits including leading zeroes, and an optional dot followed by one to six digits. Invalid or out-of-range input returns `None`. Whitespace is invalid. |
 | `round(x, places)`, `format_decimal(x, places)` | Round a `Decimal` to the nearest value at the requested precision (an `Int` from 0 through 6). Ties go away from zero. Return a `Decimal` or fixed-width fractional `Text` respectively. Zero places omit the dot in text. |
 | `int(text)`, `parse_int(text)` | Parse an optional sign and one or more ASCII decimal digits, without whitespace. Invalid or out-of-range input faults for `int` and returns `None` for `parse_int`. |
+| `sort(xs)`, `sort_by(xs, key)`, `keys(m)` | See [lists](#36-lists) and [maps](#32-maps). |
+| `chars(text)` | Return a `List<Text>` with one code point in each item. |
 | `trim`, `words`, `lower`, `upper` | Use ASCII whitespace (space and codes 9 through 13) and ASCII letter conversion. Non-ASCII letters are preserved. |
 | `split`, `join`, `replace` | Literal separators. Split preserves empty parts. Replace all non-overlapping occurrences. Split and replace reject an empty separator. |
 | `contains`, `starts_with`, `ends_with` | Case-sensitive substring, prefix and suffix tests. |
 | `args()`, `arg(i, fallback)` | The argument list excludes the program name. A missing index uses the fallback or empty text. |
-| `lines()` | Read standard input once. Split on LF, remove trailing CR per line and discard the single final empty part introduced by a trailing LF. Empty input returns an empty list. |
+| `lines()` | Read the rest of standard input once. Split on LF, remove trailing CR per line and discard the single final empty part introduced by a trailing LF. Empty input returns an empty list. |
 
 ### 7.1 JSON
 
@@ -287,11 +363,67 @@ Syntax errors report the first failing position, including the position just pas
 | `json_null()`, `json_boolean(b)`, `json_string(s)`, `json_number(n)` | Construct a `Json` from null, a `Bool`, a `Text` or an `Int`, `Decimal` or `Float` respectively. Strings use JSON escaping. Numbers use the same spelling as `str`. |
 | `json_array(items)`, `json_object(fields)` | Construct a `Json` from a `List<Json>` or `Map<Text,Json>`. Keep list order and map insertion order. |
 
-Up to 64 nested containers are allowed. During parsing an additional opening bracket or brace produces a located `JsonError`. Building a deeper value or exceeding 50,000 UTF-16 code units of compact text causes `R002`. Invalid Unicode in text supplied to a string constructor causes `R003`. JSON operations are available in the interpreter and native programs. The scalar ABI excludes them.
+Up to 64 nested containers are allowed. During parsing an additional opening bracket or brace produces a located `JsonError`. Building a deeper value or exceeding the [text limit](#10-diagnostics-and-limits) causes `R002`. Invalid Unicode in text supplied to a string constructor causes `R003`. JSON operations are available in the interpreter and native programs. The scalar ABI excludes them.
 
 **Migrating from Alpha 15** · Rename existing identifiers named `Json` or `JsonError`. User functions still take precedence over built-ins. CLI options such as `inspect --json` keep their existing output schemas.
 
 [JSON tests](json.test.mjs) · [Measurements example](examples/measurements.yavr)
+
+### 7.2 Files and interactive input
+
+```yavr
+match read_file("todo.txt") {
+    Ok(text) => { print text },
+    Err(problem) => { print "Starting a new list" }
+}
+```
+
+- `read_file(path)` returns `Result<Text,Text>`. The error is `Cannot read PATH`, or `PATH is not UTF-8 text` for invalid UTF-8 or a NUL byte.
+- `write_file(path, text)` returns `Result<Unit,Text>`. It creates the file or replaces its whole contents. The error is `Cannot write PATH`. Handle the result or pass it on with `?`.
+- `read_line()` returns one line of standard input as `Some(text)` without its line ending, and `None` at the end. Output appears before the program waits. `lines()` returns whatever has not been read yet.
+- These functions, `args()` and `lines()` are available only to the entry script or `main`. Give other functions the text they need. That keeps them testable, since tests cannot use files.
+- Relative paths start at the current directory. The browser playground has no files and returns `Err("Files are unavailable here")`.
+
+[Program tests](programs.test.mjs) · [To-do list](examples/programs/todo.yavr) · [Sales report](examples/programs/sales.yavr)
+
+### 7.3 HTTP
+
+Four functions let the entry script make requests and answer them. This service answers one kind of request.
+
+```yavr
+fn page(request: HttpRequest) -> Text = "Hello, " + request.query.get("name", "world")
+
+match next_request(8080) {
+    Ok(request) => { respond(200, "text/plain", page(request)) },
+    Err(problem) => { print problem }
+}
+```
+
+| Operation | Contract |
+| --- | --- |
+| `next_request(port)` | Wait for a request and return `Result<HttpRequest,Text>`. The first call starts listening on 127.0.0.1. A program can use one port. Errors are a port outside 1 to 65535, a port that is taken and a second port. |
+| `respond(status, type, body)` | Answer the latest request. The status is 200 to 599. A `text/` type without a charset gets `; charset=utf-8`. Answering twice, or a bad status or type, stops the program with `R003`. |
+| `http_get(url)` | Fetch an address and follow up to five redirects. Return `Result<HttpResponse,Text>`. Any status counts as `Ok`. |
+| `http_send(method, url, headers, body)` | Send GET, POST, PUT, PATCH or DELETE with a `Map<Text,Text>` of headers. Redirects are returned, not followed. A body without a content type is sent as UTF-8 plain text. |
+| `url_encode(text)` | Encode text for one part of an address. Every byte except ASCII letters, digits and `-._~` becomes `%XX`. Any function can use it. |
+
+- `HttpRequest` is a built-in record with `method: Text`, `path: Text`, `query: Map<Text,Text>`, `headers: Map<Text,Text>` and `body: Text`. `HttpResponse` has `status: Int`, `type: Text` and `body: Text`. Construct them in tests like any other record.
+- The path and query are decoded. In a query `+` means a space, and the last value wins for a repeated name. Header names are lower case, and repeated headers are joined with a comma.
+- The service answers one request at a time and closes the connection after each answer. It reads up to 64 connections side by side, so a slow client does not hold up the others. A client has ten seconds to send its request. Calling `next_request` again without answering sends status 500.
+- The program never sees a malformed request. The service answers 400 for bad syntax, a `..` path segment or content that is not UTF-8 text, 408 for a timeout, 413 for a body over 1 MiB, 431 for headers over 16 KiB and 501 for a chunked body.
+- Only programs on the same computer can connect. Put a web server such as nginx or Caddy in front to add HTTPS and serve other computers. YAVR does not check who is asking.
+- Requests go through the installed `curl` program, which verifies certificates and follows the proxy environment variables. Its options travel through a pipe, so headers stay out of the process list. A request can take 30 seconds and a response can hold 16 MiB of UTF-8 text. Without curl the result is `Err("Install curl to use HTTP")`.
+- HTTP works in the command line and native programs on Linux. The browser playground returns `Err("HTTP is unavailable here")`.
+
+[Notes service](examples/service/main.yavr) · [Its rules and tests](examples/service/notes.yavr) · [Its client](examples/service/client.yavr) · [HTTP tests](http.test.mjs)
+
+### 7.4 Migrating from Alpha 16
+
+- Rename functions and variables that share a name with a new built-in if you want to use the built-in: `sort`, `sort_by`, `keys`, `chars`, `read_line`, `read_file`, `write_file`, `http_get`, `http_send`, `next_request`, `respond` and `url_encode`. Your own functions still take precedence.
+- Rename types and functions called `HttpRequest` or `HttpResponse`. Both names now refer to built-in records.
+- `yavr check` may print warnings for existing code. They do not change exit codes.
+- Programs that relied on the command line stopping after 50,000 steps now run until they finish. Press Ctrl+C to stop one.
+- Inspection schema 1 adds an optional `payloads` object to enums with values. Its spelling of a function type is `fn(Int) -> Bool`.
 
 ## 8. Command inputs
 
@@ -347,6 +479,8 @@ The [test protocol](spec/cross-target-tests.md) defines the JSON report, exact i
 
 ## 10. Diagnostics and limits
 
+`W001` reports a variable that no code reads, as in `Unused variable totl. Did you mean total?` An assignment to a misspelled name creates a new variable, and this warning is how the checker catches it. Start a name with an underscore to silence it. Warnings go to standard error and never change the exit code. `check --json` lists them under `warnings`.
+
 Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums, records and tests. Generic functions include an ordered array of type parameter names under `typeParameters`. Other functions omit this field. Each record includes its name, visibility, declaration position and an ordered array of fields. Each field has a name, type, line and column. A module qualifier identifies types from a sibling file. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
 
 | CLI exit | Meaning |
@@ -356,7 +490,17 @@ Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` fo
 | 2 | Usage, syntax, checking, I/O or compilation error, including `E201` for a native build failure, `E202` for unsupported portable code and `E203` for invalid target checks or missing tools |
 | 3 | Interpreter fault including invalid declared input (`R004`), or a compiled call fault (`R005`) |
 
-The preview accepts 50,000 UTF-16 units per source file, 250,000 per project, 32 files, 200 tests, 64 input declarations and 65,536 bytes of standard input for `lines()`. The interpreter budgets 50,000 steps per run or test and 20,000 output units. Call depth is limited to 100. Interpreter budgets do not serve as a sandbox for generated code. Use trusted programs.
+A project can have 32 files, 50,000 UTF-16 units per file, 250,000 in total, 200 tests and 64 input declarations. Limits while a program runs depend on where it runs.
+
+| Limit | Browser playground | Command line | Native program |
+| --- | --- | --- | --- |
+| Steps | 50,000 per run or test | None | None |
+| Nested calls | 100 | 10,000 | Available stack |
+| Output | 20,000 UTF-16 units | None | None |
+| One text value | 50,000 UTF-16 units | Memory | Memory |
+| Standard input | 65,536 bytes | Memory | Memory |
+
+Exceeding a limit stops the program with `R002`. Running out of stack in a native program also reports `R002` with a line number. The website’s comparison tool uses the playground limits. None of these limits is a sandbox. Use trusted programs.
 
 ### 10.1 Native memory
 

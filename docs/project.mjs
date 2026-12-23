@@ -1,3 +1,5 @@
+import { builtinRecords } from "./standard.mjs?v=alpha17";
+import { showType } from "./types.mjs?v=alpha17";
 // One project loader is shared by the browser, the CLI and the C backend.
 // Only the host decides where files come from. Imports are sibling identifiers.
 const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);
@@ -103,7 +105,7 @@ export function link(project, parse) {
       symbols.get(name)?.kind === kind ? symbols.get(name).key : name;
     const type = (t) =>
       t?.replace(/[A-Za-z_]\w*/g, (s, offset) => {
-        if (s === "Map" && t[offset + s.length] === "<") return s;
+        if (["Map", "Fn"].includes(s) && t[offset + s.length] === "<") return s;
         const symbol = symbols.get(s);
         return symbol?.kind === "enum" || symbol?.kind === "record"
           ? symbol.key
@@ -123,10 +125,25 @@ export function link(project, parse) {
         n.tag = n.base.name + "." + n.field;
         delete n.base;
         delete n.field;
+      } else if (n.payload)
+        unit.fail(
+          "Unknown method " +
+            n.field +
+            ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
+          n.loc,
+          "E101",
+        );
+      n.payload?.forEach(walk);
+      if (n.lambda) {
+        functions.usesLambda = true;
+        for (const p of n.params) p.type = type(p.type);
+        body(n.body);
       }
+      if (n.name && !n.args && symbols.get(n.name)?.kind === "fn")
+        n.fnref = symbols.get(n.name).key;
       if (n.record) {
         if (
-          n.record !== "JsonError" &&
+          !builtinRecords.has(n.record) &&
           symbols.get(n.record)?.kind !== "record"
         )
           unit.fail("Unknown record " + n.record, n.loc, "E102");
@@ -134,7 +151,10 @@ export function link(project, parse) {
         for (const field of n.fields) walk(field.x);
       }
       if (n.args) {
-        if (n.name === "JsonError" || symbols.get(n.name)?.kind === "record")
+        if (
+          builtinRecords.has(n.name) ||
+          symbols.get(n.name)?.kind === "record"
+        )
           unit.fail(
             "Supply every field of " + n.name + " by name",
             n.loc,
@@ -146,7 +166,7 @@ export function link(project, parse) {
             n.loc,
             "E107",
           );
-        n.name = resolve(n.name, "fn");
+        if (n.name) n.name = resolve(n.name, "fn");
         n.args.forEach(walk);
       }
       if (n.tag) n.tag = tag(n.tag);
@@ -161,6 +181,7 @@ export function link(project, parse) {
         "get",
         "set",
         "index",
+        "fallback",
         "item",
         "base",
         "propagate",
@@ -193,8 +214,18 @@ export function link(project, parse) {
       body(fn.body);
       functions.set(symbols.get(name).key, fn);
     }
-    for (const [name, values] of unit.enums)
-      enums.set(symbols.get(name).key, values.map(tag));
+    for (const [name, values] of unit.enums) {
+      const linked = values.map(tag);
+      linked.payloads = new Map(
+        [...values.payloads].map(([key, types]) => [
+          tag(key),
+          types.map(({ type: t, loc }) => ({ type: type(t), loc })),
+        ]),
+      );
+      linked.loc = unit.enumLocations.get(name);
+      values.linked = linked;
+      enums.set(symbols.get(name).key, linked);
+    }
     for (const [name, record] of unit.records) {
       for (const field of record.fields) field.type = type(field.type);
       records.set(symbols.get(name).key, record);
@@ -228,7 +259,8 @@ export function link(project, parse) {
 
 // Export source-facing names and locations, never the AST or program values.
 export function describeProject(units) {
-  const typeName = (t) => t.replaceAll("$entry::", "").replaceAll("::", ".");
+  const typeName = (t) =>
+    showType(t).replaceAll("$entry::", "").replaceAll("::", ".");
   const position = ({ line, column }) => ({ line, column });
   const files = [...units.values()].map((unit) => ({
     file: unit.file,
@@ -255,6 +287,13 @@ export function describeProject(units) {
       ...position(unit.enumLocations.get(name)),
       public: unit.exports.has(name),
       cases: tags.map((t) => t.slice(name.length + 1)),
+      ...(tags.payloads.size
+        ? {
+            payloads: tags.linked.map((t) =>
+              (tags.linked.payloads.get(t) ?? []).map((p) => typeName(p.type)),
+            ),
+          }
+        : {}),
     })),
     records: [...unit.records].map(([name, record]) => ({
       name,
@@ -303,7 +342,13 @@ export function formatProject(info) {
           "enum " +
           e.name +
           " { " +
-          e.cases.join(", ") +
+          e.cases
+            .map((c, i) =>
+              e.payloads?.[i].length
+                ? c + "(" + e.payloads[i].join(", ") + ")"
+                : c,
+            )
+            .join(", ") +
           " }",
       );
     for (const r of records) {

@@ -20,13 +20,13 @@
       property="og:description"
       content="See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha16" />
+    <link rel="stylesheet" href="style.css?v=alpha17" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 16 · 23 December 2026</div>
+            <div class="kicker">Alpha 17 · 23 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -155,7 +155,7 @@
               executables and a subset of functions to Linux libraries or WebAssembly. Other desktop and
               mobile platforms are planned.
             </p>
-            <p><a href="playground.html#measurements">Summarize JSON measurements →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
+            <p><a href="playground.html#calculator">Try the calculator →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
           </div>
           <h2 id="phase0">0 · Language foundations</h2>
           <p class="phase complete">Complete through Alpha 6</p>
@@ -191,9 +191,17 @@
             memory. Host code supplies the controls in the <a href="lab.html">two demos</a>.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
-          <p class="phase">In progress · Records, maps, native memory management, decimals, floats, generic functions, error propagation and JSON verified</p>
+          <p class="phase">In progress · Everyday programs and a web service work in the CLI and as native executables</p>
           <p>
-            <strong>New in Alpha 16</strong> · <a href="docs.html#json">Read and write JSON</a>.
+            <strong>New in Alpha 17</strong> · Five everyday programs work: a to-do list that saves to a
+            file, a sales report, a log summary, a calculator and a text adventure. They needed
+            <a href="docs.html#values">lists that grow</a>, <a href="docs.html#enums">enums with values</a>,
+            <a href="docs.html#function-values">functions as values</a> and <a href="docs.html#files">files</a>.
+            From now on, programs like these decide what we build and when we release.
+            <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md#how-we-choose-what-to-build">Read the rules</a>.
+          </p>
+          <p>
+            <a href="docs.html#json">Read and write JSON</a>.
             The measurements example turns an array of numbers into a summary. All
             <a href="verification.html#json">100 round trips</a> preserved large integer IDs.
           </p>
@@ -233,9 +241,9 @@
             while replacing eight values.
           </p>
           <p>
-            <strong>Next</strong> · Read and write text files with explicit access to paths.
-            Load a JSON document, save a summary and report file errors to the caller.
-            External ownership, resource cleanup, packages, concurrency and networking remain open.
+            <strong>Next</strong> · Choose the next programs to write, such as one that calls a web service.
+            A <a href="docs.html#http">notes service and its client</a> now handle malformed requests, slow clients and
+            sustained load. External ownership, resource cleanup, packages and concurrency remain open.
             This phase ends when a small HTTP service and client handle malformed data and sustained
             load, with memory measured after warm-up and an offline build from locked dependencies.
           </p>
@@ -263,7 +271,7 @@
           <h2 id="spec">Specification and progress</h2>
           <p>
             The
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 16 specification</a> defines
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">language specification</a> defines
             current behaviour. The
             <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">phase checklist</a> tracks
             remaining work and acceptance tests. Follow <a href="releases.html">shipped changes</a> or read
@@ -296,6 +304,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha16"></script>
+    <script src="ui.js?v=alpha17"></script>
   </body>
 </html>

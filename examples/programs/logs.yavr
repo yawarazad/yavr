@@ -1,0 +1,97 @@
+# Summarize a web server log from standard input or a file.
+#   yavr logs.yavr < access.log
+#   yavr logs.yavr access.log
+# Each line has an address, a method, a path, a status and a time in ms.
+record Hit { path: Text, status: Int, ms: Int }
+record Summary { hits: List<Hit>, skipped: Int }
+
+fn read_hit(line: Text) -> Option<Hit>:
+    parts = words(line)
+    if len(parts) != 5:
+        return None
+    match parse_int(parts.get(3, "")) {
+        Some(status) => {
+            match parse_int(parts.get(4, "")) {
+                Some(ms) => { return Some(Hit(path: parts.get(2, ""), status: status, ms: ms)) },
+                None => { return None }
+            }
+        },
+        None => { return None }
+    }
+
+fn read_hits(rows: List<Text>) -> Summary:
+    var hits: List<Hit> = []
+    skipped = 0
+    for row in rows:
+        match read_hit(row) {
+            Some(hit) => { hits = hits.append(hit) },
+            None => { skipped += 1 }
+        }
+    return Summary(hits: hits, skipped: skipped)
+
+fn count_by<T>(items: List<T>, name: fn(T) -> Text) -> Map<Text, Int>:
+    var counts: Map<Text, Int> = {}
+    for item in items:
+        key = name(item)
+        counts = counts.set(key, counts.get(key, 0) + 1)
+    return counts
+
+fn filter<T>(items: List<T>, keep: fn(T) -> Bool) -> List<T>:
+    var out: List<T> = []
+    for item in items:
+        if keep(item):
+            out = out.append(item)
+    return out
+
+record Count { name: Text, n: Int }
+
+# Most frequent first. Equal counts are in alphabetical order.
+fn top(counts: Map<Text, Int>, limit: Int) -> List<Count>:
+    var rows: List<Count> = []
+    for name in sort(keys(counts)):
+        rows = rows.append(Count(name: name, n: counts.get(name, 0)))
+    return sort_by(rows, fn(row) = -row.n).slice(0, limit)
+
+# The smallest time that covers the given percentage of requests.
+fn percentile(hits: List<Hit>, percent: Int) -> Option<Int>:
+    ordered = sort_by(hits, fn(hit) = hit.ms)
+    match ordered.get((len(hits) * percent + 99) / 100 - 1) {
+        Some(hit) => { return Some(hit.ms) },
+        None => { return None }
+    }
+
+var rows: List<Text> = []
+if arg(0) == "":
+    rows = lines()
+else:
+    match read_file(arg(0)) {
+        Ok(text) => { rows = filter(split(text, "\n"), fn(row) = row != "") },
+        Err(problem) => { print problem }
+    }
+log = read_hits(rows)
+slow = 500
+print len(log.hits), "requests,", log.skipped, "lines skipped"
+for row in top(count_by(log.hits, fn(hit) = hit.path), 3):
+    print " ", row.n, row.name
+print len(filter(log.hits, fn(hit) = hit.status >= 500)), "server errors"
+print len(filter(log.hits, fn(hit) = hit.ms > slow)), "slower than", slow, "ms"
+match percentile(log.hits, 95) {
+    Some(ms) => { print "95% within", ms, "ms" },
+    None => {}
+}
+
+test "a malformed line is skipped":
+    log = read_hits(["1.1.1.1 GET / 200 12", "nonsense", "1.1.1.1 GET / abc 12"])
+    assert log == Summary(hits: [Hit(path: "/", status: 200, ms: 12)], skipped: 2)
+
+test "ties are alphabetical":
+    counts = count_by(["b", "a", "c", "c"], fn(s) = s)
+    assert top(counts, 2) == [Count(name: "c", n: 2), Count(name: "a", n: 1)]
+
+test "percentiles":
+    assert percentile([], 95) == None
+    var hits: List<Hit> = []
+    for i in range(20):
+        hits = hits.append(Hit(path: "/", status: 200, ms: 20 - i))
+    assert percentile(hits, 95) == Some(19)
+    assert percentile(hits, 50) == Some(10)

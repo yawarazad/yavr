@@ -12,74 +12,163 @@ import { join, delimiter } from "node:path";
 import { targets } from "./toolchain/source-targets.mjs";
 import { main } from "./cli.mjs";
 import { compileC } from "./native.mjs";
+import { http, serveWorker } from "./toolchain/source-http.mjs";
+import { isUtf8 } from "node:buffer";
+import { writeSync } from "node:fs";
+import { Worker, isMainThread, parentPort } from "node:worker_threads";
+function waiting(action) {
+  for (;;) {
+    try {
+      return action();
+    } catch (e) {
+      if (e.code === "EOF") return 0;
+      if (e.code !== "EAGAIN") throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+}
+const readInput = (buffer) =>
+  waiting(() => readSync(0, buffer, 0, buffer.length, null));
+function writeAll(fd, text) {
+  let data = Buffer.from(text);
+  while (data.length) {
+    const n = waiting(() => writeSync(fd, data));
+    data = data.subarray(n);
+  }
+}
 const windows = process.platform === "win32";
 const cc = process.env.CC || (windows ? "gcc" : "cc");
-const result = main(process.argv.slice(2), {
-  targets,
-  wasmEngine: "V8 " + process.versions.v8,
-  windows,
-  platform: process.platform + " " + process.arch,
-  cc,
-  hasCompiler() {
-    const cmd = windows && !cc.endsWith(".exe") ? cc + ".exe" : cc;
-    const paths = /[\\/]/.test(cmd)
-      ? [cmd]
-      : (process.env.PATH || "")
-          .split(delimiter)
-          .filter(Boolean)
-          .map((dir) => join(dir, cmd));
-    return paths.some((path) => {
+const execute = () =>
+  main(process.argv.slice(2), {
+    targets,
+    wasmEngine: "V8 " + process.versions.v8,
+    windows,
+    platform: process.platform + " " + process.arch,
+    cc,
+    hasCompiler() {
+      const cmd = windows && !cc.endsWith(".exe") ? cc + ".exe" : cc;
+      const paths = /[\\/]/.test(cmd)
+        ? [cmd]
+        : (process.env.PATH || "")
+            .split(delimiter)
+            .filter(Boolean)
+            .map((dir) => join(dir, cmd));
+      return paths.some((path) => {
+        try {
+          accessSync(path, constants.X_OK);
+          return statSync(path).isFile();
+        } catch {
+          return false;
+        }
+      });
+    },
+    // A limit of 0 reads everything.
+    stdin(limit) {
+      const chunks = [];
+      let count = 0;
+      for (;;) {
+        const chunk = Buffer.alloc(65536),
+          n = readInput(chunk);
+        if (!n) break;
+        count += n;
+        if (limit && count > limit) return null;
+        chunks.push(chunk.subarray(0, n));
+      }
+      return Buffer.concat(chunks).toString("utf8");
+    },
+    readLine() {
+      const bytes = [],
+        byte = Buffer.alloc(1);
+      while (readInput(byte)) {
+        if (byte[0] === 10) return Buffer.from(bytes).toString("utf8");
+        bytes.push(byte[0]);
+      }
+      return bytes.length ? Buffer.from(bytes).toString("utf8") : undefined;
+    },
+    // Undefined means unreadable and null means not UTF-8 text.
+    readText(path) {
+      let data;
       try {
-        accessSync(path, constants.X_OK);
-        return statSync(path).isFile();
+        data = readFileSync(path);
+      } catch {
+        return undefined;
+      }
+      return isUtf8(data) && !data.includes(0) ? data.toString("utf8") : null;
+    },
+    writeText(path, text) {
+      try {
+        writeFileSync(path, text);
+        return true;
       } catch {
         return false;
       }
-    });
-  },
-  stdin(limit) {
-    const data = Buffer.alloc(limit + 1);
-    let count = 0;
-    while (count < data.length) {
-      const n = readSync(0, data, count, data.length - count, null);
-      if (!n) break;
-      count += n;
-    }
-    if (count > limit) return null;
-    return data.toString("utf8", 0, count);
-  },
-  read(path, sibling) {
-    if (sibling) {
-      let info;
+    },
+    http,
+    write(text) {
+      writeAll(1, text);
+    },
+    warn(text) {
+      writeAll(2, text);
+    },
+    read(path, sibling) {
+      if (sibling) {
+        let info;
+        try {
+          info = lstatSync(path);
+        } catch (e) {
+          if (e.code === "ENOENT") return;
+          throw e;
+        }
+        if (!info.isFile() || info.size > 200000)
+          throw Error(
+            "Use a regular sibling .yavr file up to 50,000 characters.",
+          );
+      }
+      return readFileSync(path, "utf8");
+    },
+    mkdir(dir) {
       try {
-        info = lstatSync(path);
+        mkdirSync(dir);
+        return true;
       } catch (e) {
-        if (e.code === "ENOENT") return;
+        if (e.code === "EEXIST") return false;
         throw e;
       }
-      if (!info.isFile() || info.size > 200000)
-        throw Error(
-          "Use a regular sibling .yavr file up to 50,000 characters.",
-        );
-    }
-    return readFileSync(path, "utf8");
-  },
-  mkdir(dir) {
-    try {
-      mkdirSync(dir);
-      return true;
-    } catch (e) {
-      if (e.code === "EEXIST") return false;
-      throw e;
-    }
-  },
-  create(path, body) {
-    writeFileSync(path, body, { flag: "wx" });
-  },
-  bytes(path, buffer) {
-    writeFileSync(path, new Uint8Array(buffer), { flag: "wx" });
-  },
-  compile: compileC,
-});
-(result.code ? process.stderr : process.stdout).write(result.text);
-process.exitCode = result.code;
+    },
+    create(path, body) {
+      writeFileSync(path, body, { flag: "wx" });
+    },
+    bytes(path, buffer) {
+      writeFileSync(path, new Uint8Array(buffer), { flag: "wx" });
+    },
+    compile: compileC,
+  });
+function finish(result) {
+  writeAll(result.code ? 2 : 1, result.text);
+  process.exitCode = result.code;
+}
+// Programs run on a thread with a stack large enough for deep calls. Other
+// commands, including cross-target checks, stay on the main thread.
+const [first = "", ...others] = process.argv.slice(2);
+const runs =
+  (["run", "test"].includes(first) && !others.includes("--targets")) ||
+  first.endsWith(".yavr") ||
+  first === "-";
+if (!isMainThread) parentPort.postMessage(execute());
+else if (!runs) finish(execute());
+else {
+  const worker = new Worker(new URL(import.meta.url), {
+    argv: process.argv.slice(2),
+    resourceLimits: { stackSizeMb: 256, maxOldGenerationSizeMb: 4096 },
+  });
+  const stopServing = serveWorker(worker);
+  worker.on("message", (message) => {
+    if (message.http) return;
+    finish(message);
+    stopServing();
+  });
+  worker.on("error", (error) => {
+    console.error(error);
+    process.exitCode = 2;
+  });
+}

@@ -1,6 +1,7 @@
 """Package the Linux x86-64 CLI for YAVR's download page without build paths or timestamps."""
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 import platform
 import subprocess
@@ -15,8 +16,8 @@ def main():
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SystemExit("The current download targets Linux x86-64 only.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
-    if version != "0.1.0-alpha.16":
-        raise SystemExit("Review the release version and build requirements before packaging.")
+    if version != json.loads((ROOT / "package.json").read_text())["version"]:
+        raise SystemExit("Build the current version with toolchain/build.py before packaging.")
     name = f"yavr-{version}-linux-x86_64"
     OUT.mkdir(exist_ok=True)
     archive = OUT / (name + ".tar.xz")
@@ -32,6 +33,10 @@ def main():
         "first.yavr": ROOT / "examples/first.yavr",
         "readings.yavr": ROOT / "examples/readings.yavr",
         "measurements.yavr": ROOT / "examples/measurements.yavr",
+        **{name + ".yavr": ROOT / "examples/programs" / (name + ".yavr")
+           for name in ("todo", "sales", "logs", "calculator", "adventure")},
+        **{"service/" + name + ".yavr": ROOT / "examples/service" / (name + ".yavr")
+           for name in ("main", "notes", "client")},
         "memory.yavr": ROOT / "bench/memory/main.yavr",
         "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",

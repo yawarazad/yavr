@@ -1,0 +1,44 @@
+# A small web service that keeps notes in notes.json.
+#   ./yavr main.yavr 8080
+from notes import handle, read_notes, write_notes, empty
+
+port = int(arg(0, "8080"))
+notes = empty()
+ready = true
+match read_file("notes.json") {
+    Ok(text) => {
+        match read_notes(text) {
+            Ok(saved) => { notes = saved },
+            Err(problem) => {
+                print "Check notes.json.", problem
+                ready = false
+            }
+        }
+    },
+    Err(_) => { print "Starting with no notes" }
+}
+
+if ready:
+    print "Open http://127.0.0.1:" + str(port) + "/notes"
+
+while ready:
+    match next_request(port) {
+        Ok(request) => {
+            answer = handle(request, notes)
+            status = answer.status
+            body = format_json(answer.body)
+            if answer.notes != notes:
+                match write_file("notes.json", write_notes(answer.notes)) {
+                    Ok(_) => { notes = answer.notes },
+                    Err(problem) => {
+                        status = 500
+                        body = format_json(json_object({"error": json_string(problem)}))
+                    }
+                }
+            respond(status, "application/json", body)
+        },
+        Err(problem) => {
+            print problem
+            ready = false
+        }
+    }

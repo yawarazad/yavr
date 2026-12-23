@@ -6,12 +6,13 @@ imported = ID [ "as" ID ]
 declaration = [ "pub" ] ( function | enumeration | record ) | "test" TEXT block
 record = "record" ID "{" field { "," field } "}"
 field = ID ":" type
-enumeration = "enum" ID "{" ID { "," ID } "}"
+enumeration = "enum" ID "{" case { "," case } "}"
+case = ID [ "(" type { "," type } ")" ]
 function = "fn" ID ( signature | generic_signature ) [ effects ] ( block | "=" expr )
 signature = "(" [ param { "," param } ] ")" [ "->" type ]
 generic_signature = "<" ID { "," ID } ">" "(" [ field { "," field } ] ")" "->" type
 param = ID [ ":" type ]
-type = ID [ "<" type { "," type } ">" ]
+type = ID [ "<" type { "," type } ">" ] | "fn" "(" [ type { "," type } ] ")" "->" type
 effects = "uses" "{" ID { "," ID } "}"
 block = braced | ":" NL INDENT statement { NL statement } DEDENT
 braced = "{" [ statement { NL statement } ] "}"
@@ -21,10 +22,11 @@ output = "print" expr { "," expr }
 binding = ( "let" | "var" ) ID [ ":" type ] "=" expr
 assignment = ID ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) expr
 branch = "if" expr block [ "else" ( block | branch ) ]
-loop = "for" ID "in" expr block | "while" expr block
+loop = "for" ( ID | "_" ) "in" expr block | "while" expr block
 selection = "match" expr "{" arm { "," arm } "}"
 arm = pattern "=>" braced
-pattern = ID ( "." ID | "(" ID ")" ) | "None"
+pattern = ID "." ID [ "(" bound { "," bound } ")" ] | ID "(" bound ")" | "None" | "_"
+bound = ID | "_"
 exit = "return" [ expr ]
 assertion = "assert" expr
 expr = conjunction { "or" conjunction }
@@ -33,13 +35,14 @@ comparison = sum [ ( "==" | "!=" | "<=" | ">=" | "<" | ">" ) sum ]
 sum = product { ( "+" | "-" ) product }
 product = unary { ( "*" | "/" | "%" ) unary }
 unary = ( "-" | "not" ) unary | atom { suffix }
-atom = call | constructor | ID | FLOAT | DECIMAL | INT | TEXT | "true" | "false" | "None" | list | map | "(" expr ")"
+atom = call | constructor | short | ID | FLOAT | DECIMAL | INT | TEXT | "true" | "false" | "None" | list | map | "(" expr ")"
 FLOAT = INT [ "." DIGIT { DIGIT } ] [ ( "e" | "E" ) [ "+" | "-" ] DIGIT { DIGIT } ] "f"
 DECIMAL = INT "." DIGIT [ DIGIT [ DIGIT [ DIGIT [ DIGIT [ DIGIT ] ] ] ] ]
 DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-suffix = "?" | "." ID | "." "get" "(" expr ")" | "." "set" "(" expr "," expr ")"
+suffix = "?" | "." ID [ "(" [ expr { "," expr } ] ")" ]
 constructor = ID "(" initializer { "," initializer } ")"
 initializer = ID ":" expr
+short = "fn" "(" [ param { "," param } ] ")" "=" expr
 call = ID "(" [ expr { "," expr } ] ")"
 list = "[" [ expr { "," expr } ] "]"
 map = "{" [ entry { "," entry } ] "}"

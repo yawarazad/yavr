@@ -173,7 +173,6 @@ static const char *j_parse(const char *s,int line,int64_t *row,int64_t *column,c
     s++;
   }
   *out=0;
-  if(text_len(buf,1)>50000)fault(line,"Text limit exceeded");
   return buf;
 }
 static const char *j_kind(const char *s) {
@@ -217,7 +216,6 @@ static int j_children(const char *s,int line,YMap *fields,int64_t *count,const c
 }
 static const char *j_quote(const char *s,int line) {
   size_t len=strlen(s);
-  if(text_len(s,1)>49998) fault(line,"Text limit exceeded");
   char *buf=allocate(len*6+3,line), *out=buf;
   const char *esc="\"\\\b\f\n\r\t", *hex="0123456789abcdef";
   *out++='"';
@@ -231,7 +229,6 @@ static const char *j_quote(const char *s,int line) {
     } else *out++=*s;
   }
   *out++='"'; *out=0;
-  if(text_len(buf,1)>50000) fault(line,"Text limit exceeded");
   // Native argv and stdin can contain malformed UTF-8. Every Json must be
   // safe to scan again, even when it was built directly from host input.
   JCursor check={buf,NULL};
@@ -239,15 +236,11 @@ static const char *j_quote(const char *s,int line) {
   return buf;
 }
 static const char *j_build(int64_t length,const char **items,const YMap *fields,int line) {
-  if(length>24999)fault(line,"Text limit exceeded");
   if(fields) {
     const YNode **nodes=map_order(*fields,line);
     items=allocate((size_t)length*sizeof(*items),line);
-    int64_t units=2;
     for(int64_t i=0;i<length;i++) {
       const char *key=j_quote(nodes[i]->key,line), *value=*(const char *const *)nodes[i]->value;
-      units+=text_len(key,1)+text_len(value,1)+1+(i!=0);
-      if(units>50000) fault(line,"Text limit exceeded");
       items[i]=join_text(join_text(key,":",line),value,line);
     }
   }

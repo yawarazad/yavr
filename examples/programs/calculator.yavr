@@ -1,0 +1,121 @@
+# Evaluate arithmetic, one expression per argument.
+#   yavr calculator.yavr "2 * (3 + 4)" "1 / 0"
+enum Token { Number(Decimal), Symbol(Text) }
+enum Expr { Value(Decimal), Negate(Expr), Binary(Text, Expr, Expr) }
+record Parsed { expr: Expr, next: Int }
+
+fn is_digit(c: Text) -> Bool = c >= "0" and c <= "9" and len(c) == 1
+
+fn tokens(source: Text) -> Result<List<Token>, Text>:
+    var out: List<Token> = []
+    number = ""
+    # The final space ends a number at the end of the source.
+    for c in chars(source + " "):
+        if is_digit(c) or c == ".":
+            number += c
+            continue
+        if number != "":
+            match parse_decimal(number) {
+                Some(value) => { out = out.append(Token.Number(value)) },
+                None => { return Err("Cannot read the number " + number) }
+            }
+            number = ""
+        if contains("+-*/()", c):
+            out = out.append(Token.Symbol(c))
+        else if c != " ":
+            return Err("Unexpected " + c)
+    return Ok(out)
+
+fn symbol(items: List<Token>, i: Int) -> Text:
+    match items.get(i, Token.Symbol("")) {
+        Token.Symbol(text) => { return text },
+        _ => { return "" }
+    }
+
+fn sum_of(items: List<Token>, start: Int) -> Result<Parsed, Text>:
+    left = product(items, start)?
+    while symbol(items, left.next) == "+" or symbol(items, left.next) == "-":
+        right = product(items, left.next + 1)?
+        left = Parsed(expr: Expr.Binary(symbol(items, left.next), left.expr, right.expr), next: right.next)
+    return Ok(left)
+
+fn product(items: List<Token>, start: Int) -> Result<Parsed, Text>:
+    left = factor(items, start)?
+    while symbol(items, left.next) == "*" or symbol(items, left.next) == "/":
+        right = factor(items, left.next + 1)?
+        left = Parsed(expr: Expr.Binary(symbol(items, left.next), left.expr, right.expr), next: right.next)
+    return Ok(left)
+
+fn factor(items: List<Token>, start: Int) -> Result<Parsed, Text>:
+    match items.get(start) {
+        Some(token) => {
+            match token {
+                Token.Number(value) => { return Ok(Parsed(expr: Expr.Value(value), next: start + 1)) },
+                Token.Symbol(text) => {
+                    if text == "-":
+                        inner = factor(items, start + 1)?
+                        return Ok(Parsed(expr: Expr.Negate(inner.expr), next: inner.next))
+                    if text == "(":
+                        inner = sum_of(items, start + 1)?
+                        if symbol(items, inner.next) != ")":
+                            return Err("Missing )")
+                        return Ok(Parsed(expr: inner.expr, next: inner.next + 1))
+                    return Err("Unexpected " + text)
+                }
+            }
+        },
+        None => { return Err("Expected a number") }
+    }
+
+fn parse(source: Text) -> Result<Expr, Text>:
+    items = tokens(source)?
+    parsed = sum_of(items, 0)?
+    if parsed.next < len(items):
+        match items.get(parsed.next, Token.Symbol("")) {
+            Token.Symbol(text) => { return Err("Unexpected " + text) },
+            Token.Number(value) => { return Err("Unexpected " + str(value)) }
+        }
+    return Ok(parsed.expr)
+
+fn evaluate(expr: Expr) -> Result<Decimal, Text>:
+    match expr {
+        Expr.Value(value) => { return Ok(value) },
+        Expr.Negate(inner) => { return Ok(-evaluate(inner)?) },
+        Expr.Binary(op, a, b) => {
+            left = evaluate(a)?
+            right = evaluate(b)?
+            if op == "+":
+                return Ok(left + right)
+            if op == "-":
+                return Ok(left - right)
+            if op == "*":
+                return Ok(left * right)
+            if right == 0.0:
+                return Err("Division by zero")
+            return Ok(left / right)
+        }
+    }
+
+fn calculate(source: Text) -> Result<Decimal, Text> = evaluate(parse(source)?)
+
+sources = args()
+if len(sources) == 0:
+    sources = ["2 * (3 + 4)", "-1.5 - -2", "10 / 4 / 5", "7 / (2 - 2)", "2 * (3", "2 $ 3"]
+for source in sources:
+    match calculate(source) {
+        Ok(value) => { print source, "=", value },
+        Err(problem) => { print source, "->", problem }
+    }
+
+test "precedence and grouping":
+    assert calculate("2 + 3 * 4") == Ok(14.0)
+    assert calculate("(2 + 3) * 4") == Ok(20.0)
+    assert calculate("8 - 3 - 2") == Ok(3.0)
+
+test "the tree keeps its shape":
+    assert parse("-1 + 2") == Ok(Expr.Binary("+", Expr.Negate(Expr.Value(1.0)), Expr.Value(2.0)))
+
+test "errors":
+    assert calculate("1 / 0") == Err("Division by zero")
+    assert calculate("1 2") == Err("Unexpected 2.0")
+    assert calculate("") == Err("Expected a number")

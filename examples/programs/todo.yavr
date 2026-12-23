@@ -1,0 +1,106 @@
+# A to-do list kept in a text file.
+#   yavr todo.yavr add "Buy tea"
+#   yavr todo.yavr done 1
+#   yavr todo.yavr remove 1
+#   yavr todo.yavr list
+record Task { title: Text, finished: Bool }
+
+fn read_task(line: Text) -> Task:
+    if starts_with(line, "[x] "):
+        return Task(title: line.slice(4, len(line)), finished: true)
+    if starts_with(line, "[ ] "):
+        return Task(title: line.slice(4, len(line)), finished: false)
+    return Task(title: line, finished: false)
+
+fn read_tasks(text: Text) -> List<Task>:
+    var tasks: List<Task> = []
+    for line in split(text, "\n"):
+        if trim(line) != "":
+            tasks = tasks.append(read_task(line))
+    return tasks
+
+fn mark(task: Task) -> Text:
+    if task.finished:
+        return "[x] " + task.title
+    return "[ ] " + task.title
+
+fn save(tasks: List<Task>) -> Text:
+    text = ""
+    for task in tasks:
+        text += mark(task) + "\n"
+    return text
+
+fn numbered(tasks: List<Task>) -> List<Text>:
+    var rows: List<Text> = []
+    for task in tasks:
+        rows = rows.append(str(len(rows) + 1) + ". " + mark(task))
+    return rows
+
+# People count from one. The result is a position in the list.
+fn position(tasks: List<Task>, text: Text) -> Result<Int, Text>:
+    match parse_int(text) {
+        Some(n) => {
+            if n >= 1 and n <= len(tasks):
+                return Ok(n - 1)
+        },
+        None => {}
+    }
+    return Err("No task " + text)
+
+fn finish(tasks: List<Task>, text: Text) -> Result<List<Task>, Text>:
+    i = position(tasks, text)?
+    match tasks.get(i) {
+        Some(task) => { return Ok(tasks.set(i, Task(title: task.title, finished: true))) },
+        None => { return Err("No task " + text) }
+    }
+
+fn remove(tasks: List<Task>, text: Text) -> Result<List<Task>, Text>:
+    i = position(tasks, text)?
+    return Ok(tasks.slice(0, i) + tasks.slice(i + 1, len(tasks)))
+
+fn update(tasks: List<Task>, command: Text, text: Text) -> Result<List<Task>, Text>:
+    if command == "add":
+        if trim(text) == "":
+            return Err("Give the task a title")
+        return Ok(tasks.append(Task(title: replace(text, "\n", " "), finished: false)))
+    if command == "done":
+        return finish(tasks, text)
+    if command == "remove":
+        return remove(tasks, text)
+    if command == "list":
+        return Ok(tasks)
+    return Err("Use add, done, remove or list")
+
+path = "todo.txt"
+command = arg(0, "list")
+var tasks: List<Task> = []
+match read_file(path) {
+    Ok(text) => { tasks = read_tasks(text) },
+    Err(_) => {}
+}
+match update(tasks, command, arg(1)) {
+    Ok(changed) => {
+        if command != "list":
+            match write_file(path, save(changed)) {
+                Ok(_) => {},
+                Err(problem) => { print problem }
+            }
+        if len(changed) == 0:
+            print "Nothing to do"
+        for row in numbered(changed):
+            print row
+    },
+    Err(problem) => { print problem }
+}
+
+test "saved tasks can be read back":
+    tasks = [Task(title: "Buy tea", finished: true), Task(title: "Écrire", finished: false)]
+    assert read_tasks(save(tasks)) == tasks
+
+test "finish and remove":
+    assert update(read_tasks("[ ] a\n[ ] b\n"), "done", "2") == Ok(read_tasks("[ ] a\n[x] b"))
+    assert update(read_tasks("[ ] a\n[ ] b\n[ ] c"), "remove", "2") == Ok(read_tasks("[ ] a\n[ ] c"))
+
+test "a missing task is reported":
+    assert update(read_tasks("[ ] a"), "done", "7") == Err("No task 7")
+    assert update([], "remove", "x") == Err("No task x")

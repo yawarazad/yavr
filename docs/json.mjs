@@ -1,6 +1,6 @@
-import { textOperation } from "./standard.mjs?v=alpha16";
-import { decimalOperation } from "./decimal.mjs?v=alpha16";
-import { floatOperation } from "./float.mjs?v=alpha16";
+import { textOperation } from "./standard.mjs?v=alpha17";
+import { decimalOperation } from "./decimal.mjs?v=alpha17";
+import { floatOperation } from "./float.mjs?v=alpha17";
 
 // Compact, validated tokens are the representation. Keep every number digit,
 // escape and member in order. Decode a scalar only on an explicit projection.
@@ -161,9 +161,9 @@ function scan(text, child) {
   return parts.join("");
 }
 
-export function jsonOperation(name, a, fail, loc) {
+export function jsonOperation(name, a, fail, loc, limit = 50000) {
   const checkSize = (n) => {
-    if (n > 50000) fail("Text limit exceeded", loc, "R002");
+    if (n > limit) fail("Text limit exceeded", loc, "R002");
   };
   function quote(text) {
     // A host can supply a lone surrogate through an argument or editor.

@@ -194,8 +194,9 @@ for (const [name, source, code] of [
 ])
   test(name, (t) => {
     assert.throws(() => execute(source), { code });
-    if (code === "R003" || name === "oversized output")
-      assert.equal(native(t, { source }).status, 3);
+    if (code === "R003") assert.equal(native(t, { source }).status, 3);
+    if (name === "oversized output")
+      assert.equal(native(t, { source }).stdout.length, 60001);
   });
 test("all standard signatures are enforced", () => {
   for (const [name] of textFunctions)

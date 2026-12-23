@@ -1,0 +1,104 @@
+# Total a CSV file by region.
+#   yavr sales.yavr sales.csv
+# Without a file name it reports on the sample below.
+record Sale { region: Text, amount: Decimal }
+record Region { name: Text, total: Decimal, count: Int }
+enum Problem { Columns(Int), Amount(Int, Text) }
+
+# Split one line. Quoted fields may contain commas and doubled quotes.
+fn fields(line: Text) -> List<Text>:
+    var out: List<Text> = []
+    field = ""
+    quoted = false
+    after_quote = false
+    for c in chars(line):
+        if c == "\"":
+            if after_quote:
+                field += c
+            after_quote = quoted and not after_quote
+            quoted = not quoted
+            continue
+        after_quote = false
+        if c == "," and not quoted:
+            out = out.append(field)
+            field = ""
+        else:
+            field += c
+    return out.append(field)
+
+fn read_sale(line: Text, number: Int) -> Result<Sale, Problem>:
+    row = fields(line)
+    if len(row) < 2:
+        return Err(Problem.Columns(number))
+    text = row.get(1, "")
+    match parse_decimal(trim(text)) {
+        Some(amount) => { return Ok(Sale(region: row.get(0, ""), amount: amount)) },
+        None => { return Err(Problem.Amount(number, text)) }
+    }
+
+fn read_sales(text: Text) -> Result<List<Sale>, Problem>:
+    var sales: List<Sale> = []
+    number = 0
+    for line in split(replace(text, "\r\n", "\n"), "\n"):
+        number += 1
+        if number > 1 and line != "":
+            sales = sales.append(read_sale(line, number)?)
+    return Ok(sales)
+
+fn by_region(sales: List<Sale>) -> List<Region>:
+    var regions: Map<Text, Region> = {}
+    for sale in sales:
+        old = regions.get(sale.region, Region(name: sale.region, total: 0.0, count: 0))
+        regions = regions.set(sale.region, Region(name: old.name, total: old.total + sale.amount, count: old.count + 1))
+    var out: List<Region> = []
+    for name in regions:
+        match regions.get(name) {
+            Some(region) => { out = out.append(region) },
+            None => {}
+        }
+    return sort_by(out, fn(r) = -r.total)
+
+fn pad(text: Text, width: Int) -> Text:
+    out = text
+    while len(out) < width:
+        out += " "
+    return out
+
+fn explain(problem: Problem) -> Text:
+    match problem {
+        Problem.Columns(line) => { return "Line " + str(line) + " needs a region and an amount" },
+        Problem.Amount(line, text) => { return "Line " + str(line) + " has the amount " + text }
+    }
+
+text = "region,amount\nNorth,120.50\n\"Goa, coast\",75.25\nNorth,30.25\nEast,75.30\n"
+if arg(0) != "":
+    match read_file(arg(0)) {
+        Ok(contents) => { text = contents },
+        Err(problem) => {
+            print problem
+            text = ""
+        }
+    }
+match read_sales(text) {
+    Ok(sales) => {
+        for region in by_region(sales):
+            print pad(region.name, 12), format_decimal(region.total, 2), "in", region.count
+    },
+    Err(problem) => { print explain(problem) }
+}
+
+test "quoted fields":
+    assert fields("\"a, \"\"b\"\"\",2") == ["a, \"b\"", "2"]
+    assert fields("") == [""]
+
+test "largest region first":
+    match read_sales("h\nA,1\nB,5\nA,2.5") {
+        Ok(sales) => {
+            assert by_region(sales) == [Region(name: "B", total: 5.0, count: 1), Region(name: "A", total: 3.5, count: 2)]
+        },
+        Err(_) => { assert false }
+    }
+
+test "the first bad line is reported":
+    assert read_sales("h\nA,1\nB,x\nC") == Err(Problem.Amount(3, "x"))
+    assert read_sales("h\nA") == Err(Problem.Columns(2))

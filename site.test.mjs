@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { examples } from "./docs/examples.mjs";
 import { execute } from "./docs/yavr.mjs";
 
@@ -80,6 +81,11 @@ test("playground uses the CLI examples verbatim and they run in their default mo
     receipt: "Tea 50\nToast 30\nTotal 80",
     readings: "Ok(Total 42)\nErr(InvalidLine(number: 2, text: skip))",
     measurements: '{"count":3,"total":21.75}',
+    calculator:
+      "2 * (3 + 4) = 14.0\n-1.5 - -2 = 0.5\n10 / 4 / 5 = 0.5\n7 / (2 - 2) -> Division by zero\n2 * (3 -> Missing )\n2 $ 3 -> Unexpected $",
+    logs: "4 requests, 1 lines skipped\n  2 /tea\n  1 /\n  1 /cake\n1 server errors\n1 slower than 500 ms\n95% within 900 ms",
+    adventure:
+      "A cold hall. Stairs lead up and down.\nA dusty attic. There is a lamp.\nYou take the lamp.\nA cold hall. Stairs lead up and down.\nThe lamp shows a door. You are out!",
     first: "Some(42)\nSome(tea)\nSome(Book(title: Dune))\nNone",
     measure: "Diagonal 1.442 m",
     prices: "Service 1.01\nEach 5.53",
@@ -112,7 +118,9 @@ test("playground uses the CLI examples verbatim and they run in their default mo
               ? "commands/repeat"
               : ["split", "signal"].includes(name)
                 ? "portable/" + name
-                : name) +
+                : ["calculator", "logs", "adventure"].includes(name)
+                  ? "programs/" + name
+                  : name) +
           ".yavr",
         "utf8",
       ).trimEnd(),
@@ -202,6 +210,14 @@ test("the language takes priority and the testing tool remains available", () =>
   assert.equal(execute(snippet), "a-walk-by-the-sea\n");
   assert.match(execute(snippet, "test"), /^PASS/);
 });
+test("versions, playground sources and the built-in reference are up to date", () => {
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    ["toolchain/release.mjs", "--check"],
+    { encoding: "utf8" },
+  );
+  assert.equal(status, 0, stderr);
+});
 test("the benchmark page shows the processor and measured compiler version", () => {
   const { languages, cpu } = JSON.parse(read("alpha6.json"));
   const sheet = pages.get("benchmarks.html");
@@ -244,10 +260,15 @@ test("current specification examples execute or pass their named tests", () => {
       "Service 1.01\nEach 5.53",
       "Diagonal 1.442 m",
       "Some(42)\nSome(tea)\nSome(Book(title: Dune))\nNone",
+      "[0, 1, 4] [1, 4] Some(4) None 0\n[jam, tea] [tea, jam]",
+      "Shape.Rect(2, 3) 6\nShape.Point 0",
+      "[12, 30] 11",
       "12",
       "lake",
       "Ok(42) Err(bad)",
       '{"samples":[2,3],"ok":true}',
+      "Starting a new list",
+      "HTTP is unavailable here",
       "Ada",
     ],
   );

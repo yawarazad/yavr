@@ -16,6 +16,7 @@
 #include <process.h>
 #include <windows.h>
 #else
+#include <pthread.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -161,7 +162,83 @@ static void compile(const string &code, const fs::path &output, bool library) {
     fs::copy_file(target,output);
 }
 
-enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets };
+enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
+              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch };
+#include "http.h"
+static JSValue pairs(JSContext *ctx,const y_pair *items,size_t count) {
+    JSValue list=JS_NewArray(ctx);
+    for (size_t i=0;i<count;i++) {
+        JSValue pair=JS_NewArray(ctx);
+        JS_SetPropertyUint32(ctx,pair,0,js(ctx,items[i].name));
+        JS_SetPropertyUint32(ctx,pair,1,js(ctx,items[i].value));
+        JS_SetPropertyUint32(ctx,list,(uint32_t)i,pair);
+    }
+    return list;
+}
+static JSValue http(JSContext *ctx,JSValueConst,int,JSValueConst *args,int action) {
+    auto arg=[&](int k){return utf8(ctx,args[k]);};
+    // Out-of-range numbers become 0, which both functions refuse.
+    auto small=[&]{double x=0;JS_ToFloat64(ctx,&x,args[0]);return x>0&&x<65536?int64_t(x):0;};
+    if (action==HttpReply) {
+        const char *problem=http_reply(small(),arg(1).c_str(),arg(2).c_str());
+        return problem?js(ctx,problem):JS_NULL;
+    }
+    JSValue out=JS_NewObject(ctx);
+    auto set=[&](JSValue to,const char *name,JSValue value){JS_SetPropertyStr(ctx,to,name,value);};
+    if (action==HttpNext) {
+        y_request in;
+        if (const char *problem=http_next(small(),&in)) {set(out,"problem",js(ctx,problem));return out;}
+        JSValue request=JS_NewObject(ctx);
+        set(request,"method",js(ctx,in.method));
+        set(request,"path",js(ctx,in.path));
+        set(request,"query",pairs(ctx,in.query,in.queries));
+        set(request,"headers",pairs(ctx,in.headers,in.header_count));
+        set(request,"body",js(ctx,in.body));
+        set(out,"request",request);
+        http_request_free(&in);
+        return out;
+    }
+    // Keep the texts alive while C reads them.
+    std::vector<string> texts;
+    JSValue length=JS_GetPropertyStr(ctx,args[2],"length");
+    int32_t count=0;
+    JS_ToInt32(ctx,&count,length);
+    for (int32_t i=0;i<count;i++) {
+        JSValue pair=JS_GetPropertyUint32(ctx,args[2],i);
+        for (int side=0;side<2;side++) {
+            JSValue item=JS_GetPropertyUint32(ctx,pair,side);
+            texts.push_back(utf8(ctx,item));
+            JS_FreeValue(ctx,item);
+        }
+        JS_FreeValue(ctx,pair);
+    }
+    std::vector<y_pair> headers;
+    for (size_t i=0;i<texts.size();i+=2) headers.push_back({texts[i].data(),texts[i+1].data()});
+    const string method=JS_IsNull(args[0])?"":arg(0),url=arg(1),body=arg(3);
+    y_response reply;
+    const char *problem=http_fetch(JS_IsNull(args[0])?nullptr:method.c_str(),url.c_str(),
+                                   headers.data(),headers.size(),body.c_str(),&reply);
+    if (problem) {set(out,"problem",js(ctx,problem));return out;}
+    set(out,"status",JS_NewInt64(ctx,reply.status));
+    set(out,"type",js(ctx,reply.type));
+    set(out,"body",js(ctx,reply.body));
+    free(reply.type);free(reply.body);
+    return out;
+}
+static bool validText(const string &s) {
+    for (size_t i=0;i<s.size();) {
+        auto at=[&](size_t k){return (unsigned char)s[i+k];};
+        unsigned char c=at(0);
+        if (!c) return false;
+        if (c<128) {i++;continue;}
+        size_t width=c<194||c>244?0:c<224?2:c<240?3:4;
+        if (!width || s.size()-i<width) return false;
+        if ((c==224&&at(1)<160)||(c==237&&at(1)>=160)||(c==240&&at(1)<144)||(c==244&&at(1)>=144)) return false;
+        for (size_t k=1;k<width;k++) if ((at(k)&192)!=128) return false;
+        i+=width;
+    }
+    return true;
+}
 static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int action) {
     try {
         auto arg=[&](int k){return utf8(ctx,args[k]);};
@@ -205,13 +282,43 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             compile(arg(0),fs::u8path(arg(1)),JS_ToBool(ctx,args[2]));
             return JS_UNDEFINED;
         }
+        if (action==Write || action==Warn) {
+            auto &out=action==Write?std::cout:std::cerr;
+            out<<arg(0);
+            out.flush();
+            return JS_UNDEFINED;
+        }
+        if (action==ReadLine) {
+            string line;
+            if (!std::getline(std::cin,line)) return JS_UNDEFINED;
+            return js(ctx,line);
+        }
+        // Undefined means unreadable and null means not UTF-8 text.
+        if (action==ReadText) {
+            const auto name=fs::u8path(arg(0));
+            std::error_code ec;
+            if (fs::is_directory(name,ec)) return JS_UNDEFINED;
+            std::ifstream file(name,std::ios::binary);
+            string data((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
+            if (!file) return JS_UNDEFINED;
+            return validText(data)?js(ctx,data):JS_NULL;
+        }
+        if (action==WriteText) {
+            std::ofstream file(fs::u8path(arg(0)),std::ios::binary|std::ios::trunc);
+            file<<arg(1);
+            file.close();
+            return JS_NewBool(ctx,bool(file));
+        }
         if (action==Stdin) {
+            // A limit of 0 reads everything.
             int32_t limit;
             JS_ToInt32(ctx,&limit,args[0]);
-            string data(limit+1,'\0');
-            std::cin.read(data.data(),limit+1);
-            if (std::cin.gcount()>limit) return JS_NULL;
-            data.resize(std::cin.gcount());
+            string data;
+            char chunk[65536];
+            while (std::cin.read(chunk,sizeof(chunk)) || std::cin.gcount()) {
+                data.append(chunk,std::cin.gcount());
+                if (limit && data.size()>size_t(limit)) return JS_NULL;
+            }
             if (std::cin.bad()) throw runtime_error("Cannot read stdin");
             return js(ctx,data);
         }
@@ -249,19 +356,20 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
         return JS_ThrowInternalError(ctx,"%s",e.what());
     }
 }
+// Deep calls in a program become deep calls here. Pages are used on demand.
+static const size_t stackSize=sizeof(void*)>4?size_t(512)<<20:size_t(64)<<20;
 #ifdef _WIN32
-int wmain(int argc, wchar_t **argv) {
-    SetConsoleOutputCP(CP_UTF8);
-    for (auto stream:{stdin,stdout,stderr}) _setmode(_fileno(stream),_O_BINARY);
+static int start(int argc, wchar_t **argv) {
     const bool windows=true;
+    const size_t usable=3*1024*1024;
 #else
-int main(int argc,char **argv) {
+static int start(int argc,char **argv) {
     const bool windows=false;
+    const size_t usable=stackSize-stackSize/8;
 #endif
     JSRuntime *rt=JS_NewRuntime();
     if (!rt) return 2;
-    JS_SetMemoryLimit(rt,192*1024*1024);
-    JS_SetMaxStackSize(rt,3*1024*1024);
+    JS_SetMaxStackSize(rt,usable);
     JSContext *ctx=JS_NewContext(rt);
     if (!ctx) {JS_FreeRuntime(rt);return 2;}
     JSValue global=JS_GetGlobalObject(ctx), args=JS_NewArray(ctx), api=JS_NewObject(ctx);
@@ -283,6 +391,19 @@ int main(int argc,char **argv) {
     fn("bytes",2,Bytes);
     fn("finish",2,Finish);
     fn("encode",1,Encode);
+    fn("readLine",0,ReadLine);
+    fn("readText",1,ReadText);
+    fn("writeText",2,WriteText);
+    fn("write",1,Write);
+    fn("warn",1,Warn);
+    JSValue net=JS_NewObject(ctx);
+    auto netFn=[&](const char *name,int n,Action action){
+        JS_SetPropertyStr(ctx,net,name,JS_NewCFunctionMagic(ctx,http,name,n,JS_CFUNC_generic_magic,action));
+    };
+    netFn("next",1,HttpNext);
+    netFn("reply",3,HttpReply);
+    netFn("fetch",4,HttpFetch);
+    JS_SetPropertyStr(ctx,api,"http",net);
     JS_SetPropertyStr(ctx,api,"windows",JS_NewBool(ctx,windows));
     JS_SetPropertyStr(ctx,api,"cc",js(ctx,compiler()));
     JS_SetPropertyStr(ctx,api,"platform",js(ctx,platform_name));
@@ -305,3 +426,35 @@ int main(int argc,char **argv) {
     JS_FreeRuntime(rt);
     return result;
 }
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv) {
+    SetConsoleOutputCP(CP_UTF8);
+    for (auto stream:{stdin,stdout,stderr}) _setmode(_fileno(stream),_O_BINARY);
+    return start(argc,argv);
+}
+#else
+struct Command { int argc; char **argv; };
+int main(int argc,char **argv) {
+    Command command{argc,argv};
+    pthread_attr_t attr;
+    pthread_t thread;
+    auto run=[](void *data)->void* {
+        auto *c=static_cast<Command*>(data);
+        start(c->argc,c->argv);
+        return nullptr;
+    };
+    if (pthread_attr_init(&attr) || pthread_attr_setstacksize(&attr,stackSize) ||
+        pthread_create(&thread,&attr,run,&command)) {
+        std::cerr<<"YAVR: Cannot reserve a stack\n";
+        return 2;
+    }
+    // Deliver Ctrl+C to the working thread so that it interrupts its waits.
+    sigset_t interrupts;
+    sigemptyset(&interrupts);
+    sigaddset(&interrupts,SIGINT);
+    sigaddset(&interrupts,SIGTERM);
+    pthread_sigmask(SIG_BLOCK,&interrupts,nullptr);
+    pthread_join(thread,nullptr);
+    return result;
+}
+#endif

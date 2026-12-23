@@ -1,0 +1,65 @@
+# Use the notes service from the command line.
+#   ./yavr client.yavr add "Buy tea"
+#   ./yavr client.yavr find tea
+#   ./yavr client.yavr remove 1
+from notes import read_notes
+
+fn message(body: Text) -> Text:
+    match parse_json(body) {
+        Ok(data) => {
+            match json_fields(data) {
+                Some(fields) => {
+                    match json_as_text(fields.get("error", json_null())) {
+                        Some(text) => { return text },
+                        None => { return body }
+                    }
+                },
+                None => { return body }
+            }
+        },
+        Err(_) => { return body }
+    }
+
+fn show(reply: Result<HttpResponse, Text>) -> Text:
+    match reply {
+        Ok(response) => {
+            if response.status == 201:
+                return "Added"
+            if response.status != 200:
+                return message(response.body)
+            match read_notes(response.body) {
+                Ok(notes) => {
+                    var lines: List<Text> = []
+                    for note in notes.items:
+                        lines = lines.append(str(note.id) + ". " + note.text)
+                    if lines == []:
+                        return "No notes"
+                    return join(lines, "\n")
+                },
+                Err(problem) => { return problem }
+            }
+        },
+        Err(problem) => { return problem }
+    }
+
+command = arg(0, "list")
+value = arg(1, "")
+base = arg(2, "http://127.0.0.1:8080") + "/notes"
+
+if command == "list":
+    print show(http_get(base))
+else if command == "find":
+    print show(http_get(base + "?find=" + url_encode(value)))
+else if command == "add":
+    print show(http_send("POST", base, {}, value))
+else if command == "remove":
+    print show(http_send("DELETE", base + "/" + url_encode(value), {}, ""))
+else:
+    print "Use list, find, add or remove"
+
+test "answers become readable lines":
+    ok = HttpResponse(status: 200, type: "application/json", body: "[{\"id\":2,\"text\":\"Tea\"}]")
+    assert show(Ok(ok)) == "2. Tea"
+    missing = HttpResponse(status: 404, type: "application/json", body: "{\"error\":\"No note 9\"}")
+    assert show(Ok(missing)) == "No note 9"
+    assert show(Err("Cannot reach it")) == "Cannot reach it"

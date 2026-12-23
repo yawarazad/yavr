@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha17" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha16" />
+    <link rel="stylesheet" href="style.css?v=alpha17" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -138,12 +138,12 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#records">Records</a
+          <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#sorting">Sorting</a><a href="#records">Records</a
           ><a href="#maps">Maps</a><a href="#json">JSON</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
-          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#tests">Tests</a><a href="#local">Run locally</a
+          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#function-values">Functions as values</a><a href="#enums">Enums with values</a><a href="#files">Files and input</a><a href="#http">Web services</a><a href="#tests">Tests</a><a href="#local">Run locally</a
           ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
-          ><a href="#preview">Current limits</a><a href="#help">Contribute</a>
+          ><a href="#builtins">Built-in reference</a><a href="#preview">Current limits</a><a href="#help">Contribute</a>
           <hr />
           <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
           ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
@@ -250,6 +250,35 @@ print &quot;Total&quot;, sum(prices)</code></pre>
             changing a price or adding a fourth one.
           </p>
           <a href="playground.html#cart">Run the cart example →</a>
+          <p>
+            Lists are values. An update returns a new list, so assign the result.
+            Earlier copies keep their contents.
+          </p>
+          <pre><code>var squares: List&lt;Int&gt; = []
+for n in range(5):
+    squares = squares.append(n * n)
+
+print squares, squares.slice(1, 3), squares.set(0, 7)
+print squares.get(2), squares.get(9), squares.get(9, 0)
+print squares + [25]</code></pre>
+          <p>
+            The second line prints <code>Some(4) None 0</code>. A position may not exist, so
+            <code>get</code> returns an <a href="match.html">Option</a>. Give it a second value to
+            use instead and you get a plain integer. Maps accept the same fallback, which makes
+            counting short: <code>counts = counts.set(word, counts.get(word, 0) + 1)</code>.
+          </p>
+          <h2 id="sorting">Put items in order</h2>
+          <pre><code>record Book { title: Text, pages: Int }
+books = [Book(title: "Dune", pages: 412), Book(title: "Emma", pages: 320)]
+
+print sort(["tea", "cake", "jam"])
+for book in sort_by(books, fn(b) = b.pages):
+    print book.title</code></pre>
+          <p>
+            <code>sort</code> orders numbers and text. <code>sort_by</code> takes a function that
+            gives each item a key. Items with equal keys stay in their original order.
+            Use a negative number as the key to put the largest first.
+          </p>
           <h2 id="records">Group values in a record</h2>
           <p>
             A price alone tells you little about a purchase. Give each item a name, a unit price
@@ -438,6 +467,99 @@ None</pre>
           </p>
           <p><a href="playground.html#first">Try the example →</a> ·
             <a href="playground.html?mode=inspect-json#first">Inspect the signature →</a></p>
+          <h2 id="function-values">Pass a function to a function</h2>
+          <p>
+            A filter should not care what it keeps. Take the rule as a parameter and let the caller
+            supply it by name or as a short function.
+          </p>
+          <pre><code>fn filter&lt;T&gt;(items: List&lt;T&gt;, keep: fn(T) -&gt; Bool) -&gt; List&lt;T&gt;:
+    var out: List&lt;T&gt; = []
+    for item in items:
+        if keep(item):
+            out = out.append(item)
+    return out
+
+limit = 10
+print filter([4, 12, 30], fn(n) = n &gt; limit)</code></pre>
+          <p>
+            This prints <code>[12, 30]</code>. A short function is one expression. It copies the values
+            it uses, such as <code>limit</code>, at the moment you create it. Function values can be
+            passed, named and returned. They cannot print or be stored in a list or record.
+          </p>
+          <h2 id="enums">Describe data that comes in several shapes</h2>
+          <p>
+            The cases of an enum can carry values, including more of the same enum.
+            That is enough to describe a formula, a menu or a tree.
+          </p>
+          <pre><code>enum Expr { Number(Int), Add(Expr, Expr), Negate(Expr) }
+
+fn value(e: Expr) -&gt; Int:
+    match e {
+        Expr.Number(n) =&gt; { return n },
+        Expr.Add(a, b) =&gt; { return value(a) + value(b) },
+        Expr.Negate(inner) =&gt; { return -value(inner) }
+    }
+
+print value(Expr.Add(Expr.Number(5), Expr.Negate(Expr.Number(2))))</code></pre>
+          <p>
+            This prints <code>3</code>. If you add a case and forget to handle it, the checker names it.
+            Write <code>_</code> in place of a value you don’t need, or <code>_ =&gt; { ... }</code> as the
+            last arm to cover every remaining case. The
+            <a href="playground.html#calculator">calculator</a> parses text into a tree like this one.
+          </p>
+          <h2 id="files">Read and write files</h2>
+          <pre><code>match read_file("todo.txt") {
+    Ok(text) =&gt; { print len(split(text, "\n")), "lines" },
+    Err(problem) =&gt; { print problem }
+}</code></pre>
+          <p>
+            Reading and writing can fail, so both return a <code>Result</code>. A missing file prints
+            <code>Cannot read todo.txt</code>. <code>write_file(path, text)</code> replaces the whole file.
+            <code>read_line()</code> waits for one line of input and returns <code>None</code> at the end.
+          </p>
+          <p>
+            Only the entry script can use files, input and arguments. Pass the text to your functions
+            and you can test them without touching the disk. Files are unavailable in the browser.
+            The <a href="https://github.com/yawarazad/yavr/blob/main/examples/programs/todo.yavr">to-do list</a>
+            shows a complete program.
+          </p>
+          <h2 id="http">Run a web service</h2>
+          <p>
+            Ask for the next request, then answer it. Put the decision in an ordinary function
+            and you can test it without a network.
+          </p>
+          <pre><code>fn page(request: HttpRequest) -&gt; Text = &quot;Hello, &quot; + request.query.get(&quot;name&quot;, &quot;world&quot;)
+
+running = true
+while running:
+    match next_request(8080) {
+        Ok(request) =&gt; { respond(200, &quot;text/plain&quot;, page(request)) },
+        Err(problem) =&gt; {
+            print problem
+            running = false
+        }
+    }</code></pre>
+          <p>
+            Save it as <code>hello.yavr</code>, run it and open
+            <code>http://127.0.0.1:8080/?name=Ada</code>. You’ll see <code>Hello, Ada</code>.
+            Press Ctrl+C to stop. A request also has a <code>method</code>, <code>path</code>,
+            <code>headers</code> and <code>body</code>.
+          </p>
+          <p>
+            Only your own computer can connect. To serve others, put a web server such as nginx or
+            Caddy in front of it. Malformed and oversized requests are refused before your program sees them.
+          </p>
+          <p>Call another service from a second program. This needs curl.</p>
+          <pre><code>match http_get(&quot;http://127.0.0.1:8080/?name=&quot; + url_encode(&quot;Ada &amp; Lin&quot;)) {
+    Ok(response) =&gt; { print response.status, response.body },
+    Err(problem) =&gt; { print problem }
+}</code></pre>
+          <p>
+            Use <code>http_send(method, url, headers, body)</code> to send data. The
+            <a href="https://github.com/yawarazad/yavr/tree/main/examples/service">notes service</a> is a
+            complete example. It saves notes to a file and comes with a command-line client.
+            Read the <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#73-http">HTTP rules and limits</a>.
+          </p>
           <h2 id="tests">Keep an example as a test</h2>
           <p>
             A gallery can show ten images per page. The first ten images fit on one page. The next image
@@ -510,7 +632,7 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
           </p>
           <p>
             Choose a function that takes one integer, returns an integer, boolean or text, and has no console
-            output. Each version gets 50,000 steps across at most 1,001 consecutive inputs.
+            output. Choose at most 1,001 consecutive inputs. On the website, each version gets 50,000 steps in total.
           </p>
           <h2 id="types">Add types when useful</h2>
           <p>
@@ -543,18 +665,106 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
             console access, <code>E106</code> to a return path and <code>E107</code> to imports. Test failures
             exit with 1, rejected programs with 2 and runtime faults with 3.
           </p>
+          <p>
+            A misspelled assignment creates a new variable. The checker warns when nothing reads it:
+            <code>W001 Unused variable totl. Did you mean total?</code> Warnings go to standard error and
+            never stop a program. Start a name with an underscore to silence one.
+          </p>
+          <h2 id="builtins">Built-in reference</h2>
+          <p>
+            <code>T</code> stands for any element type. Read the
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#7-built-in-operations">specification</a>
+            for rounding, ranges and errors.
+          </p>
+<!-- built-ins -->
+          <h3>Everywhere</h3>
+          <pre><code>len(Text or List&lt;T&gt; or Map&lt;Text,T&gt;) -&gt; Int
+sum(List&lt;N&gt;) -&gt; N, where N is Int, Decimal or Float
+str(Int or Decimal or Float or Bool or Text) -&gt; Text
+int(Text) -&gt; Int</code></pre>
+          <h3>Text</h3>
+          <pre><code>trim(Text) -&gt; Text
+upper(Text) -&gt; Text
+lower(Text) -&gt; Text
+words(Text) -&gt; List&lt;Text&gt;
+split(Text, Text) -&gt; List&lt;Text&gt;
+join(List&lt;Text&gt;, Text) -&gt; Text
+replace(Text, Text, Text) -&gt; Text
+contains(Text, Text) -&gt; Bool
+starts_with(Text, Text) -&gt; Bool
+ends_with(Text, Text) -&gt; Bool
+parse_int(Text) -&gt; Option&lt;Int&gt;
+chars(Text) -&gt; List&lt;Text&gt;
+url_encode(Text) -&gt; Text</code></pre>
+          <h3>Collections</h3>
+          <pre><code>sort(List&lt;T&gt;) -&gt; List&lt;T&gt;
+sort_by(List&lt;T&gt;, fn(T) -&gt; K) -&gt; List&lt;T&gt;
+keys(Map&lt;Text,T&gt;) -&gt; List&lt;Text&gt;</code></pre>
+          <h3>Decimal</h3>
+          <pre><code>decimal(Int) -&gt; Decimal
+parse_decimal(Text) -&gt; Option&lt;Decimal&gt;
+round(Decimal, Int) -&gt; Decimal
+format_decimal(Decimal, Int) -&gt; Text</code></pre>
+          <h3>Float</h3>
+          <pre><code>float(Int or Decimal) -&gt; Float
+parse_float(Text) -&gt; Option&lt;Float&gt;
+format_float(Float, Int) -&gt; Text
+sqrt(Float) -&gt; Float
+trunc(Float) -&gt; Int</code></pre>
+          <h3>JSON</h3>
+          <pre><code>parse_json(Text) -&gt; Result&lt;Json,JsonError&gt;
+format_json(Json) -&gt; Text
+json_kind(Json) -&gt; Text
+json_items(Json) -&gt; Option&lt;List&lt;Json&gt;&gt;
+json_fields(Json) -&gt; Option&lt;Map&lt;Text,Json&gt;&gt;
+json_as_text(Json) -&gt; Option&lt;Text&gt;
+json_as_bool(Json) -&gt; Option&lt;Bool&gt;
+json_as_int(Json) -&gt; Option&lt;Int&gt;
+json_as_decimal(Json) -&gt; Option&lt;Decimal&gt;
+json_as_float(Json) -&gt; Option&lt;Float&gt;
+json_null() -&gt; Json
+json_boolean(Bool) -&gt; Json
+json_number(Int or Decimal or Float) -&gt; Json
+json_string(Text) -&gt; Json
+json_array(List&lt;Json&gt;) -&gt; Json
+json_object(Map&lt;Text,Json&gt;) -&gt; Json</code></pre>
+          <h3>Entry script only</h3>
+          <pre><code>args() -&gt; List&lt;Text&gt;
+arg(Int, Text) -&gt; Text
+lines() -&gt; List&lt;Text&gt;
+read_line() -&gt; Option&lt;Text&gt;
+read_file(Text) -&gt; Result&lt;Text,Text&gt;
+write_file(Text, Text) -&gt; Result&lt;Unit,Text&gt;
+http_get(Text) -&gt; Result&lt;HttpResponse,Text&gt;
+http_send(Text, Text, Map&lt;Text,Text&gt;, Text) -&gt; Result&lt;HttpResponse,Text&gt;
+next_request(Int) -&gt; Result&lt;HttpRequest,Text&gt;
+respond(Int, Text, Text) -&gt; Unit</code></pre>
+          <h3>Methods</h3>
+          <pre><code>list.get(Int) -&gt; Option&lt;T&gt;
+list.get(Int, T) -&gt; T
+list.set(Int, T) -&gt; List&lt;T&gt;
+list.append(T) -&gt; List&lt;T&gt;
+list.slice(Int, Int) -&gt; List&lt;T&gt;
+map.get(Text) -&gt; Option&lt;T&gt;
+map.get(Text, T) -&gt; T
+map.set(Text, T) -&gt; Map&lt;Text,T&gt;
+map.remove(Text) -&gt; Map&lt;Text,T&gt;
+text.slice(Int, Int) -&gt; Text</code></pre>
+<!-- /built-ins -->
           <h2 id="preview">Current limits</h2>
           <p>
             YAVR is an alpha for trusted programs. Integers are signed 64-bit values. Integer division
             truncates toward zero. Text length counts Unicode code points. Lists have a single element type.
-            You can <a href="projects.html">import local modules and read standard input</a>. General file
-            access and networking are still in development.
+            You can <a href="projects.html">import local modules</a> and <a href="#files">read files</a>.
+            <a href="#http">HTTP</a> works in the command line and native programs on Linux.
           </p>
           <p>
-            Source files are limited to 50,000 UTF-16 code units. The interpreter allows 50,000 steps and
-            20,000 output units per run. Both backends limit call depth to 100 and joined strings to 50,000
-            units. Native programs <a href="verification.html#memory">reclaim unused storage</a>
-            automatically and have no interpreter step or output cap. Keeping more live data can
+            Source files are limited to 50,000 UTF-16 code units. The browser playground stops a program
+            after 50,000 steps, 100 nested calls, 20,000 output units or 50,000 units of joined text, so
+            that a page always responds. The command line and native programs have none of these limits.
+            The command line allows 10,000 nested calls. Native programs use the available stack.
+            Native programs <a href="verification.html#memory">reclaim unused storage</a>
+            automatically. Keeping more live data can
             exhaust system memory.
           </p>
           <p>
@@ -594,6 +804,6 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha16"></script>
+    <script src="ui.js?v=alpha17"></script>
   </body>
 </html>

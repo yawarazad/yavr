@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha16";
-import { builtins } from "./standard.mjs?v=alpha16";
-import { examples } from "./examples.mjs?v=alpha16";
+import { execute, prepare } from "./yavr.mjs?v=alpha17";
+import { builtins } from "./standard.mjs?v=alpha17";
+import { examples } from "./examples.mjs?v=alpha17";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -42,6 +42,9 @@ function paint() {
                       "main",
                       "get",
                       "set",
+                      "append",
+                      "slice",
+                      "remove",
                       "range",
                       "sum",
                       "len",
@@ -134,7 +137,19 @@ function runCode() {
       modes.value === "inspect-json"
         ? JSON.stringify(prepare(request).inspect(), null, 2)
         : execute(request, modes.value);
-    show(output.trimEnd() || "Finished.", "pass");
+    const notes =
+      modes.value === "inspect-json"
+        ? []
+        : prepare(request).warnings.map(
+            (w) =>
+              `Warning · ${files.size > 1 && w.file ? w.file + " · " : ""}line ${w.line} · ${w.message}`,
+          );
+    show(
+      [output.trimEnd() || "Finished.", notes.join("\n")]
+        .filter(Boolean)
+        .join("\n\n"),
+      "pass",
+    );
   } catch (e) {
     if (e.file && files.has(e.file) && e.file !== project.active)
       setActive(e.file);
@@ -243,7 +258,7 @@ if (lab)
     delete modules[entry];
     const source = files.get(entry);
     try {
-      const { emitWasm } = await import("./wasm.mjs?v=alpha16");
+      const { emitWasm } = await import("./wasm.mjs?v=alpha17");
       const bytes = emitWasm({ source, file: entry, modules });
       if (!WebAssembly.validate(bytes))
         throw Error("This browser could not validate the module.");
@@ -273,7 +288,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha16")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha17")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);

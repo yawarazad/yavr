@@ -12,6 +12,8 @@ export const textFunctions = new Map([
   ["starts_with", [["Text", "Text"], "Bool"]],
   ["ends_with", [["Text", "Text"], "Bool"]],
   ["parse_int", [["Text"], "Option<Int>"]],
+  ["chars", [["Text"], "List<Text>"]],
+  ["url_encode", [["Text"], "Text"]],
 ]);
 
 export const decimalFunctions = new Map([
@@ -46,7 +48,78 @@ export const jsonFunctions = new Map([
   ["json_array", [["List<Json>"], "Json"]],
   ["json_object", [["Map<Text,Json>"], "Json"]],
 ]);
+// Only the entry script can reach the outside world. Pass values to helpers.
+export const hostFunctions = new Map([
+  ["read_line", [[], "Option<Text>"]],
+  ["read_file", [["Text"], "Result<Text,Text>"]],
+  ["write_file", [["Text", "Text"], "Result<Unit,Text>"]],
+  ["http_get", [["Text"], "Result<HttpResponse,Text>"]],
+  [
+    "http_send",
+    [["Text", "Text", "Map<Text,Text>", "Text"], "Result<HttpResponse,Text>"],
+  ],
+  ["next_request", [["Int"], "Result<HttpRequest,Text>"]],
+  ["respond", [["Int", "Text", "Text"], "Unit"]],
+]);
+export const httpFunctions = new Set([
+  "http_get",
+  "http_send",
+  "next_request",
+  "respond",
+]);
+// Every module can use these records. Projects cannot redefine them.
+export const builtinRecords = new Map([
+  [
+    "JsonError",
+    [
+      ["line", "Int"],
+      ["column", "Int"],
+      ["message", "Text"],
+    ],
+  ],
+  [
+    "HttpRequest",
+    [
+      ["method", "Text"],
+      ["path", "Text"],
+      ["query", "Map<Text,Text>"],
+      ["headers", "Map<Text,Text>"],
+      ["body", "Text"],
+    ],
+  ],
+  [
+    "HttpResponse",
+    [
+      ["status", "Int"],
+      ["type", "Text"],
+      ["body", "Text"],
+    ],
+  ],
+]);
+// T and K stand for the element and key types at each call.
+export const collectionFunctions = new Map([
+  ["sort", [["List<T>"], "List<T>"]],
+  ["sort_by", [["List<T>", "Fn<T,K>"], "List<T>"]],
+  ["keys", [["Map<Text,T>"], "List<Text>"]],
+]);
+export const orderable = ["Int", "Decimal", "Float", "Text"];
+// JavaScript compares UTF-16 units. Order text by code point on every target.
+export function compareText(a, b) {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    let x = a.charCodeAt(i),
+      y = b.charCodeAt(i);
+    if (x === y) continue;
+    if (x >= 0xd800 && y >= 0xd800) {
+      if (x >= 0xe000) x -= 0x2000 + 0x800;
+      if (y >= 0xe000) y -= 0x2000 + 0x800;
+    }
+    return x - y;
+  }
+  return a.length - b.length;
+}
 export const builtins = new Map([
+  ...hostFunctions,
   ...textFunctions,
   ...decimalFunctions,
   ...floatFunctions,
@@ -55,11 +128,17 @@ export const builtins = new Map([
 
 // ASCII case and whitespace rules keep native and browser results identical.
 // Separators are literal strings. Bound joins before allocating the result.
-export function textOperation(name, [text, part, replacement], fail, loc) {
+export function textOperation(
+  name,
+  [text, part, replacement],
+  fail,
+  loc,
+  limit = 50000,
+) {
   const join = (items, sep) => {
     let size = Math.max(0, items.length - 1) * sep.length;
     for (const item of items) size += item.length;
-    if (size > 50000) fail("Text limit exceeded", loc, "R002");
+    if (size > limit) fail("Text limit exceeded", loc, "R002");
     return items.join(sep);
   };
   switch (name) {
@@ -70,6 +149,16 @@ export function textOperation(name, [text, part, replacement], fail, loc) {
       while (start < end && space(text[start])) start++;
       while (end > start && space(text[end - 1])) end--;
       return text.slice(start, end);
+    }
+    case "chars":
+      return [...text];
+    case "url_encode": {
+      const encoded = encodeURIComponent(text).replace(
+        /[!'()*]/g,
+        (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+      );
+      if (encoded.length > limit) fail("Text limit exceeded", loc, "R002");
+      return encoded;
     }
     case "upper":
       return text.replace(/[a-z]/g, (ch) => ch.toUpperCase());

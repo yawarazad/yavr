@@ -7,6 +7,8 @@ import os
 import ctypes
 import json
 import shutil
+import socket
+import time
 from test_targets import verify_targets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,6 +148,61 @@ def check(binary):
             assert run(measurements, "stdin", data=data) == answer
             assert subprocess.check_output([root / "measurements", "stdin"], input=data, text=True,
                                            env={"PATH": ""}, timeout=5) == answer
+        # The five programs, without the playground's limits.
+        programs = ROOT / "examples/programs"
+        run("build", programs / "todo.yavr", "-o", "todo", cc=True)
+        for command in ([cli, programs / "todo.yavr"], [root / "todo"]):
+            (root / "todo.txt").unlink(missing_ok=True)
+            for args in (["add", "Buy tea"], ["add", "Écrire"], ["done", "2"]):
+                shown = subprocess.check_output([*command, *args], cwd=root, env={"PATH": ""}, text=True)
+            assert shown == "1. [ ] Buy tea\n2. [x] Écrire\n"
+            assert (root / "todo.txt").read_text() == "[ ] Buy tea\n[x] Écrire\n"
+        (root / "broken.csv").write_bytes(b"\xff\xfe")
+        assert run(programs / "sales.yavr", "broken.csv") == "broken.csv is not UTF-8 text\n"
+        assert run(programs / "sales.yavr", "absent.csv") == "Cannot read absent.csv\n"
+        assert run(programs / "calculator.yavr", "2 * (3 + 4)") == "2 * (3 + 4) = 14.0\n"
+        assert run(programs / "adventure.yavr", data="up\ntake\ndown\ndown\n").endswith("You are out!\n")
+        hits = "h GET / 200 1\n" * 6000
+        assert run(programs / "logs.yavr", data=hits).startswith("6000 requests, 0 lines skipped\n")
+        for name in ("todo", "sales", "logs", "calculator", "adventure"):
+            assert run("test", programs / (name + ".yavr")).count("PASS") == 3
+        down = "fn down(n: Int) -> Int:\n    if n == 0:\n        return 0\n    return 1 + down(n - 1)\nprint 1\nprint down("
+        assert run("-", data=down + "9000)") == "1\n9000\n"
+        assert "Recursion limit exceeded" in run("-", data=down + "20000)", status=3)
+        warned = json.loads(run("check", "-", "--json", data="total = 1\ntotl = 2\nprint total"))
+        assert warned["warnings"][0]["message"] == "Unused variable totl. Did you mean total?"
+        # A service and its client, with the CLI answering and then calling.
+        service = ROOT / "examples/service"
+        assert run("test", service / "client.yavr").count("PASS") == 4
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = str(probe.getsockname()[1])
+        curl = shutil.which("curl")
+        path = {"PATH": str(Path(curl).parent) if curl else ""}
+        with subprocess.Popen([cli, service / "main.yavr", port], cwd=root, env={"PATH": ""},
+                              stdout=subprocess.DEVNULL) as server:
+            try:
+                for _ in range(200):
+                    try:
+                        socket.create_connection(("127.0.0.1", int(port))).close()
+                        break
+                    except OSError:
+                        time.sleep(.02)
+                def client(*args):
+                    command = [cli, service / "client.yavr", *args, f"http://127.0.0.1:{port}"]
+                    return subprocess.check_output(command, cwd=root, env=path, text=True)
+                for bad in (b"nonsense\r\n\r\n", b"GET /../x HTTP/1.0\r\n\r\n"):
+                    with socket.create_connection(("127.0.0.1", int(port))) as s:
+                        s.sendall(bad)
+                        assert s.recv(100).startswith(b"HTTP/1.1 400 ")
+                if curl:
+                    assert client("add", "Café & tea") == "Added\n"
+                    assert client("find", "É & T") == "No notes\n"
+                    assert client("find", "& T") == "1. Café & tea\n"
+                    assert "Café" in (root / "notes.json").read_text()
+                    assert client("remove", "1") == "No notes\n"
+            finally:
+                server.kill()
         # The portable ABI exposes a concrete function. Its implementation
         # can call a generic helper whose specialized signature is portable.
         (root / "wrappers.yavr").write_text(

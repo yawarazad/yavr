@@ -7,20 +7,21 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 16 reads and writes JSON.** Wrap a list of samples in an object and preserve the original numbers.
+**Alpha 17 runs five everyday programs.** A [to-do list](examples/programs/todo.yavr) that saves to a file, a [sales report](examples/programs/sales.yavr), a [log summary](examples/programs/logs.yavr), a [calculator](examples/programs/calculator.yavr) and a [text adventure](examples/programs/adventure.yavr). It also runs a [web service](examples/service/main.yavr) that keeps notes, and [its client](examples/service/client.yavr). Programs like these [decide what we build next](ROADMAP.md#how-we-choose-what-to-build).
 
 ```yavr
-fn wrap(text: Text) -> Result<Json, JsonError>:
-    samples = parse_json(text)?
-    return Ok(json_object({"samples": samples, "ok": json_boolean(true)}))
+record Sale { item: Text, cents: Int }
+sales = [Sale(item: "Tea", cents: 250), Sale(item: "Cake", cents: 400), Sale(item: "Tea", cents: 250)]
 
-match wrap("[2, 3]") {
-    Ok(data) => { print format_json(data) },
-    Err(problem) => { print problem.line, problem.column, problem.message }
-}
+var totals: Map<Text, Int> = {}
+for sale in sales:
+    totals = totals.set(sale.item, totals.get(sale.item, 0) + sale.cents)
+
+for item in sort_by(keys(totals), fn(item) = -totals.get(item, 0)):
+    print item, totals.get(item, 0)
 ```
 
-This prints `{"samples":[2,3],"ok":true}`. Change the input to `"[2,]"` to see the error at column 4. [Summarize measurements](https://yawarazad.github.io/yavr/playground.html#measurements) · [JSON rules](SPEC.md#71-json)
+This prints `Tea 500` and `Cake 400`. [Lists and sorting](SPEC.md#36-lists) · [Functions as values](SPEC.md#38-functions-as-values) · [Files](SPEC.md#72-files-and-interactive-input)
 
 Use `?` to pass a recoverable error through a function. Here the error carries the input that failed to parse.
 
@@ -105,15 +106,18 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.16](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.16-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.16-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.17](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.17-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.17-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.16-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.17-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.16-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.16-linux-x86_64
+tar -xf yavr-0.1.0-alpha.17-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.17-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr todo.yavr add "Buy tea"
+./yavr sales.yavr
+./yavr test service/main.yavr
 ./yavr measurements.yavr
 ./yavr test measurements.yavr
 printf '[1.25, 3e1, -2]\n' | ./yavr measurements.yavr stdin
@@ -171,6 +175,8 @@ In the extracted directory, create a two-file program. Build a native executable
 
 | Build or learn | Start here |
 | --- | --- |
+| Everyday programs | [Five complete programs](examples/programs) · [Files and input](https://yawarazad.github.io/yavr/docs.html#files) |
+| A web service | [Guide](https://yawarazad.github.io/yavr/docs.html#http) · [Notes service and client](examples/service) |
 | Structured data | [Records and fields](https://yawarazad.github.io/yavr/docs.html#records) · [Receipt source](examples/receipt.yavr) |
 | Reading and writing JSON | [JSON guide](https://yawarazad.github.io/yavr/docs.html#json) · [Summarize measurements](examples/measurements.yavr) |
 | Decimal arithmetic | [Rounding and formatting](https://yawarazad.github.io/yavr/docs.html#decimals) · [Service charge](examples/prices.yavr) |
@@ -198,14 +204,14 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
-**Phase 3 is underway.** JSON, error propagation, generic functions, records, maps, decimals and floats work in the browser interpreter, the standalone Linux CLI and native programs. WebAssembly and Linux library exports take integers and return integers or booleans. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
+**Phase 3 is underway.** Files, growing lists, enums with values, functions as values, JSON, error propagation, generic functions, records, maps, decimals and floats work in the browser interpreter, the standalone Linux CLI and native programs. WebAssembly and Linux library exports take integers and return integers or booleans. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
 
 | Area | What works today | Next milestone |
 | --- | --- | --- |
-| Language | Inferred types, decimals, floats, records, maps, generic functions, modules, lists, matching, error propagation, JSON, loops and tests | File paths and text files |
+| Language | Inferred types, decimals, floats, records, maps, generic functions, modules, lists, matching, error propagation, JSON, loops and tests | [The next programs](ROADMAP.md#how-we-choose-what-to-build) |
 | Toolchain | Standalone Linux x86-64 CLI, browser playground and source launcher | Broader installation coverage and editor support |
-| Web and native | Shared scalar functions, generated C/C++ headers and test replay | Safe text and collection exchange |
-| Apps and games | Working examples with host-provided controls | Graphics, audio, networking, native UI and mobile builds |
+| Web and native | Shared scalar functions, generated C/C++ headers and test replay | [Whole programs on the web through C](spec/wasm-from-c.md) |
+| Apps and games | Working examples with host-provided controls | Graphics, audio, native UI and mobile builds |
 
 Use trusted code. [Native memory management](SPEC.md#101-native-memory) reclaims unused storage automatically. Live data can still exhaust system memory. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
 

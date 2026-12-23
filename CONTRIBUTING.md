@@ -4,19 +4,37 @@ Start with a short .yavr program, the command, expected output and actual output
 
 For performance work include the baseline, inputs, versions, hardware, correctness checks and raw measurements. Report regressions alongside wins.
 
+## Choose what to work on
+
+Everyday programs decide the order of work. Read [how we choose what to build](ROADMAP.md#how-we-choose-what-to-build) first. A proposal for a language feature should start with a program that is awkward or impossible to write today. New numeric and JSON features are paused.
+
+A feature is done when the interpreter and native programs agree on it, under `-DYAVR_GC_STRESS` and the [sanitizer wrapper](#reproducing-the-alpha-12-checks) as well.
+
+HTTP has two implementations with the same rules. `native-http.mjs` serves native programs and the standalone CLI. `toolchain/source-http.mjs` serves the Node.js launcher. Change both and add the exact request to `http.test.mjs`, which compares every byte of their answers.
+
 ## Run a review
 
-Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter, type inference and comparison tool live under docs/ so that the browser and command line share one implementation. The shared CLI lives in cli.mjs. Native lowering lives in compiler.mjs and the Node build host in native.mjs. The standalone host lives in toolchain/host.cpp. The portable checker and direct WebAssembly backend live in docs/portable.mjs and docs/wasm.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Use language.test.mjs for loop control, text functions, project inspection and JSON test reports. Match the shared signatures in docs/standard.mjs when changing the native implementation. Use projects.test.mjs for imports, input and cross-file behavior. Keep docs/examples.mjs and examples/ in sync. The site tests check example output, local links, page metadata and the benchmark summary.
+Use Node.js 22 or 24 and GCC or Clang for the native tests. Run `node --test`. The interpreter, type inference and comparison tool live under docs/ so that the browser and command line share one implementation. The shared CLI lives in cli.mjs. Native lowering lives in compiler.mjs and the Node build host in native.mjs. The standalone host lives in toolchain/host.cpp. The portable checker and direct WebAssembly backend live in docs/portable.mjs and docs/wasm.mjs. Use review.test.mjs for comparisons and cases.test.mjs for pattern matching and backend equivalence. Use language.test.mjs for loop control, text functions, project inspection and JSON test reports. Match the shared signatures in docs/standard.mjs when changing the native implementation. Use projects.test.mjs for imports, input and cross-file behavior. Run `node toolchain/release.mjs` after changing an example or a built-in. It rewrites docs/examples.mjs and the built-in reference. The site tests check example output, local links, page metadata and the benchmark summary.
 
 Submit a minimal change against main. Please explain what you tested and where the behavior differs from the design draft. The docs directory is public. Never commit credentials, sensitive records or personal test data. For a benchmark contribution follow bench/README.md. Keep the historical data intact.
 
 ## Release checks
+
+Release when a program that did not work starts working. Until then, keep finished work on `main`.
+
+`package.json` holds the version. Run `node toolchain/release.mjs 0.1.0-alpha.N` to change it everywhere, then write the release note. `node toolchain/release.mjs --check` fails if a version, a playground example or the built-in reference is stale. The site tests run the same check.
 
 Read the [specification](SPEC.md) and update the [phase checklist](ROADMAP.md) with evidence for any completed work. Keep the website roadmap, release notes, core.ebnf and llms.txt current. The public example tests compare CLI files and browser examples byte for byte.
 
 On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compiler and Node.js 22 or 24 for the contributor suite. Build with `python3 toolchain/build.py`. The build verifies SHA-256 digests of pinned QuickJS and wasm3 archives, compiles independent objects in parallel and reuses unchanged outputs. For an offline build supply `--archive QUICKJS_TAR_XZ --wasm3-archive WASM3_TAR_GZ`. Use `--clean` to force a rebuild. Run `python3 toolchain/check.py` to check the standalone host and `node --test` for the full suite. The [portable tests](targets.test.mjs) exercise arithmetic boundaries, rejected code, web modules and C library calls.
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
+
+## Reproducing the Alpha 17 checks
+
+1. Run `node --test`. Repeat `node --test collections.test.mjs enums.test.mjs functions.test.mjs programs.test.mjs http.test.mjs` with `CC=clang` and with the [sanitizer wrapper](#reproducing-the-alpha-12-checks) plus `-DYAVR_GC_STRESS`. Forced collection makes three large workloads exceed their time limit (the long list, the very deep value and the large map). Run those three with the sanitizers alone.
+2. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. The last one runs the five programs, a log of 6,000 lines and 9,000 nested calls in the standalone CLI.
+3. Optionally repeat the [WebAssembly experiment](spec/wasm-from-c.md) with `WASI_CC="zig cc -target wasm32-wasi" node toolchain/wasi.mjs`.
 
 ## Reproducing the Alpha 16 checks
 

@@ -1,8 +1,13 @@
-import { builtins } from "./standard.mjs?v=alpha16";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha17";
+import { parameters, showType } from "./types.mjs?v=alpha17";
+const handled = new Set(
+  "print range len sum str int arg args lines".split(" "),
+);
 // Infer missing parts of a function signature from its body and call sites.
 // Ordinary functions share one signature. Each generic call gets fresh variables.
-export function inferSignatures(functions, tests, fail, parameters, rules) {
+export function inferSignatures(functions, tests, fail, enums, rules) {
   if (
+    !functions.usesLambda &&
     ![...functions.values()].some(
       (f) => f.typeParameters || !f.result || f.params.some((p) => !p.type),
     )
@@ -45,7 +50,12 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
         for (const read of a.pending) reads.push(read);
         delete a.pending;
       }
-    } else if (Array.isArray(a) && Array.isArray(b) && a[0] === b[0]) {
+    } else if (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a[0] === b[0] &&
+      a.length === b.length
+    ) {
       for (let i = 1; i < a.length; i++) join(a[i], b[i], loc);
     }
     // Concrete conflicts keep their original locations in the normal checker.
@@ -74,6 +84,7 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
     return type;
   }
   const genericCalls = [];
+  const lambdas = [];
   const propagations = [];
   function signature(f, variables) {
     return {
@@ -92,6 +103,41 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
     const env = new Map(parent);
     function expr(n) {
       const { name, loc, op } = n;
+      if (n.lambda) {
+        const inner = new Map(env);
+        const args = n.params.map((p) => {
+          const type = term(p.type);
+          inner.set(p.name, type);
+          return type;
+        });
+        const out = fresh();
+        scan(n.body, inner, f, { out, lambda: true });
+        lambdas.push({ n, args, out });
+        return ["Fn", ...args, out];
+      }
+      if (n.fnref) {
+        const target = signatures.get(n.fnref);
+        return ["Fn", ...target.args, target.out];
+      }
+      if (n.method) {
+        const [base, a, b] = n.args.map(expr);
+        if (n.method === "append") join(base, ["List", a], loc);
+        if (n.method === "remove") {
+          join(base, ["Map", "Text", fresh()], loc);
+          join(a, "Text", loc);
+        }
+        if (n.method === "slice") {
+          join(a, "Int", loc);
+          join(b, "Int", loc);
+        }
+        return base;
+      }
+      if (n.propagate && sig.lambda)
+        fail(
+          "Use ? in a named function. A short function cannot return early.",
+          loc,
+          "E102",
+        );
       if (n.propagate) {
         const operand = expr(n.propagate);
         const ok = fresh(),
@@ -119,8 +165,16 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
         reads.push({ base: expr(n.base), result, n });
         return result;
       }
-      if (n.tag)
-        return n.tag === "None" ? ["Option", fresh()] : n.tag.split(".")[0];
+      if (n.tag) {
+        if (n.tag === "None") return ["Option", fresh()];
+        const type = n.tag.split(".")[0];
+        const types = enums.get(type)?.payloads.get(n.tag) ?? [];
+        n.payload?.forEach((arg, i) => {
+          const actual = expr(arg);
+          if (types[i]) join(actual, term(types[i].type), arg.loc);
+        });
+        return type;
+      }
       if (n.list) {
         const item = fresh();
         for (const x of n.list) join(item, expr(x), x.loc);
@@ -136,10 +190,8 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
       }
       if (n.set) {
         const base = expr(n.set);
-        join(expr(n.index), "Text", n.index.loc);
-        const map = ["Map", "Text", expr(n.item)];
-        join(base, map, loc);
-        return map;
+        reads.push({ base, index: expr(n.index), result: expr(n.item), n });
+        return base;
       }
       if (n.get) {
         const item = fresh();
@@ -149,6 +201,10 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
           result: item,
           n,
         });
+        if (n.fallback) {
+          join(item, expr(n.fallback), n.fallback.loc);
+          return item;
+        }
         return ["Option", item];
       }
       if (n.args) {
@@ -162,6 +218,29 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
         if (name === "Err") return ["Result", fresh(), args[0] ?? fresh()];
         let target = signatures.get(name);
         if (!target) {
+          const known = env.get(name);
+          if (
+            known &&
+            ((!builtins.has(name) &&
+              !collectionFunctions.has(name) &&
+              !handled.has(name)) ||
+              resolve(known)[0] === "Fn")
+          ) {
+            const out = fresh();
+            join(known, ["Fn", ...args, out], loc);
+            return out;
+          }
+          if (collectionFunctions.has(name)) {
+            const variables = new Map([
+              ["T", fresh()],
+              ["K", fresh()],
+            ]);
+            const [params, result] = collectionFunctions.get(name);
+            params.forEach((type, i) => {
+              if (args[i]) join(args[i], term(type, variables), loc);
+            });
+            return name === "keys" ? term(result) : (args[0] ?? fresh());
+          }
           if (builtins.has(name)) {
             const [params, result] = builtins.get(name);
             params.forEach((type, i) => {
@@ -276,8 +355,16 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
         case "match":
           for (const arm of s.arms) {
             const inner = new Map(env);
+            if (arm.tag === "_") {
+              scan(arm.body, inner, f, sig);
+              continue;
+            }
             const payload = fresh();
-            if (arm.binding) inner.set(arm.binding, payload);
+            const types =
+              enums.get(arm.tag.split(".")[0])?.payloads.get(arm.tag) ?? [];
+            arm.bindings.forEach((name, i) =>
+              inner.set(name, types[i] ? term(types[i].type) : payload),
+            );
             const variant = {
               Some: ["Option", payload],
               None: ["Option", fresh()],
@@ -329,7 +416,7 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
       const { n, result, index } = read,
         type = resolve(read.base);
       if (variable(type)) {
-        if (n.get && !variable(resolve(index))) {
+        if ((n.get || n.set) && !variable(resolve(index))) {
           join(
             type,
             resolve(index) === "Text"
@@ -339,23 +426,28 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
           );
         } else {
           (type.pending ??= []).push(read);
-          if (n.get) (resolve(index).pending ??= []).push(read);
+          if (n.get || n.set) (resolve(index).pending ??= []).push(read);
           if (!n.field) ambiguous.push(read);
         }
       } else if (n.field) {
         join(result, term(rules.member(type, n.field, n.loc).type), n.loc);
       } else {
         const map = type[0] === "Map";
-        if (n.get) join(index, map ? "Text" : "Int", n.loc);
+        const keyed = n.get || n.set;
+        if (keyed) join(index, map ? "Text" : "Int", n.loc);
         if (map || type[0] === "List")
-          join(result, map && n.get ? type[2] : type[1], n.loc);
+          join(result, map && keyed ? type[2] : type[1], n.loc);
       }
     }
   }
   drain();
   for (const read of ambiguous) {
     if (!variable(resolve(read.base))) continue;
-    join(read.base, ["List", read.result], read.n.loc);
+    join(
+      read.base,
+      read.n.set ? ["Map", "Text", read.result] : ["List", read.result],
+      read.n.loc,
+    );
     drain();
   }
   for (const t of numericDefaults) if (variable(resolve(t))) join(t, "Int");
@@ -368,7 +460,7 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
       if (!Array.isArray(actual) || !type.startsWith(actual[0] + "<"))
         fail(
           "Expected " +
-            type +
+            showType(type) +
             ", found " +
             (Array.isArray(actual) ? actual[0] : actual),
           n.args[i].loc,
@@ -378,6 +470,12 @@ export function inferSignatures(functions, tests, fail, parameters, rules) {
     n.typeArguments = [...variables].map(([name, t]) =>
       finish(t, name + " in " + n.name, n.loc),
     );
+  }
+  for (const { n, args, out } of lambdas) {
+    n.params.forEach((p, i) => {
+      p.type ??= finish(args[i], "the type of " + p.name, p.loc);
+    });
+    n.type = finish(out, "the result of this function", n.loc);
   }
   const queue = [...functions.values()].filter((f) => f.consoleWrite);
   for (const f of queue)
