@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -221,17 +222,20 @@ def main():
         check(way + ": web requests", run("client.yavr", address), (0,
               '200 text/plain GET /tea?x=1 - \n200 POST / a \\ "b" é 🌱\nline\n'
               "GET /1 - \nUse an http or https address without spaces\nGET /2 - \nGET /3 - \n", ""))
-        port = str(server.server_port + (-7 if way == "native" else -9))
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = str(free.getsockname()[1])
         child = subprocess.Popen([*command, *flags, str(root / "server.yavr"), port], env=environment,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         answers = []
+        # Say what went wrong instead of waiting for a service that has ended.
+        limit = time.monotonic() + 60
         for path, data in (("/a%20b", None), ("/new", "é 🌱".encode() * 50000), ("/stop", None)):
-            for _ in range(300):
+            while child.poll() is None and time.monotonic() < limit:
                 try:
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", data, 10) as reply:
                         answers.append(reply.read().decode())
                     break
-                except (urllib.error.URLError, ConnectionError):
+                except OSError:
                     time.sleep(0.1)
         child.kill() if len(answers) < 3 else None
         said = child.communicate(timeout=20)[0].decode()
