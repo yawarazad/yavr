@@ -1,5 +1,5 @@
-import { examples } from "./examples.mjs?v=alpha19";
-import { emitWasm } from "./wasm.mjs?v=alpha19";
+import { examples } from "./examples.mjs?v=alpha20";
+import { emitWasm } from "./wasm.mjs?v=alpha20";
 
 const el = (id) => document.getElementById(id);
 const tiles = el("mini-board");

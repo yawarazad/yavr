@@ -20,13 +20,13 @@
       property="og:description"
       content="Compare native YAVR with C, Rust, Zig, Python and 15 other languages. Inspect the commands, medians, 95th percentiles and all 2,400 verified samples."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha19" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha19" />
+    <link rel="stylesheet" href="style.css?v=alpha20" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -444,6 +444,25 @@
           On Linux with GCC or Clang, <code>./yavr --native work.yavr</code> builds the program on the first run and
           keeps it. Later runs start the kept program, so they get native speed.
         </p>
+        <h2 id="apps">A game in the browser</h2>
+        <p>
+          Milliseconds between frames while playing <a href="apps/bounce.html">Bounce</a> for 8 seconds in
+          Chromium 156 on the same laptop. A screen that refreshes 60 times a second needs a frame every 16.7.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Processor</th><th>Half of frames</th><th>95%</th><th>99%</th><th>Longest</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Full speed</th><td>16.7</td><td>16.7</td><td>16.8</td><td>83.4</td></tr>
+            <tr><th>Slowed to a quarter</th><td>16.7</td><td>16.7</td><td>16.8</td><td>50</td></tr>
+          </tbody>
+        </table>
+        <p>
+          The page is 199 KB, opened in 201 ms and used 10 MB for its data. The desktop
+          version is a 227 KB program that used 124 MB with its WebKit helpers.
+          <a href="https://github.com/yawarazad/yavr/blob/main/bench/apps/alpha20.json">All results</a> are from one run.
+        </p>
         <h2 id="heavy">Longer work next to C</h2>
         <p>
           The four tasks in the chart never update a list, a map or a text. That hid a serious problem: native
@@ -530,7 +549,7 @@ python3 bench/run.py --only YAVR C Python --trials 30</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha19"></script>
-    <script type="module" src="bench.js?v=alpha19"></script>
+    <script src="ui.js?v=alpha20"></script>
+    <script type="module" src="bench.js?v=alpha20"></script>
   </body>
 </html>

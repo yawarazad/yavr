@@ -4,7 +4,7 @@
 //   node toolchain/release.mjs --check            fail if anything is stale
 // package.json holds the version, docs/standard.mjs the built-in signatures
 // and examples/ the programs shown in the playground.
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examples } from "../docs/examples.mjs";
@@ -45,6 +45,7 @@ const tag = "alpha" + version.split(".").at(-1);
 // Pages and modules carry the version in their addresses so that a browser
 // never mixes files from two releases.
 const versioned = [
+  "app-page.mjs",
   "cli.mjs",
   "compiler.mjs",
   "cross.mjs",
@@ -60,6 +61,9 @@ for (const file of versioned)
 // Extension versions have three plain numbers. Alpha 19 is 0.1.19.
 update("editors/vscode/package.json", (s) =>
   s.replace(/"version": "[^"]+"/, `"version": "0.1.${tag.slice(5)}"`),
+);
+update("docs/tools.html", (s) =>
+  s.replace(/yavr-vscode-0\.1\.\d+/g, `yavr-vscode-0.1.${tag.slice(5)}`),
 );
 // These files describe only the current version.
 for (const file of [
@@ -171,6 +175,57 @@ update("docs/docs.html", (s) =>
       .join("\n"),
   ),
 );
+// Everything an app needs in the browser, joined into one script.
+update("app-runtime.mjs", () => {
+  const seen = new Map(),
+    out = [];
+  function include(file) {
+    if (seen.has(file)) return seen.get(file);
+    const names = [];
+    const code = text("docs/" + file)
+      .replace(
+        /^import \{([\w,\s]+)\} from "\.\/([\w.-]+)[^"]*";$/gm,
+        (_, list, from) => `const {${list}} = ${include(from)};`,
+      )
+      .replace(/^export (?=(?:const|function) (\w+))/gm, (_, name) => {
+        names.push(name);
+        return "";
+      });
+    if (/^(import|export)\b/m.test(code) || /<\/script|<!--/i.test(code))
+      throw Error(`Cannot include ${file} in an app`);
+    const name = "module" + seen.size;
+    seen.set(file, name);
+    out.push(`const ${name} = (() => {\n${code}\nreturn {${names}};\n})();`);
+    return name;
+  }
+  const app = include("app.mjs");
+  out.push(`${app}.mount(document);`);
+  return (
+    "// Generated from docs/app.mjs by toolchain/release.mjs.\nexport const runtime =\n  " +
+    JSON.stringify(out.join("\n")) +
+    ";\n"
+  );
+});
+const { appPage } = await import("../app-page.mjs");
+for (const path of [
+  "apps/tasks",
+  "apps/bounce",
+  "portable/lamps",
+  "portable/bill",
+]) {
+  const [folder, name] = path.split("/");
+  const read = (file) => {
+    const path = resolve(root, "examples", folder, file);
+    return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  };
+  update(`docs/apps/${name}.html`, () =>
+    appPage({
+      source: read(name + ".yavr"),
+      file: name + ".yavr",
+      resolve: read,
+    }),
+  );
+}
 if (check && stale.length) {
   console.error(
     "Run node toolchain/release.mjs to refresh " + stale.join(", "),

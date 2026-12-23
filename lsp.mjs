@@ -1,8 +1,9 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha19";
-import { format } from "./docs/format.mjs?v=alpha19";
-import { variants } from "./docs/check.mjs?v=alpha19";
-import { parameters, showType } from "./docs/types.mjs?v=alpha19";
-import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha19";
+import { prepare } from "./docs/yavr.mjs?v=alpha20";
+import { format } from "./docs/format.mjs?v=alpha20";
+import { variants } from "./docs/check.mjs?v=alpha20";
+import { parameters, showType } from "./docs/types.mjs?v=alpha20";
+import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha20";
+import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha20";
 import { packageReader } from "./packages.mjs";
 // A language server on standard input and output. It uses the same parser and
 // checker as every other command, and never runs the program.
@@ -127,6 +128,161 @@ export function languageServer(host, version) {
       ? { base: packaged[1], file: packaged[2] }
       : { base: path.slice(0, cut), file: path.slice(cut) };
   }
+  // Read a file of the project, preferring what is open in the editor.
+  function reader(base) {
+    const packages = packageReader(host, base);
+    return (name) =>
+      open.get(toUri(base + name)) ??
+      (name.startsWith("packages/")
+        ? packages(name)
+        : host.read(base + name, true));
+  }
+  const refuse = (message) => {
+    throw Object.assign(Error(message), { refused: true });
+  };
+  // Every use of the name at a position, in the current file and in the files
+  // beside it that use the same declaration.
+  function uses(uri, { line, character }) {
+    const { base, file } = place(uri);
+    const { from, word } = wordAt(open.get(uri), { line, character });
+    const resolve = reader(base);
+    const load = (file, source, resolve) =>
+      prepare({ source, file, resolve, unlimited: true });
+    let main;
+    try {
+      main = load(file, open.get(uri), resolve);
+    } catch (e) {
+      refuse(`Fix the mistake in ${e.file ?? file} first`);
+    }
+    const names = connect(main);
+    const token = main.units
+      .get(file)
+      .tokens.find((t) => t.line === line + 1 && t.column === from + 1);
+    if (!token || !names.has(token)) refuse("There is no name here");
+    const target = names.get(token);
+    if (!target || target.s === "_") refuse(`${word} is built in`);
+    const home = main.units.get(target.file);
+    if (home.library) refuse(`${word} comes with YAVR`);
+    const goal = tokenPlace(target);
+    const found = new Map(),
+      programs = [];
+    function add(program, names) {
+      let used = false;
+      for (const [token, declaration] of names)
+        if (declaration && tokenPlace(declaration) === goal) {
+          found.set(tokenPlace(token), token);
+          used = true;
+        }
+      if (used) programs.push(program);
+    }
+    add(main, names);
+    // Only something another file could import can be used there.
+    if (home.exports.size) {
+      const beside = new Set(
+        (host.list(base || ".") ?? []).filter((n) => /^\w+\.yavr$/.test(n)),
+      );
+      for (const other of open.keys()) {
+        const at = place(other);
+        if (at.base === base && !at.file.includes("/")) beside.add(at.file);
+      }
+      for (const name of beside) {
+        if (name === file) continue;
+        const text = resolve(name);
+        if (
+          typeof text !== "string" ||
+          !new RegExp(`\\b${target.s}\\b`).test(text)
+        )
+          continue;
+        let program;
+        try {
+          program = load(name, text, resolve);
+        } catch {
+          if (/^\s*from\s+\w+\s+import\b/m.test(text))
+            refuse(`Fix the mistakes in ${name} first. It may use ${word}.`);
+          continue;
+        }
+        if (program.units.has(target.file)) add(program, connect(program));
+      }
+    }
+    return { base, target, home, tokens: [...found.values()], programs, load };
+  }
+  function renamed(uri, position, name) {
+    const { base, target, home, tokens, programs, load } = uses(uri, position);
+    if (!/^[A-Za-z_]\w*$/.test(name) || name === "_")
+      refuse("Use letters, digits and underscores, starting with a letter");
+    if (target.file.startsWith("packages/") && !place(uri).file.includes("/"))
+      refuse(`${target.s} belongs to a package. Change it there.`);
+    const fn = home.functions.get(target.s);
+    if (target.s === "main" && fn && target.line === fn.loc.line)
+      refuse("A program starts at main, so it keeps its name");
+    // A parameter or variable can share the name, but not the position.
+    const at = home.tokens.indexOf(target);
+    if (fn?.foreign?.symbol === target.s && home.tokens[at - 1].s === "fn")
+      refuse(
+        `${target.s} is the name in the C library. Write = "${target.s}" after the declaration, then rename it.`,
+      );
+    if (name === target.s) return { changes: {} };
+    const files = new Map();
+    for (const token of tokens) {
+      if (!files.has(token.file)) files.set(token.file, []);
+      files.get(token.file).push(token);
+    }
+    const read = reader(base),
+      texts = new Map();
+    for (const [file, list] of files) {
+      const rows = read(file).split("\n");
+      list.sort((a, b) => b.line - a.line || b.column - a.column);
+      for (const { line, column, s } of list) {
+        const row = rows[line - 1];
+        rows[line - 1] =
+          row.slice(0, column - 1) + name + row.slice(column - 1 + s.length);
+      }
+      texts.set(file, rows.join("\n"));
+    }
+    // Check the result before changing anything. Every name must still mean
+    // the same declaration.
+    for (const program of programs) {
+      const [file] = program.units.keys();
+      const changed = (name) => texts.get(name) ?? read(name);
+      let after;
+      try {
+        after = load(file, changed(file), changed);
+      } catch (e) {
+        refuse(
+          `${name} does not work here. ${e.file} line ${e.line}: ${e.message}`,
+        );
+      }
+      const now = table(after);
+      for (const [file, meaning] of table(program))
+        if (now.get(file) !== meaning)
+          refuse(`${name} already means something else in ${file}`);
+    }
+    const input = home.functions
+      .get("main")
+      ?.inputs?.find(
+        (i) =>
+          i.flag &&
+          tokenPlace(target).startsWith(`${i.loc.file}:${i.loc.line}:`),
+      );
+    if (input)
+      send({
+        method: "window/showMessage",
+        params: {
+          type: 2,
+          message: `The option ${input.flag} is now --${name.replaceAll("_", "-")}`,
+        },
+      });
+    return {
+      changes: Object.fromEntries(
+        [...files].map(([file, list]) => [
+          toUri(base + file),
+          list.map((t) => ({ range: spanOf(t), newText: name })),
+        ]),
+      ),
+    };
+  }
+  const spanOf = ({ line, column, s }) =>
+    range(line - 1, column - 1, column - 1 + s.length);
   function check(uri) {
     const { base, file } = place(uri);
     const problems = new Map([[uri, []]]);
@@ -145,12 +301,7 @@ export function languageServer(host, version) {
         message,
       });
     };
-    const packages = packageReader(host, base);
-    const resolve = (name) =>
-      open.get(toUri(base + name)) ??
-      (name.startsWith("packages/")
-        ? packages(name)
-        : host.read(base + name, true));
+    const resolve = reader(base);
     try {
       const program = prepare({
         source: open.get(uri),
@@ -329,6 +480,8 @@ export function languageServer(host, version) {
           textDocumentSync: { openClose: true, change: 1 },
           hoverProvider: true,
           definitionProvider: true,
+          referencesProvider: true,
+          renameProvider: { prepareProvider: true },
           documentFormattingProvider: true,
           documentSymbolProvider: true,
           completionProvider: { triggerCharacters: ["."] },
@@ -362,6 +515,23 @@ export function languageServer(host, version) {
     }
     if (method === "textDocument/documentSymbol") return outline(uri);
     const { position } = params;
+    if (method === "textDocument/references") {
+      const { base, target, tokens } = uses(uri, position);
+      return tokens
+        .filter(
+          (t) =>
+            params.context?.includeDeclaration !== false ||
+            tokenPlace(t) !== tokenPlace(target),
+        )
+        .map((t) => ({ uri: toUri(base + t.file), range: spanOf(t) }));
+    }
+    if (method === "textDocument/prepareRename") {
+      uses(uri, position);
+      const { from, to, word } = wordAt(text, position);
+      return { range: range(position.line, from, to), placeholder: word };
+    }
+    if (method === "textDocument/rename")
+      return renamed(uri, position, params.newName);
     const at = wordAt(text, position),
       line = position.line + 1;
     if (method === "textDocument/completion") return complete(uri, line, at);
@@ -378,13 +548,15 @@ export function languageServer(host, version) {
         : null;
     if (!found?.loc) return null;
     const { file, line: row, column } = found.loc;
+    // Modules that come with YAVR have no file to open.
+    if (checked.get(uri).program.units.get(file)?.library) return null;
     return {
       uri: toUri(place(uri).base + file),
       range: range(row - 1, column - 1, column - 1),
     };
   }
   const requests = new Set(
-    "initialize shutdown textDocument/formatting textDocument/documentSymbol textDocument/completion textDocument/hover textDocument/definition".split(
+    "initialize shutdown textDocument/formatting textDocument/documentSymbol textDocument/completion textDocument/hover textDocument/definition textDocument/references textDocument/prepareRename textDocument/rename".split(
       " ",
     ),
   );
@@ -437,9 +609,12 @@ export function languageServer(host, version) {
           error: { code: -32601, message: "Unknown method " + method },
         });
     } catch (e) {
-      host.warn(`yavr lsp: ${e.message}\n`);
+      if (!e.refused) host.warn(`yavr lsp: ${e.message}\n`);
       if (id !== undefined)
-        send({ id, error: { code: -32603, message: e.message } });
+        send({
+          id,
+          error: { code: e.refused ? -32803 : -32603, message: e.message },
+        });
     }
   }
 }

@@ -20,13 +20,13 @@
       property="og:description"
       content="See what YAVR supports now, the work in progress on native and web tools, and plans for games, desktop apps, mobile devices and servers."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha19" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha19" />
+    <link rel="stylesheet" href="style.css?v=alpha20" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 19 · 23 December 2026</div>
+            <div class="kicker">Alpha 20 · 23 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -155,7 +155,7 @@
               executables and a subset of functions to Linux libraries or WebAssembly. Other desktop and
               mobile platforms are planned.
             </p>
-            <p><a href="playground.html#calculator">Try the calculator →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
+            <p><a href="apps/bounce.html">Play Bounce →</a> · <a href="apps/tasks.html">Try the task list →</a> · <a href="playground.html#calculator">Try the calculator →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
           </div>
           <h2 id="phase0">0 · Language foundations</h2>
           <p class="phase complete">Complete through Alpha 6</p>
@@ -253,11 +253,15 @@
             <a href="https://github.com/yawarazad/yavr/blob/main/bench/acceptance/alpha18.json">See the results</a>.
           </p>
           <h2 id="phase4">4 · Applications and games</h2>
-          <p class="phase">Planned</p>
+          <p class="phase complete">Complete in Alpha 20 · Apps and games work in browsers and Linux windows</p>
           <p>
-            Build libraries for windows, accessible controls, layouts, input, graphics and audio. Ship a
-            saved-state game and an offline app on the web and desktop. Verify keyboard controls,
-            accessibility, resizing, frame timing and memory use.
+            <a href="apps/bounce.html">Play Bounce</a> or <a href="apps/tasks.html">keep a task list</a>, then
+            <a href="docs.html#apps">build your own</a>. Both save themselves and work offline. The same files also open
+            in their own window on Linux.
+          </p>
+          <p>
+            The game <a href="benchmarks.html#apps">keeps 60 frames a second</a> on a processor slowed to a quarter. We
+            still need to test with screen readers and in Firefox and Safari.
           </p>
           <h2 id="phase5">5 · Mobile and distribution</h2>
           <p class="phase">Planned</p>
@@ -309,6 +313,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha19"></script>
+    <script src="ui.js?v=alpha20"></script>
   </body>
 </html>

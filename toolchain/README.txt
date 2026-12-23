@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.19   ·   Linux x86-64
+YAVR 0.1.0-alpha.20   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -15,6 +15,8 @@ GLIBCXX_3.4.29 or newer. Use trusted code. Run from the extracted directory.
   ./yavr links.yavr page.md
   ./yavr database/expenses.yavr money.db add Lunch 12.50   (SQLite, needs GCC or Clang)
   ./yavr format sales.yavr
+  ./yavr build tasks.yavr --target app
+  ./yavr build bounce.yavr --target desktop -o bounce
   ./yavr --native sales.yavr   (native speed, needs GCC or Clang)
   ./yavr logs.yavr < access.log
   ./yavr measurements.yavr

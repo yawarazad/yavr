@@ -1,0 +1,324 @@
+# Break every brick. The game saves itself, so you can close it and go on later.
+#   yavr test bounce.yavr
+#   yavr build bounce.yavr --target app
+from ui import View, Shape, Event, point, elapsed
+
+enum Phase { Ready, Playing, Paused, Over }
+
+# Places and speeds are hundredths of a unit. Speeds are for one millisecond.
+record Ball { x: Int, y: Int, dx: Int, dy: Int }
+record State {
+    phase: Phase,
+    ball: Ball,
+    paddle: Int,
+    left: Bool,
+    right: Bool,
+    bricks: List<Bool>,
+    score: Int,
+    best: Int,
+    lives: Int,
+    level: Int,
+    hits: Int,
+    misses: Int
+}
+
+fn width() -> Int = 32000
+fn height() -> Int = 40000
+fn paddle_top() -> Int = 37500
+fn half_paddle() -> Int = 3000
+fn radius() -> Int = 500
+fn columns() -> Int = 8
+
+fn limit(n: Int, low: Int, high: Int) -> Int:
+    if n < low:
+        return low
+    if n > high:
+        return high
+    return n
+
+fn wall() -> List<Bool>:
+    var bricks: List<Bool> = []
+    for _ in range(40):
+        bricks = bricks.append(true)
+    return bricks
+
+# The ball waits on the paddle and gets faster with every level.
+fn serve(state: State) -> State:
+    speed = 18 + state.level * 3
+    ball = Ball(x: state.paddle, y: paddle_top() - radius(), dx: speed / 2, dy: -speed)
+    return State(state, phase: Phase.Ready, ball: ball)
+
+fn new_game(best: Int) -> State:
+    nowhere = Ball(x: 0, y: 0, dx: 0, dy: 0)
+    return serve(State(phase: Phase.Ready, ball: nowhere, paddle: width() / 2, left: false, right: false, bricks: wall(), score: 0, best: best, lives: 3, level: 1, hits: 0, misses: 0))
+
+fn marks(bricks: List<Bool>) -> Text:
+    text = ""
+    for brick in bricks:
+        if brick:
+            text += "#"
+        else:
+            text += "."
+    return text
+
+pub fn save(state: State) -> Text:
+    ball = state.ball
+    phase = "ready"
+    if state.phase == Phase.Playing or state.phase == Phase.Paused:
+        phase = "paused"
+    if state.phase == Phase.Over:
+        phase = "over"
+    numbers = [state.best, state.score, state.lives, state.level, state.paddle, ball.x, ball.y, ball.dx, ball.dy]
+    text = "1 " + phase + " " + marks(state.bricks)
+    for n in numbers:
+        text += " " + str(n)
+    return text
+
+fn read_numbers(parts: List<Text>) -> Option<List<Int>>:
+    var numbers: List<Int> = []
+    for part in parts:
+        match parse_int(part) {
+            Some(n) => { numbers = numbers.append(n) },
+            None => { return None }
+        }
+    return Some(numbers)
+
+# Anything that does not look like a saved game starts a new one.
+pub fn start(saved: Text) -> State:
+    fresh = new_game(0)
+    parts = words(saved)
+    if len(parts) != 12 or parts.get(0, "") != "1" or len(parts.get(2, "")) != 40:
+        return fresh
+    match read_numbers(parts.slice(3, 12)) {
+        Some(n) => {
+            best = limit(n.get(0, 0), 0, 1000000)
+            var bricks: List<Bool> = []
+            for mark in chars(parts.get(2, "")):
+                bricks = bricks.append(mark == "#")
+            if parts.get(1, "") == "over" or left_over(bricks) == 0:
+                return new_game(best)
+            level = limit(n.get(3, 1), 1, 20)
+            ball = Ball(x: limit(n.get(5, 0), 500, 31500), y: limit(n.get(6, 0), 500, 37000), dx: limit(n.get(7, 0), -80, 80), dy: limit(n.get(8, 0), -80, 80))
+            game = State(fresh, bricks: bricks, best: best, score: limit(n.get(1, 0), 0, 1000000), lives: limit(n.get(2, 1), 1, 3), level: level, paddle: limit(n.get(4, 0), 3000, 29000))
+            if parts.get(1, "") == "paused" and ball.dy != 0:
+                return State(game, ball: ball, phase: Phase.Paused)
+            return serve(game)
+        },
+        None => { return fresh }
+    }
+
+fn left_over(bricks: List<Bool>) -> Int:
+    count = 0
+    for brick in bricks:
+        if brick:
+            count += 1
+    return count
+
+# The brick at a place, or -1.
+fn brick_at(bricks: List<Bool>, x: Int, y: Int) -> Int:
+    top = 4000
+    if y < top or y >= top + 5 * 1600 or x < 0 or x >= width():
+        return -1
+    i = (y - top) / 1600 * columns() + x / (width() / columns())
+    if bricks.get(i, false):
+        return i
+    return -1
+
+fn hit_brick(state: State, i: Int) -> State:
+    score = state.score + 10
+    best = state.best
+    if score > best:
+        best = score
+    return State(state, bricks: state.bricks.set(i, false), score: score, best: best, hits: state.hits + 1)
+
+# Move for a few milliseconds, one direction at a time.
+fn move(state: State, ms: Int) -> State:
+    old = state.ball
+    dx = old.dx
+    dy = old.dy
+    var now = state
+    x = old.x + dx * ms
+    if x < radius() or x > width() - radius():
+        dx = -dx
+        x = limit(x, radius(), width() - radius())
+    side = brick_at(now.bricks, x, old.y)
+    if side >= 0:
+        now = hit_brick(now, side)
+        dx = -dx
+        x = old.x
+    y = old.y + dy * ms
+    if y < radius():
+        dy = -dy
+        y = radius()
+    above = brick_at(now.bricks, x, y)
+    if above >= 0:
+        now = hit_brick(now, above)
+        dy = -dy
+        y = old.y
+    # Where the ball meets the paddle decides its direction.
+    touching = y >= paddle_top() - radius() and old.y < paddle_top() + radius()
+    away = x - state.paddle
+    if dy > 0 and touching and away >= -half_paddle() - radius() and away <= half_paddle() + radius():
+        dy = -dy
+        y = paddle_top() - radius()
+        dx = away * -dy / half_paddle()
+        now = State(now, hits: now.hits + 1)
+    return State(now, ball: Ball(x: x, y: y, dx: dx, dy: dy))
+
+fn lose_ball(state: State) -> State:
+    next = State(state, lives: state.lives - 1, misses: state.misses + 1)
+    if next.lives == 0:
+        return State(next, phase: Phase.Over)
+    return serve(next)
+
+fn slide(state: State, ms: Int) -> State:
+    paddle = state.paddle
+    if state.left:
+        paddle -= 32 * ms
+    if state.right:
+        paddle += 32 * ms
+    return State(state, paddle: limit(paddle, half_paddle(), width() - half_paddle()))
+
+# Time passes in small steps, so a slow frame plays the same game.
+fn pass(state: State, ms: Int) -> State:
+    var now = state
+    rest = ms
+    while rest > 0:
+        part = limit(rest, 1, 8)
+        rest -= part
+        now = slide(now, part)
+        if now.phase == Phase.Ready:
+            now = State(now, ball: Ball(now.ball, x: now.paddle))
+        if now.phase == Phase.Playing:
+            now = move(now, part)
+            if now.ball.y > height():
+                now = lose_ball(now)
+            if left_over(now.bricks) == 0:
+                now = serve(State(now, bricks: wall(), level: now.level + 1))
+    return now
+
+# One button does the obvious next thing.
+fn action(state: State) -> State:
+    match state.phase {
+        Phase.Playing => { return State(state, phase: Phase.Paused) },
+        Phase.Over => { return new_game(state.best) },
+        _ => { return State(state, phase: Phase.Playing) }
+    }
+
+fn press(state: State, key: Text, down: Bool) -> State:
+    if key == "ArrowLeft" or key == "a":
+        return State(state, left: down)
+    if key == "ArrowRight" or key == "d":
+        return State(state, right: down)
+    if down and (key == " " or key == "p"):
+        return action(state)
+    return state
+
+pub fn update(state: State, event: Event) -> State:
+    if event.name == "time":
+        return pass(state, elapsed(event))
+    if event.name == "down" or event.name == "up":
+        return press(state, event.value, event.name == "down")
+    if event.name == "field":
+        at = point(event)
+        if at.kind == "press" and state.phase != Phase.Playing:
+            return action(state)
+        if state.phase == Phase.Paused or state.phase == Phase.Over:
+            return state
+        return State(state, paddle: limit(at.x * 100, half_paddle(), width() - half_paddle()))
+    if event.name == "action":
+        return action(state)
+    return state
+
+fn colour(row: Int) -> Text = ["#ff6b4a", "#ff9d3b", "#f2c94c", "#5cc98b", "#56a8f5"].get(row, "#fff")
+
+fn picture(state: State) -> List<Shape>:
+    var shapes: List<Shape> = [Shape.Box(0, 0, 320, 400, "#14202e")]
+    i = 0
+    for brick in state.bricks:
+        if brick:
+            shapes = shapes.append(Shape.Box(i % columns() * 40 + 1, 40 + i / columns() * 16 + 1, 38, 14, colour(i / columns())))
+        i += 1
+    shapes = shapes.append(Shape.Box((state.paddle - half_paddle()) / 100, 375, 60, 8, "#ffffff"))
+    return shapes.append(Shape.Circle(state.ball.x / 100, state.ball.y / 100, 5, "#ffffff"))
+
+fn message(state: State) -> Text:
+    match state.phase {
+        Phase.Ready => { return "Level " + str(state.level) + ". Press Space or tap to serve." },
+        Phase.Playing => { return "Playing" },
+        Phase.Paused => { return "Paused. Press Space or tap to go on." },
+        Phase.Over => { return "Game over with " + str(state.score) + " points." }
+    }
+
+fn button(phase: Phase) -> Text:
+    match phase {
+        Phase.Ready => { return "Serve" },
+        Phase.Playing => { return "Pause" },
+        Phase.Paused => { return "Go on" },
+        Phase.Over => { return "Play again" }
+    }
+
+pub fn view(state: State) -> View:
+    var parts = [
+        View.Title("Bounce"),
+        View.Note("Score " + str(state.score) + " · Best " + str(state.best) + " · Lives " + str(state.lives)),
+        View.Drawing("A ball, a paddle and a wall of bricks", "field", 320, 400, picture(state)),
+        View.Status(message(state)),
+        View.Button(button(state.phase), "action"),
+        View.Note("Move with the arrow keys, the mouse or a finger."),
+        View.Keys("down", "up"),
+        View.Sound(state.hits, 660, 60),
+        View.Sound(state.misses, 160, 300)
+    ]
+    # Nothing moves while the game is paused, so it needs no clock.
+    if state.phase == Phase.Ready or state.phase == Phase.Playing:
+        parts = parts.append(View.Clock("time", 0))
+    return View.Column(parts)
+
+fn send(state: State, name: Text, value: Text) -> State = update(state, Event(name: name, value: value))
+
+test "a serve breaks bricks and scores":
+    game = send(send(start(""), "down", " "), "time", "2500")
+    assert game.score > 0
+    assert left_over(game.bricks) == 40 - game.score / 10
+    assert game.best == game.score
+
+test "slow and fast frames play the same game":
+    var one = send(start(""), "action", "")
+    var many = one
+    one = send(one, "time", "1600")
+    for _ in range(100):
+        many = send(many, "time", "16")
+    assert one == many
+
+test "a paused game comes back where it was":
+    playing = send(send(start(""), "action", ""), "time", "900")
+    back = start(save(playing))
+    assert back.phase == Phase.Paused
+    assert back.ball == playing.ball
+    assert back.bricks == playing.bricks
+    assert save(back) == save(playing)
+
+test "three misses end the game and keep the best score":
+    var game = start("")
+    game = State(game, score: 50, best: 70)
+    for _ in range(3):
+        game = send(send(game, "field", "move 30 0"), "action", "")
+        game = State(game, ball: Ball(x: 20000, y: 39000, dx: 0, dy: 30))
+        game = send(game, "time", "100")
+    assert game.phase == Phase.Over
+    assert start(save(game)).best == 70
+    assert start(save(game)).score == 0
+
+test "a damaged save starts again":
+    fresh = start("")
+    assert start("1 paused ### 1 2") == fresh
+    assert start("hello") == fresh
+    assert start(replace(save(fresh), "3200", "x")).lives == 3
+
+test "keys and pointing move the paddle":
+    held = send(send(start(""), "down", "ArrowLeft"), "time", "100")
+    assert held.paddle == 16000 - 3200
+    assert held.ball.x == held.paddle
+    assert send(send(held, "up", "ArrowLeft"), "time", "100").paddle == held.paddle
+    assert send(held, "field", "move 500 3").paddle == 29000

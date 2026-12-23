@@ -355,3 +355,35 @@ test("check --json reports the actual source field, on stderr", () => {
   assert.equal(error.line, 2);
   assert.equal(error.column, 33);
 });
+test("copying a record changes only the fields that are named", (t) => {
+  const source = `record Inner { n: Int, tag: Text }
+record Outer { inner: Inner, items: List<Int>, open: Bool }
+fn close(o: Outer) = Outer(o, open: false, items: o.items.append(o.inner.n))
+fn deeper(o) = Inner(o.inner, n: o.inner.n + 1)
+a = Outer(inner: Inner(n: 1, tag: "é"), items: [5], open: true)
+b = close(a)
+print a
+print b
+print Outer(b, inner: deeper(b)), Inner(b.inner, n: 9, tag: "z")
+response = HttpResponse(status: 200, type: "text/plain", body: "hi")
+print HttpResponse(response, status: 404).body
+`;
+  const expected = `Outer(inner: Inner(n: 1, tag: é), items: [5], open: true)
+Outer(inner: Inner(n: 1, tag: é), items: [5, 1], open: false)
+Outer(inner: Inner(n: 2, tag: é), items: [5, 1], open: false) Inner(n: 9, tag: z)
+hi
+`;
+  assert.equal(execute(source), expected);
+  assert.equal(compiled(t, source), expected);
+  const start =
+    "record A { x: Int, y: Int }\nrecord B { x: Int, y: Int }\na = A(x: 1, y: 2)\n";
+  for (const [line, message] of [
+    ["print B(a, x: 1)", /Expected B, found A/],
+    ["print A(a, z: 1)", /Unknown field z/],
+    ["print A(a, x: 1, x: 2)", /field x/],
+    ["print A(b, x: 1)", /Unknown name b/],
+    ["print A(A(x: 1, y: 2), x: 1)", /copy a record first/],
+    ["print A(a)", /by name/],
+  ])
+    assert.throws(() => execute(start + line), { message, line: 4 }, line);
+});

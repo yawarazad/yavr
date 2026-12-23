@@ -20,7 +20,7 @@
       property="og:description"
       content="Play a nine-level logic game or share a bill. Read the source as YAVR compiles both examples to WebAssembly in your browser."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha19" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
@@ -598,14 +598,16 @@
         <p>
           HTML and JavaScript handle this interface and validate inputs. YAVR compiles the functions directly
           to WebAssembly when this page loads.
+          The <a href="apps/lamps.html">lamp puzzle</a> and <a href="apps/bill.html">bill splitter</a> also exist as
+          apps written only in YAVR.
           <a href="platforms.html#web">Build the same modules locally</a> or read the
           <a href="roadmap.html">roadmap</a>.
         </p>
       </details>
     </main>
     <script type="module">
-      import { examples } from "./examples.mjs?v=alpha19";
-      import { emitWasm } from "./wasm.mjs?v=alpha19";
+      import { examples } from "./examples.mjs?v=alpha20";
+      import { emitWasm } from "./wasm.mjs?v=alpha20";
       const sources = { signal: examples.signal.source, split: examples.split.source };
       const el = (id) => document.getElementById(id);
       let api, board, moves, current;

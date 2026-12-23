@@ -43,6 +43,8 @@ def main():
            for name in ("table/table.yavr", "stock/main.yavr", "stock/yavr.lock",
                         "stock/packages/table/table.yavr", "scores/main.yavr", "scores/yavr.lock",
                         "scores/packages/table/table.yavr")},
+        **{name + ".yavr": ROOT / "examples/apps" / (name + ".yavr") for name in ("tasks", "bounce")},
+        **{name + ".yavr": ROOT / "examples/portable" / (name + ".yavr") for name in ("lamps", "bill")},
         "memory.yavr": ROOT / "bench/memory/main.yavr",
         "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",

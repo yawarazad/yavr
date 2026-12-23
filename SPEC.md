@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.19 · 23 December 2026 · Experimental**
+**0.1.0-alpha.20 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -78,6 +78,8 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 - Records may contain other records, enums, lists, maps, options and results. Reject `Unit` and function types at any depth. A record can contain itself through a list, a map or an enum case, as in `record Folder { name: Text, folders: List<Folder> }`. A direct field or an `Option` of the same record is rejected with `E102`. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. Collection length does not affect this count.
 - Duplicate field names produce `E101`. Unknown, missing or mistyped fields produce `E102`. For example, `tea.prcie` points to `prcie`, and `price: false` points to `false`. Assigning to a field produces `E103`.
 - Native programs store records by value. Record construction itself requires no arena allocation. Operations in an initializer, such as list creation, still follow the normal allocation rules. The layout is internal and has no foreign calling convention.
+
+**Copying with changes** · `Size(old, wide: 3)` is a new `Size` with the fields of `old`, except that `wide` is 3. `old` must be a name or a field such as `box.size`, and must have the same record type. The original does not change.
 
 **Migrating from Alpha 8** · Existing variables and functions named `record` remain valid. The word introduces a declaration when followed by a type name at the top level. Editors reading inspection schema 1 should tolerate a new `records` array and treat a missing array from older versions as empty.
 
@@ -608,9 +610,50 @@ Callbacks, structures, byte buffers and functions with a variable number of argu
 - Line breaks, comments and single blank lines stay where they are. Several blank lines become one. Lines are never split or joined.
 - A file is written only if the result parses to the same program. A file with a syntax error is left alone and exits with 2.
 
-`yavr lsp` is a language server on standard input and output. It supports diagnostics, hover, definitions, completion, document symbols and formatting for files on disk. Unsaved changes count in every open file that imports them. It never runs the program.
+`yavr lsp` is a language server on standard input and output. It supports diagnostics, hover, definitions, completion, document symbols, formatting, references and renaming for files on disk. Unsaved changes count in every open file that imports them. It never runs the program.
 
-[Editor tests](editor.test.mjs) · [VS Code extension](editors/vscode)
+Renaming changes every use of a name in the open file and in the `.yavr` files beside it. The result is checked before anything changes: the program must still pass, and every name in it must still refer to the same declaration. Otherwise the server refuses and says why. Files with mistakes that may use the name have to be fixed first. Built-in names, packages and the names of C functions keep their names. Renaming an `input` with a default also renames its option.
+
+[Renaming tests](rename.test.mjs) · [Editor tests](editor.test.mjs) · [VS Code extension](editors/vscode)
+
+### 9.5 Apps and games
+
+`yavr build FILE --target app` writes one HTML file. It needs no compiler and no server, and it can be opened from disk. `yavr build FILE --target desktop` writes a Linux program that shows the same page in its own window. The entry file has these functions, where `State` is any type:
+
+| Function | Purpose |
+| --- | --- |
+| `start(saved: Text) -> State` | The first state. `saved` is the text from last time, or empty. |
+| `view(state: State) -> View` | What to show |
+| `update(state: State, event: Event) -> State` | The state after something happened |
+| `save(state: State) -> Text` | Optional. The text to keep |
+
+`from ui import View, Event` gives the types. `ui` comes with YAVR and is written in YAVR. A project's own file or package called `ui` is used instead, but cannot describe an app.
+
+| View | Shows |
+| --- | --- |
+| `Title(text)`, `Note(text)`, `Status(text)` | A heading, a paragraph and a message that screen readers announce when it changes |
+| `Button(label, name)` | A button |
+| `Toggle(label, name, on)` | A button that is on or off. Sends `true` or `false` |
+| `Field(label, name, value)` | A text field. Sends its text after every change |
+| `Check(label, name, checked)` | A checkbox. Sends `true` or `false` |
+| `Row(views)`, `Column(views)`, `Items(views)`, `Grid(columns, views)` | Side by side, one below another, a list, or rows of equal columns |
+| `Form(name, views)` | Pressing Enter sends the form's name. A button with the same name does too |
+| `Drawing(label, name, width, height, shapes)` | A picture that fills the width. The label describes it to people who cannot see it |
+| `Keys(pressed, released)` | Nothing. Sends the key, such as `ArrowLeft`, `a` or a space, under the first name when it goes down and the second when it comes up |
+| `Clock(name, milliseconds)` | Nothing. Reports the time that passed, for every frame if the number is 0 |
+| `Sound(count, pitch, milliseconds)` | Nothing. Plays a tone of that many hertz whenever the count changes |
+
+`Event` has the control's `name` and `value`. `elapsed(event)` gives the milliseconds of a clock, at most 100 or the clock's own interval after a pause. `point(event)` gives the `Point(kind, x, y)` of a drawing, where `kind` is `press`, `move` or `release`. Shapes use whole units of the drawing and CSS colours: `Shape.Box(x, y, width, height, colour)`, `Circle(x, y, radius, colour)`, `Line(x1, y1, x2, y2, thickness, colour)` and `Label(text, x, y, size, colour)`.
+
+After an event the app calls `update`, then `view`, then `save`. Changes made by a clock are saved once a second and when the page closes. If `update` or `view` fails, the page shows the error, keeps the earlier state and stops its clocks until somebody uses a control. Clocks stop while the page is hidden. Other open browser tabs show what was saved.
+
+- A missing or mistyped function produces `E109`. A page built earlier is replaced. Any other existing file is left alone.
+- An app contains the program's source, so do not put secrets in it. Its content policy blocks every network connection.
+- Functions in an app cannot read files, the time of day or the network, and lines after the declarations do not run.
+
+**Desktop windows** · Building needs GCC or Clang. Running needs GTK 3 and WebKitGTK 4.1, which many Linux desktops have. `./bounce --install` adds the app to the app menu for the current user and `./bounce --uninstall` removes it. The saved text is `~/.local/share/yavr-apps/bounce/saved.txt`. It is replaced completely or not at all, and uninstalling keeps it. Two apps with the same name share it.
+
+[Task list](examples/apps/tasks.yavr) · [Bounce](examples/apps/bounce.yavr) · [Lamps](examples/portable/lamps.yavr) · [Bill](examples/portable/bill.yavr) · [App tests](app.test.mjs) · [Browser and window check](toolchain/app_check.py)
 
 ## 10. Diagnostics and limits
 

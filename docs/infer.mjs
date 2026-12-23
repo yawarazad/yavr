@@ -1,5 +1,5 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha19";
-import { parameters, showType } from "./types.mjs?v=alpha19";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha20";
+import { parameters, showType } from "./types.mjs?v=alpha20";
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );
@@ -178,6 +178,7 @@ export function inferSignatures(functions, tests, fail, enums, rules, found) {
           boolean: "Bool",
         }[typeof n.value];
       if (n.record) {
+        if (n.from) join(expr(n.from), n.record, n.from.loc);
         const record = rules.constructorFields(n);
         for (const field of n.fields)
           join(expr(field.x), term(record.fields[field.slot].type), field.loc);

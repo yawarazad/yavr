@@ -36,6 +36,14 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+## Reproducing the Alpha 20 checks
+
+1. Run `node --test`. Repeat `app.test.mjs` and `rename.test.mjs` with `YAVR_CLI=.build/yavr`.
+2. Run `python3 toolchain/app_check.py --chromium PATH --desktop --report bench/apps/alpha20.json` to use four apps in a real browser and two in desktop windows. It needs Playwright, WebKitGTK, `broadwayd` and `dbus-run-session`. The windows open on a private display.
+3. Follow the Alpha 19 steps below with the Alpha 20 sources.
+
+`docs/app.mjs` runs apps in the page, `app-desktop.mjs` holds the window around it and `docs/library.mjs` the `ui` module. `node toolchain/release.mjs` joins them into `app-runtime.mjs` and rebuilds the live demo. `connect` in `docs/names.mjs` finds the declaration of every name. Teach it about any new syntax that introduces names. A test fails for each name it does not know.
+
 ## Reproducing the Alpha 19 checks
 
 1. Run `node --test`. Repeat `editor.test.mjs` with the standalone build as `YAVR_CLI=.build/yavr node --test editor.test.mjs`. It respaces every program in the repository at random and expects the formatter to recover it.

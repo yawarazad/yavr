@@ -7,7 +7,9 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 19 works in your editor.** The [VS Code extension](https://yawarazad.github.io/yavr/tools.html#editors) shows mistakes as you type, and `yavr format` keeps files tidy. New here? [Try YAVR in 20 minutes](TRY.md) and tell us where you got stuck.
+**Build apps and games.** `yavr build bounce.yavr --target app` writes one web page that works offline and saves itself. `--target desktop` makes a Linux window from the same file. [Play Bounce](https://yawarazad.github.io/yavr/apps/bounce.html), [try the task list](https://yawarazad.github.io/yavr/apps/tasks.html) or [read the game](examples/apps/bounce.yavr).
+
+**Works in your editor.** The [VS Code extension](https://yawarazad.github.io/yavr/tools.html#editors) shows mistakes as you type and renames across files, and `yavr format` keeps files tidy. New here? [Try YAVR in 20 minutes](TRY.md) and tell us where you got stuck.
 
 **Share code between projects.** Run `yavr add ../table` or `yavr add https://github.com/name/table v1.0`. A lock file keeps the exact commit and checksums, so projects build offline. [How packages work](SPEC.md#61-packages)
 
@@ -110,13 +112,13 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.19](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.19-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.19-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.20](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.19-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.19-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.19-linux-x86_64
+tar -xf yavr-0.1.0-alpha.20-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.20-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr todo.yavr add "Buy tea"

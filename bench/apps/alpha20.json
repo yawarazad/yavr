@@ -1,0 +1,33 @@
+{
+  "version": "0.1.0-alpha.20",
+  "system": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "browser": "Chromium 156.0.8078.4",
+  "startup_ms": 201,
+  "frame_ms": {
+    "frames": 477,
+    "p50": 16.7,
+    "p95": 16.7,
+    "p99": 16.8,
+    "longest": 83.4
+  },
+  "frame_ms_at_a_quarter_speed": {
+    "frames": 482,
+    "p50": 16.7,
+    "p95": 16.7,
+    "p99": 16.8,
+    "longest": 50
+  },
+  "page_memory_mb": 10.0,
+  "tasks_page_kb": 190,
+  "bounce_page_kb": 199,
+  "lamps_page_kb": 191,
+  "bill_page_kb": 190,
+  "tasks_window_memory_mb": 113,
+  "tasks_window_file_kb": 219,
+  "bounce_window_memory_mb": 124,
+  "bounce_window_file_kb": 227,
+  "host_lines": {
+    "browser": 492,
+    "desktop": 209
+  }
+}

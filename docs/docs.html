@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha19" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha19" />
+    <link rel="stylesheet" href="style.css?v=alpha20" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -309,6 +309,10 @@ print subtotal(tea)</code></pre>
           </p>
           <p><a href="playground.html#receipt">Print a receipt →</a> ·
             <a href="playground.html?mode=inspect-json#receipt">Inspect its fields →</a></p>
+          <p>
+            Records never change. To get a copy with one field changed, name the old record first, as in
+            <code>Item(tea, price: 30)</code>.
+          </p>
           <h2 id="maps">Look up a value by key</h2>
           <p>
             Use a map when a name identifies a value. In this price list the keys are text
@@ -598,6 +602,48 @@ while running:
             complete example. It saves notes to a file and comes with a command-line client.
             Read the <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#73-http">HTTP rules and limits</a>.
           </p>
+          <h2 id="apps">Build an app or a game</h2>
+          <p>
+            Describe the screen with <code>view</code> and what happens next with <code>update</code>. Save this as
+            <code>counter.yavr</code>:
+          </p>
+          <pre><code>from ui import View, Event
+
+pub fn start(saved: Text) -&gt; Int:
+    match parse_int(saved) {
+        Some(count) =&gt; { return count },
+        None =&gt; { return 0 }
+    }
+
+pub fn save(count: Int) -&gt; Text = str(count)
+
+pub fn view(count: Int) -&gt; View = View.Column([
+    View.Title("Cups of tea"),
+    View.Status(str(count)),
+    View.Button("One more", "more")
+])
+
+pub fn update(count: Int, event: Event) -&gt; Int:
+    if event.name == "more":
+        return count + 1
+    return count</code></pre>
+          <p>
+            Run <code>yavr build counter.yavr --target app</code> with the
+            <a href="platforms.html#install">Linux CLI</a> and open <code>counter.html</code>. The count is still there
+            tomorrow, because <code>save</code> keeps it in the browser. The page works offline and contains your source
+            code, so don’t put secrets in it.
+          </p>
+          <p>
+            On Linux, <code>yavr build counter.yavr --target desktop -o counter</code> makes a program with its own
+            window. Run <code>./counter --install</code> to add it to your app menu. This needs GCC or Clang to build
+            and WebKitGTK to run.
+          </p>
+          <p>
+            Games use the same functions with drawings, keys and a clock.
+            <a href="apps/bounce.html">Play Bounce</a>,
+            <a href="https://github.com/yawarazad/yavr/blob/main/examples/apps/bounce.yavr">read its code</a> or
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#95-apps-and-games">see everything a view can show</a>.
+          </p>
           <h2 id="c">Use a C library</h2>
           <p>
             Programs can call libraries that are already on your Linux computer, such as SQLite. Declare the
@@ -879,6 +925,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha19"></script>
+    <script src="ui.js?v=alpha20"></script>
   </body>
 </html>

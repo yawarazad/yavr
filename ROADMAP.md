@@ -12,7 +12,7 @@
 | 1 · Standalone tools | Linux x86-64 verified | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
-| 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
+| 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
 
@@ -40,6 +40,8 @@ Through Alpha 16 the language gained a feature with every release, and most of t
 | [Folder organiser](examples/programs/organise.yavr) | Listing folders, moving files safely | Works |
 | [Reminders](examples/programs/remind.yavr) | Dates, time zones, waiting | Works |
 | [Link checker](examples/programs/links.yavr) | Several requests at once | Works |
+| [Task list app](examples/apps/tasks.yavr) | Controls, events and saving in a browser | Works |
+| [Bounce](examples/apps/bounce.yavr) | Drawing, keys, touch, sound, time, and changing one field of a record | Works |
 | [Expense tracker](examples/database/expenses.yavr) | Calling SQLite, closing what was opened | Works |
 
 Choose the next programs before choosing features. Good candidates come from people who did not write YAVR.
@@ -107,15 +109,21 @@ No program has needed concurrency beyond HTTP requests, so it moved to Phase 4.
 
 ## Phase 4 · Applications and games
 
-- [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
-- [ ] Provide event handling, accessible controls, layout, persistence, keyboard and pointer input, drawing, audio and a frame clock through libraries.
-- [ ] Build a working web interface and desktop window from shared YAVR logic. Replace the prototype's handwritten host controls where the libraries allow it.
-- [ ] Deliver a saved-state game and an offline-capable app. Check keyboard navigation, screen-reader labels, high-DPI screens, resizing, resume and frame timing.
+- [x] Build an app from four [ordinary functions](SPEC.md#95-apps-and-games) that can be tested in a terminal. Check typing, focus, saving, two open tabs, hostile text and working offline with a [task list](examples/apps/tasks.yavr) in a [real browser](toolchain/app_check.py).
+- [x] Provide controls, layout, persistence, keyboard and pointer input, drawing, sound and a clock through the `ui` library, without new syntax.
+- [x] Copy a record with changes, because the game needed it on almost every line. See the [record tests](records.test.mjs).
+- [x] Show the same file in a [desktop window](SPEC.md#95-apps-and-games) on Linux that installs, saves, resumes and uninstalls.
+- [x] Rewrite the prototype's [lamp puzzle](examples/portable/lamps.yavr) and [bill splitter](examples/portable/bill.yavr) without handwritten HTML or JavaScript. They use the same tested rules as the native libraries.
+- [x] Deliver a [game that resumes](examples/apps/bounce.yavr). Check keys, pointing, labels, dense screens, resizing, pausing and frame timing.
 
-Acceptance requires installable desktop builds and a browser build using the same tested rules. Publish frame-time percentiles, memory use, startup time, download size and the code each host still needs.
+Acceptance requires installable desktop builds and a browser build using the same tested rules. [Results](bench/apps/alpha20.json) include frame times, memory, startup, file sizes and the size of each host. Desktop windows are checked on Ubuntu 26.04 only. Nobody has yet tested the apps with a screen reader, in Firefox or in Safari.
+
+No program has needed concurrency beyond HTTP requests or access to platform features, so both moved to Phase 5.
 
 ## Phase 5 · Mobile and distribution
 
+- [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
+- [ ] Test apps with screen readers and in Firefox and Safari. Offer desktop windows on Windows and macOS.
 - [ ] Package the CLI for Linux, macOS and Windows with signed or verifiable downloads, update instructions and an uninstall path. Track CPU architectures separately.
 - [ ] Add Android and iOS projects, touch, permission handling, native APIs and application lifecycle support.
 - [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Publish a support matrix by OS, architecture and tool version.
@@ -130,13 +138,13 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Throughout development
 
-- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). Add renaming and debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
+- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). [Renaming](rename.test.mjs) proves that every other name keeps its meaning. Add debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
 - **Performance** · The goal is the speed of C. [Longer programs](docs/benchmarks.html#heavy) take 1 to 3 times as long as C, and about 7 times for one text task. Each new kind of value gets a C comparison before release. Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
 - **Simplicity** · Try the smallest readable example first. Every new feature needs a motivating program, a defined failure case and a test. Keep platform details in libraries where possible.
 
 ## Current checkpoint and next steps
 
-**Alpha 19 · 23 December 2026** · Editors show mistakes, types and definitions, and `yavr format` keeps one layout. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 20 · 23 December 2026** · A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

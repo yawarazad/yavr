@@ -1,0 +1,90 @@
+# Nine lamps, nine levels. The rules are in signal.yavr, which also builds into
+# native libraries and WebAssembly.
+#   yavr build lamps.yavr --target app
+from ui import View, Event
+from signal import lit, tap, won, start as deal
+
+record Game { level: Int, board: Int, moves: Int }
+
+fn play(level: Int) -> Game = Game(level: level, board: deal(level), moves: 0)
+
+pub fn save(game: Game) -> Text = str(game.level) + " " + str(game.board) + " " + str(game.moves)
+
+fn number(text: Text, low: Int, high: Int) -> Option<Int>:
+    match parse_int(text) {
+        Some(n) => {
+            if n >= low and n <= high:
+                return Some(n)
+        },
+        None => {}
+    }
+    return None
+
+pub fn start(saved: Text) -> Game:
+    parts = words(saved)
+    match number(parts.get(0, ""), 1, 9) {
+        Some(level) => {
+            match number(parts.get(1, ""), 0, 511) {
+                Some(board) => {
+                    match number(parts.get(2, ""), 0, 1000000) {
+                        Some(moves) => { return Game(level: level, board: board, moves: moves) },
+                        None => {}
+                    }
+                },
+                None => {}
+            }
+        },
+        None => {}
+    }
+    return play(1)
+
+pub fn update(game: Game, event: Event) -> Game:
+    if event.name == "restart":
+        return play(game.level)
+    if event.name == "next":
+        return play(game.level % 9 + 1)
+    parts = words(event.name)
+    match number(parts.get(1, ""), 0, 8) {
+        Some(lamp) => {
+            if won(game.board):
+                return game
+            return Game(game, board: tap(game.board, lamp), moves: game.moves + 1)
+        },
+        None => { return game }
+    }
+
+fn message(game: Game) -> Text:
+    unit = " moves"
+    if game.moves == 1:
+        unit = " move"
+    if won(game.board):
+        return "Solved in " + str(game.moves) + unit
+    return str(game.moves) + unit
+
+pub fn view(game: Game) -> View:
+    var lamps: List<View> = []
+    for i in range(9):
+        lamps = lamps.append(View.Toggle(str(i + 1), "lamp " + str(i), lit(game.board, i)))
+    var buttons = [View.Button("Restart", "restart")]
+    if won(game.board):
+        buttons = buttons.append(View.Button("Next level", "next"))
+    return View.Column([
+        View.Title("Light all nine"),
+        View.Note("Level " + str(game.level) + " of 9. A lamp also flips the lamps beside, above and below it."),
+        View.Grid(3, lamps),
+        View.Status(message(game)),
+        View.Row(buttons)
+    ])
+
+test "one move solves the first level":
+    solved = update(start(""), Event(name: "lamp 4", value: "true"))
+    assert won(solved.board)
+    assert message(solved) == "Solved in 1 move"
+    assert update(solved, Event(name: "lamp 0", value: "")) == solved
+    assert update(solved, Event(name: "next", value: "")).level == 2
+
+test "a game comes back and a damaged one starts again":
+    game = update(play(5), Event(name: "lamp 2", value: ""))
+    assert start(save(game)) == game
+    assert start("5 900 1") == play(1)
+    assert start("x") == play(1)

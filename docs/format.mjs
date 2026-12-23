@@ -1,4 +1,4 @@
-import { parse } from "./yavr.mjs?v=alpha19";
+import { parse } from "./yavr.mjs?v=alpha20";
 // Lay out a program the standard way. Only spacing and blank lines change.
 // Line breaks and comments stay where the author put them.
 const token =
@@ -17,7 +17,11 @@ const operators = new Set(
 // Compare programs without positions, so that any other change shows up.
 const shape = (value) =>
   JSON.stringify(value, (key, v) => {
-    if (["loc", "typeLoc", "enumLocations", "testLocations"].includes(key))
+    if (
+      ["loc", "typeLoc", "enumLocations", "testLocations", "tokens"].includes(
+        key,
+      )
+    )
       return undefined;
     if (typeof v === "bigint") return "int " + v;
     if (v instanceof Map) return { map: [...v], payloads: v.payloads };

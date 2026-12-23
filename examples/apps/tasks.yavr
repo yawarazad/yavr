@@ -1,0 +1,109 @@
+# A to-do list for the browser. It saves itself and works offline.
+#   yavr test tasks.yavr
+#   yavr build tasks.yavr --target app
+from ui import View, Event
+
+record Task { title: Text, finished: Bool }
+record State { tasks: List<Task>, draft: Text }
+
+fn read_task(line: Text) -> Task:
+    if starts_with(line, "[x] "):
+        return Task(title: line.slice(4, len(line)), finished: true)
+    if starts_with(line, "[ ] "):
+        return Task(title: line.slice(4, len(line)), finished: false)
+    return Task(title: line, finished: false)
+
+# The saved text from last time, or empty text on the first visit.
+pub fn start(saved: Text) -> State:
+    var tasks: List<Task> = []
+    for line in split(saved, "\n"):
+        if trim(line) != "":
+            tasks = tasks.append(read_task(line))
+    return State(tasks: tasks, draft: "")
+
+pub fn save(state: State) -> Text:
+    text = ""
+    for task in state.tasks:
+        if task.finished:
+            text += "[x] " + task.title + "\n"
+        else:
+            text += "[ ] " + task.title + "\n"
+    return text
+
+fn left(tasks: List<Task>) -> Int:
+    count = 0
+    for task in tasks:
+        if not task.finished:
+            count += 1
+    return count
+
+fn summary(tasks: List<Task>) -> Text:
+    if len(tasks) == 0:
+        return "Nothing to do yet."
+    if left(tasks) == 0:
+        return "All done."
+    return str(left(tasks)) + " of " + str(len(tasks)) + " left"
+
+pub fn view(state: State) -> View:
+    var rows: List<View> = []
+    for task in state.tasks:
+        i = str(len(rows))
+        rows = rows.append(View.Row([
+            View.Check(task.title, "finish " + i, task.finished),
+            View.Button("Remove", "remove " + i)
+        ]))
+    return View.Column([
+        View.Title("My tasks"),
+        View.Form("add", [
+            View.Field("New task", "draft", state.draft),
+            View.Button("Add", "add")
+        ]),
+        View.Status(summary(state.tasks)),
+        View.Items(rows)
+    ])
+
+fn finish(tasks: List<Task>, i: Int, finished: Bool) -> List<Task>:
+    match tasks.get(i) {
+        Some(task) => { return tasks.set(i, Task(title: task.title, finished: finished)) },
+        None => { return tasks }
+    }
+
+pub fn update(state: State, event: Event) -> State:
+    if event.name == "draft":
+        return State(tasks: state.tasks, draft: event.value)
+    if event.name == "add":
+        title = trim(state.draft)
+        if title == "":
+            return state
+        return State(tasks: state.tasks.append(Task(title: title, finished: false)), draft: "")
+    parts = words(event.name)
+    match parse_int(parts.get(1, "")) {
+        Some(i) => {
+            if parts.get(0, "") == "finish":
+                return State(tasks: finish(state.tasks, i, event.value == "true"), draft: state.draft)
+            tasks = state.tasks.slice(0, i) + state.tasks.slice(i + 1, len(state.tasks))
+            return State(tasks: tasks, draft: state.draft)
+        },
+        None => { return state }
+    }
+
+fn after(state: State, names: List<Text>) -> State:
+    var now = state
+    for name in names:
+        now = update(now, Event(name: name, value: "true"))
+    return now
+
+test "add, finish and remove":
+    typed = update(start("[ ] a\n"), Event(name: "draft", value: " Buy tea "))
+    added = after(typed, ["add", "finish 0"])
+    assert save(added) == "[x] a\n[ ] Buy tea\n"
+    assert added.draft == ""
+    assert summary(added.tasks) == "1 of 2 left"
+    assert save(after(added, ["remove 0"])) == "[ ] Buy tea\n"
+
+test "an empty title adds nothing":
+    assert after(start(""), ["add"]) == start("")
+
+test "saved tasks come back":
+    text = "[x] Écrire\n[ ] <b>&\"\n"
+    assert save(start(text)) == text

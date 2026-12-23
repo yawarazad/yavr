@@ -18,17 +18,25 @@ function start() {
     child.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
     child.stdin.write(body);
   };
-  const request = (method, params) =>
+  const ask = (method, params) =>
     new Promise((done) => {
-      if (!running) return done(null);
+      if (!running) return done({});
       const id = next++;
       waiting.set(id, done);
       send({ id, method, params });
     });
+  const request = async (method, params) =>
+    (await ask(method, params)).result ?? null;
+  // Show the reason when the server refuses.
+  const insist = async (method, params) => {
+    const { result, error } = await ask(method, params);
+    if (error) throw new Error(error.message);
+    return result;
+  };
   const ended = (message) => {
     if (!running) return;
     running = false;
-    for (const done of waiting.values()) done(null);
+    for (const done of waiting.values()) done({});
     waiting.clear();
     problems.clear();
     if (message) vscode.window.showErrorMessage(message);
@@ -41,7 +49,7 @@ function start() {
   child.on("exit", (code) =>
     ended(
       code
-        ? `The YAVR language server stopped. It needs YAVR Alpha 19 or later.`
+        ? `The YAVR language server stopped. It needs YAVR Alpha 20 or later.`
         : "",
     ),
   );
@@ -61,8 +69,10 @@ function start() {
       if (message.method === "textDocument/publishDiagnostics") {
         const { uri, diagnostics } = message.params;
         problems.set(vscode.Uri.parse(uri), diagnostics.map(problem));
+      } else if (message.method === "window/showMessage") {
+        vscode.window.showWarningMessage(message.params.message);
       } else if (waiting.has(message.id)) {
-        waiting.get(message.id)(message.result ?? null);
+        waiting.get(message.id)(message);
         waiting.delete(message.id);
       }
     }
@@ -164,6 +174,42 @@ function start() {
           found &&
           new vscode.Location(vscode.Uri.parse(found.uri), range(found.range))
         );
+      },
+    }),
+    vscode.languages.registerReferenceProvider(files, {
+      async provideReferences(document, position, context) {
+        const found = await request("textDocument/references", {
+          ...at(document, position),
+          context,
+        });
+        return (found ?? []).map(
+          (f) => new vscode.Location(vscode.Uri.parse(f.uri), range(f.range)),
+        );
+      },
+    }),
+    vscode.languages.registerRenameProvider(files, {
+      async prepareRename(document, position) {
+        const found = await insist(
+          "textDocument/prepareRename",
+          at(document, position),
+        );
+        return (
+          found && {
+            range: range(found.range),
+            placeholder: found.placeholder,
+          }
+        );
+      },
+      async provideRenameEdits(document, position, newName) {
+        const found = await insist("textDocument/rename", {
+          ...at(document, position),
+          newName,
+        });
+        const edit = new vscode.WorkspaceEdit();
+        for (const [file, changes] of Object.entries(found?.changes ?? {}))
+          for (const { range: r, newText } of changes)
+            edit.replace(vscode.Uri.parse(file), range(r), newText);
+        return edit;
       },
     }),
     vscode.languages.registerCompletionItemProvider(

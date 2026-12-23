@@ -20,13 +20,13 @@
       property="og:description"
       content="Get YAVR Alpha 16 for Linux. Read and write JSON, summarize measurements in your browser and explore earlier releases."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha19" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha19" />
+    <link rel="stylesheet" href="style.css?v=alpha20" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -166,6 +166,30 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha20">0.1.0-alpha.20</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Build apps and games.</strong> <a href="apps/bounce.html">Play Bounce</a>,
+            <a href="apps/lamps.html">light nine lamps</a>, <a href="apps/bill.html">split a bill</a> or
+            <a href="apps/tasks.html">keep a task list</a>. Each is one page written in YAVR that works offline and
+            <a href="docs.html#apps">takes one command to build</a>.
+          </p>
+          <pre>./yavr test bounce.yavr
+./yavr build bounce.yavr --target app
+./yavr build bounce.yavr --target desktop -o bounce
+./bounce --install</pre>
+          <ul>
+            <li>An app is a few ordinary functions, so its rules can be tested in a terminal. A page needs no
+              compiler.</li>
+            <li>Use buttons, fields, checkboxes, lists, drawings, keys, touch, sound and a clock.</li>
+            <li><code>--target desktop</code> opens the same app in its own window on Linux and can add it to your app
+              menu. It needs WebKitGTK, which many Linux desktops have.</li>
+            <li><strong>Change one field of a record</strong> with <code>Size(old, wide: 3)</code>.</li>
+            <li><strong>Rename in your editor.</strong> Press F2 on a name to change it in every file that uses it. YAVR
+              refuses if anything else would change its meaning. You can also find every use of a name.
+              <a href="tools.html#editors">Get the extension</a>.</li>
+          </ul>
+          <p>Alpha 19 programs need no changes.</p>
           <h2 id="alpha19">0.1.0-alpha.19</h2>
           <p class="date">23 December 2026</p>
           <p>
@@ -624,6 +648,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha19"></script>
+    <script src="ui.js?v=alpha20"></script>
   </body>
 </html>

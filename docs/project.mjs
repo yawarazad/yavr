@@ -1,8 +1,12 @@
-import { builtinRecords } from "./standard.mjs?v=alpha19";
-import { showType } from "./types.mjs?v=alpha19";
+import { builtinRecords } from "./standard.mjs?v=alpha20";
+import { library } from "./library.mjs?v=alpha20";
+import { showType } from "./types.mjs?v=alpha20";
 // One project loader is shared by the browser, the CLI and the C backend.
 // Only the host decides where files come from. Imports are sibling identifiers.
 const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);
+// Copy a name or field access, keeping its position.
+const structuredCopy = (n) =>
+  n.base ? { ...n, base: structuredCopy(n.base) } : { ...n };
 export function link(project, parse) {
   const options = typeof project === "string" ? { source: project } : project;
   const { source, file = "main.yavr", modules = {}, unlimited } = options;
@@ -57,7 +61,7 @@ export function link(project, parse) {
         : unit.records.has(name)
           ? "record"
           : "fn";
-      symbols.set(name, { key, kind });
+      symbols.set(name, { key, kind, record: unit.records.get(name) });
     }
     unit.symbols = symbols;
     for (const entry of unit.imports) {
@@ -65,6 +69,7 @@ export function link(project, parse) {
       const found = locate(module, unit, loc);
       entry.file = found.name;
       const other = load(found.name, found.source, { owner: unit, loc });
+      if (found.library) other.library = true;
       for (const { name, alias, loc } of names) {
         if (!other.exports.has(name))
           unit.fail(
@@ -117,6 +122,12 @@ export function link(project, parse) {
         loc,
         "E107",
       );
+    if (!found.length && library.has(module))
+      return {
+        name: module + ".yavr",
+        source: library.get(module),
+        library: true,
+      };
     if (!found.length)
       unit.fail(
         "Missing module " +
@@ -184,6 +195,27 @@ export function link(project, parse) {
           symbols.get(n.record)?.kind !== "record"
         )
           unit.fail("Unknown record " + n.record, n.loc, "E102");
+        if (n.from) {
+          const names = builtinRecords.get(n.record)?.map(([name]) => name) ?? [
+            ...symbols.get(n.record).record.byName.keys(),
+          ];
+          const changed = new Set(n.fields.map((f) => f.name));
+          for (const name of names)
+            if (!changed.has(name))
+              n.fields.push({
+                name,
+                loc: n.from.loc,
+                copied: true,
+                x: {
+                  base: structuredCopy(n.from),
+                  field: name,
+                  loc: n.from.loc,
+                  copied: true,
+                },
+              });
+          // Nothing else is left to copy when every field is given.
+          walk(n.from);
+        }
         n.record = resolve(n.record, "record");
         for (const field of n.fields) walk(field.x);
       }

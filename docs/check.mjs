@@ -4,20 +4,20 @@ import {
   builtinRecords,
   hostFunctions,
   orderable,
-} from "./standard.mjs?v=alpha19";
+} from "./standard.mjs?v=alpha20";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=alpha19";
-import { inferSignatures } from "./infer.mjs?v=alpha19";
-import { recordRules } from "./records.mjs?v=alpha19";
+} from "./types.mjs?v=alpha20";
+import { inferSignatures } from "./infer.mjs?v=alpha20";
+import { recordRules } from "./records.mjs?v=alpha20";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha19";
+} from "./generics.mjs?v=alpha20";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -338,6 +338,7 @@ export function validate(
           return prim[typeof n.value];
         }
         if (n.record) {
+          if (n.from) expr(n.from, n.record);
           const record = rules.constructorFields(n);
           for (const { name, slot, x } of n.fields)
             expr(x, record.fields[slot].type, record.name + "." + name);

@@ -1,0 +1,275 @@
+"""Use the example apps in a real browser and in desktop windows.
+
+    python3 toolchain/app_check.py [--chromium PATH] [--desktop] [--report FILE]
+
+Needs Playwright. --desktop also needs .build/yavr, WebKitGTK, broadwayd and
+dbus-run-session. Its windows open on a private display that nobody sees.
+"""
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import platform
+import signal
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Thread
+import time
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+APPS = ROOT / "docs/apps"
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def same(actual, expected):
+    if actual != expected:
+        raise AssertionError(f"Expected {expected!r}, found {actual!r}")
+
+
+def check(browser, url):
+    context = browser.new_context()
+    page, problems, requests = context.new_page(), [], []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.on("request", lambda r: requests.append(r.url))
+    page.goto(url)
+    same(page.title(), "My tasks")
+    field = page.get_by_label("New task")
+    hostile = "<img src=x onerror=alert(1)>"
+    for title in ("Buy tea", hostile, "Écrire 🍵"):
+        field.focus()
+        page.keyboard.type(title)
+        page.keyboard.press("Enter")
+        same(field.input_value(), "")
+        same(field.evaluate("e => e === document.activeElement"), True)
+    same(page.locator("img").count(), 0)
+    # Typing in the middle keeps the cursor in place.
+    page.keyboard.type("mid")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.type("X")
+    same(field.input_value(), "miXd")
+    # Every control works from the keyboard.
+    page.get_by_label("Buy tea", exact=True).focus()
+    page.keyboard.press("Space")
+    same(page.get_by_role("status").inner_text(), "2 of 3 left")
+    # A second tab starts from the saved tasks, and changes reach the first.
+    other = context.new_page()
+    other.goto(url)
+    same(other.get_by_role("checkbox").first.is_checked(), True)
+    other.get_by_role("button", name="Remove Buy tea").click()
+    page.wait_for_function("document.querySelectorAll('input[type=checkbox]').length === 2")
+    # No connection is needed, and focus stays in the app after a removal.
+    context.set_offline(True)
+    page.get_by_role("button", name="Remove Écrire 🍵").click()
+    same(page.evaluate("document.getElementById('app').contains(document.activeElement)"), True)
+    context.set_offline(False)
+    page.reload()
+    same(page.get_by_role("checkbox").count(), 1)
+    same(page.get_by_label(hostile).count() >= 1, True)
+    page.set_viewport_size({"width": 320, "height": 700})
+    same(page.evaluate("document.documentElement.scrollWidth > innerWidth"), False)
+    same([r for r in requests if r != url], [])
+    # A browser without storage still works and says that nothing is saved.
+    private = browser.new_context()
+    private.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw Error('off') }})")
+    alone = private.new_page()
+    alone.goto(url)
+    same(alone.get_by_role("alert").inner_text(), "This browser is not saving your changes.")
+    alone.get_by_label("New task").fill("a")
+    alone.get_by_role("button", name="Add").click()
+    same(alone.get_by_role("checkbox").count(), 1)
+    same(alone.get_by_role("alert").inner_text(), "This browser is not saving your changes.")
+    same(problems, [])
+
+
+def play(page, seconds):
+    """Sweep the paddle and measure frames. Returns milliseconds."""
+    page.reload()
+    page.evaluate("""() => {
+        window.frames_ = []; let last = performance.now();
+        const next = (now) => { frames_.push(now - last); last = now; requestAnimationFrame(next); };
+        requestAnimationFrame(next);
+    }""")
+    box = page.locator("canvas").bounding_box()
+    until, step = time.monotonic() + seconds, 0
+    while time.monotonic() < until:
+        if page.get_by_role("button").inner_text() != "Pause":
+            page.get_by_role("button").click()
+        step += 1
+        page.mouse.move(box["x"] + box["width"] * (0.1 + 0.8 * abs(step % 40 - 20) / 20), box["y"] + 50)
+        page.wait_for_timeout(30)
+    times = sorted(page.evaluate("frames_.slice(5)"))
+    pick = lambda share: round(times[min(len(times) - 1, int(len(times) * share))], 1)
+    return {"frames": len(times), "p50": pick(.5), "p95": pick(.95), "p99": pick(.99), "longest": round(times[-1], 1)}
+
+
+def games(browser, report):
+    context = browser.new_context(viewport={"width": 420, "height": 760}, device_scale_factor=2)
+    page, problems = context.new_page(), []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.goto((APPS / "bounce.html").as_uri())
+    report["startup_ms"] = page.evaluate("Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd)")
+    same(page.get_by_role("img").get_attribute("aria-label"), "A ball, a paddle and a wall of bricks")
+    # Sharp on a dense screen, and again after the window changes size.
+    same(page.evaluate("(c => c.width === c.clientWidth * 2)(document.querySelector('canvas'))"), True)
+    page.set_viewport_size({"width": 340, "height": 700})
+    page.wait_for_function("(c => c.width === c.clientWidth * 2)(document.querySelector('canvas'))")
+    same(page.evaluate("document.documentElement.scrollWidth > innerWidth"), False)
+    page.set_viewport_size({"width": 420, "height": 760})
+    # Keys move the paddle, and Space serves and pauses.
+    page.keyboard.down("ArrowLeft")
+    page.wait_for_timeout(300)
+    page.keyboard.up("ArrowLeft")
+    page.keyboard.press("Space")
+    same(page.get_by_role("status").inner_text(), "Playing")
+    page.keyboard.press("p")
+    same(page.get_by_role("status").inner_text(), "Paused. Press Space or tap to go on.")
+    key = "localStorage.getItem('yavr:' + location.pathname)"
+    saved = page.evaluate(key)
+    same(int(saved.split()[7]) < 16000, True)
+    page.reload()
+    same(page.get_by_role("status").inner_text(), "Paused. Press Space or tap to go on.")
+    same(page.evaluate(key), saved)
+    # A paused game asks for no frames at all.
+    page.evaluate("() => { window.asked = 0; const f = requestAnimationFrame; window.requestAnimationFrame = (g) => { asked++; return f(g); }; }")
+    page.wait_for_timeout(200)
+    same(page.evaluate("asked"), 0)
+    page.reload()
+    report["frame_ms"] = play(page, 8)
+    slow = context.new_cdp_session(page)
+    slow.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    report["frame_ms_at_a_quarter_speed"] = play(page, 8)
+    slow.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+    slow.send("HeapProfiler.collectGarbage")
+    report["page_memory_mb"] = round(page.evaluate("performance.memory.usedJSHeapSize") / 1e6, 1)
+
+    page.goto((APPS / "lamps.html").as_uri())
+    page.get_by_role("button", name="5", exact=True).focus()
+    page.keyboard.press("Enter")
+    same(page.get_by_role("status").inner_text(), "Solved in 1 move")
+    same(page.get_by_role("button", name="1", exact=True).get_attribute("aria-pressed"), "true")
+    page.get_by_role("button", name="Next level").click()
+    page.reload()
+    same(page.get_by_text("Level 2 of 9").count(), 1)
+    page.goto((APPS / "bill.html").as_uri())
+    page.get_by_label("Bill in dollars").fill("10")
+    same(page.get_by_role("status").inner_text(), "Total with tip: $11.50")
+    page.get_by_label("People").fill("0")
+    same(page.get_by_role("status").inner_text(), "The number of people must be a whole number from 1 to 10.")
+    same(problems, [])
+
+
+def memory(pid):
+    """Proportional memory of an app and its WebKit helpers in MB."""
+    found, total = [pid], 0
+    for each in found:
+        try:
+            found += map(int, Path(f"/proc/{each}/task/{each}/children").read_text().split())
+            if Path(f"/proc/{each}/comm").read_text().startswith(("tasks", "bounce", "WebKit")):
+                rows = Path(f"/proc/{each}/smaps_rollup").read_text().splitlines()
+                total += int(next(r for r in rows if r.startswith("Pss:")).split()[1])
+        except OSError:
+            pass
+    return round(total / 1024)
+
+
+def windows(browser, folder, report):
+    """Build, install, use, close, reopen and remove two desktop apps."""
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
+    runtime = folder / "run"
+    runtime.mkdir(mode=0o700)
+    env.update(GDK_BACKEND="broadway", BROADWAY_DISPLAY=":7", XDG_RUNTIME_DIR=str(runtime),
+               XDG_DATA_HOME=str(folder / "data"), WEBKIT_DISABLE_COMPOSITING_MODE="1")
+    typed = 'Buy "tea", then type quickly without losing a single letter 0123456789'
+    for name in ("tasks", "bounce"):
+        app = folder / name
+        subprocess.run([ROOT / ".build/yavr", "build", ROOT / f"examples/apps/{name}.yavr", "--target", "desktop", "-o", app],
+                       check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([app, "--install"], check=True, env=env, stdout=subprocess.DEVNULL)
+        home = folder / "data/yavr-apps" / name
+        saved = home / "saved.txt"
+        before = None
+        for visit in (1, 2):
+            with open(folder / "log", "a") as log:
+                display = subprocess.Popen(["broadwayd", "--address", "127.0.0.1", "--port", "8097", ":7"], env=env, stdout=log, stderr=log)
+                time.sleep(.8)
+                page = browser.new_page(viewport={"width": 760, "height": 960})
+                page.goto("http://127.0.0.1:8097/")
+                running = subprocess.Popen(["dbus-run-session", "--", home / "app"], env=env, stdout=log, stderr=log, start_new_session=True)
+                try:
+                    time.sleep(4)
+                    if visit == 1 and name == "tasks":
+                        page.mouse.click(350, 224)
+                        time.sleep(.4)  # The click travels through three processes.
+                        page.keyboard.type(typed, delay=15)
+                        page.keyboard.press("Enter")
+                    if visit == 1 and name == "bounce":
+                        page.mouse.click(350, 400)
+                        time.sleep(1.2)
+                    if visit == 2:
+                        same(saved.read_text(), before)
+                    report[f"{name}_window_memory_mb"] = memory(running.pid)
+                    time.sleep(.5)
+                    page.mouse.click(585, 141)  # The window's own close button.
+                    same(running.wait(5), 0)
+                finally:
+                    try:
+                        os.killpg(running.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    page.close()
+                    display.terminate()
+                    display.wait()
+            now = saved.read_text()
+            if name == "tasks":
+                same(now, f"[ ] {typed}\n")
+            else:
+                same(now.split()[1] in ("paused", "ready"), True)
+                if visit == 2:
+                    same(now, before)
+            before = now
+        subprocess.run([home / "app", "--uninstall"], check=True, env=env, stdout=subprocess.DEVNULL)
+        same([p.name for p in home.iterdir()], ["saved.txt"])
+        report[f"{name}_window_file_kb"] = round(app.stat().st_size / 1024)
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--chromium", help="Browser to use instead of Playwright's own")
+    options.add_argument("--desktop", action="store_true", help="Also check desktop windows")
+    options.add_argument("--report", type=Path, help="Write the measurements to this file")
+    chosen = options.parse_args()
+    report = {"version": json.loads((ROOT / "package.json").read_text())["version"], "system": platform.platform(terse=True)}
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=APPS))
+    Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chosen.chromium)
+        check(browser, f"http://127.0.0.1:{server.server_port}/tasks.html")
+        check(browser, (APPS / "tasks.html").as_uri())
+        report["browser"] = "Chromium " + browser.version
+        games(browser, report)
+        for name in ("tasks", "bounce", "lamps", "bill"):
+            report[f"{name}_page_kb"] = round((APPS / (name + ".html")).stat().st_size / 1024)
+        if chosen.desktop:
+            with TemporaryDirectory() as folder:
+                windows(browser, Path(folder), report)
+        browser.close()
+    # What each host still needs besides the YAVR program.
+    report["host_lines"] = {"browser": len((ROOT / "docs/app.mjs").read_text().splitlines()),
+                            "desktop": len((ROOT / "app-desktop.mjs").read_text().splitlines())}
+    text = json.dumps(report, indent=2) + "\n"
+    if chosen.report:
+        chosen.report.write_text(text)
+    print(text + "Four apps work in the browser" + (" and two in desktop windows." if chosen.desktop else "."))
+
+
+if __name__ == "__main__":
+    main()

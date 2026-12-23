@@ -1,4 +1,4 @@
-import { storable } from "./types.mjs?v=alpha19";
+import { storable } from "./types.mjs?v=alpha20";
 // Keep nominal type names intact. Count expanded fields once per declaration
 // so a small graph of repeated types cannot generate unbounded C layouts.
 // A list, a map and an enum case refer to their contents, so a record may

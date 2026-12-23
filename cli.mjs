@@ -1,11 +1,13 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha19";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha20";
 import { crossTest } from "./cross.mjs";
+import { appPage, mark } from "./app-page.mjs";
+import { desktopSource } from "./app-desktop.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha19";
+import { format } from "./docs/format.mjs?v=alpha20";
 import { languageServer } from "./lsp.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha19";
-const version = "0.1.0-alpha.19";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha20";
+const version = "0.1.0-alpha.20";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -49,7 +51,7 @@ export function main(argv, host) {
   yavr call FILE FUNCTION INTEGER [--json]
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
-  yavr build [FILE] --target wasm|lib|header [-o OUTPUT]
+  yavr build [FILE] --target app|desktop|wasm|lib|header [-o OUTPUT]
   yavr add FOLDER|GIT_ADDRESS [VERSION]
   yavr install
   yavr remove PACKAGE
@@ -326,25 +328,36 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         }
         const target = options.get("--target") ?? "native";
         if (
-          !["native", "wasm", "lib", "header"].includes(target) ||
+          !["native", "app", "desktop", "wasm", "lib", "header"].includes(
+            target,
+          ) ||
           (target !== "native" && options.has("--entry"))
         )
           invalid();
-        if (target === "lib" && !host.platform.startsWith("linux"))
+        if (
+          ["lib", "desktop"].includes(target) &&
+          !host.platform.startsWith("linux")
+        )
           throw Object.assign(
-            Error("Shared libraries currently require Linux."),
+            Error(
+              target === "lib"
+                ? "Shared libraries currently require Linux."
+                : "Desktop apps currently require Linux. Use --target app instead.",
+            ),
             { code: "E201" },
           );
         const ext =
           target === "header"
             ? ".h"
-            : target === "wasm"
-              ? ".wasm"
-              : target === "lib"
-                ? ".so"
-                : host.windows
-                  ? ".exe"
-                  : "";
+            : target === "app"
+              ? ".html"
+              : target === "wasm"
+                ? ".wasm"
+                : target === "lib"
+                  ? ".so"
+                  : host.windows
+                    ? ".exe"
+                    : "";
         const dest =
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
@@ -353,16 +366,28 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         const code =
           target === "header"
             ? emitHeader(source)
-            : target === "wasm"
-              ? emitWasm(source)
-              : emitC(
-                  source,
-                  options.get("--entry") ?? "main",
-                  target === "lib",
-                );
+            : target === "app"
+              ? appPage(source)
+              : target === "desktop"
+                ? desktopSource(appPage(source), basename(dest))
+                : target === "wasm"
+                  ? emitWasm(source)
+                  : emitC(
+                      source,
+                      options.get("--entry") ?? "main",
+                      target === "lib",
+                    );
         try {
           if (target === "header") host.create(dest, code);
-          else if (target === "wasm") host.bytes(dest, code.buffer);
+          else if (target === "app") {
+            // Replace an app built earlier, and nothing else.
+            const before = host.readText(dest);
+            if (before === undefined) host.create(dest, code);
+            else if (!before?.includes(mark))
+              throw Error(`${dest} already exists and is not a YAVR app`);
+            else if (!host.writeText(dest, code))
+              throw Error("Cannot write " + dest);
+          } else if (target === "wasm") host.bytes(dest, code.buffer);
           else host.compile(code, dest, target === "lib");
         } catch (e) {
           throw Object.assign(Error(e.message), { code: "E201" });

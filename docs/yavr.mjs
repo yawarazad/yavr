@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha19";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha19";
+import { timeOperation } from "./time.mjs?v=alpha20";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha20";
 import {
   textFunctions,
   textOperation,
@@ -13,17 +13,17 @@ import {
   timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha19";
-import { Json, jsonOperation } from "./json.mjs?v=alpha19";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha19";
+} from "./standard.mjs?v=alpha20";
+import { Json, jsonOperation } from "./json.mjs?v=alpha20";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha20";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha19";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha19";
-import { validate } from "./check.mjs?v=alpha19";
-import { isFunction } from "./types.mjs?v=alpha19";
+} from "./decimal.mjs?v=alpha20";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha20";
+import { validate } from "./check.mjs?v=alpha20";
+import { isFunction } from "./types.mjs?v=alpha20";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -288,18 +288,51 @@ export function parse(source, file, found) {
     const name =
       builtinRecords.has(peek()) && tokens[at + 1]?.s === "(" ? pop() : id();
     if (eat("(")) {
-      if (peek() !== ")" && tokens[at + 1]?.s === ":") {
+      const from = copied();
+      if (from || (peek() !== ")" && tokens[at + 1]?.s === ":")) {
         const fields = seq(")", () => {
           const loc = tokens[at],
             name = id();
           need(":");
           return { name, loc, x: expr() };
         });
-        return { record: name, fields, loc };
+        return from
+          ? { record: name, from, fields, loc }
+          : { record: name, fields, loc };
       }
-      return { name, args: seq(")", () => expr()), loc };
+      const args = seq(")", () => {
+        const arg = expr();
+        if (peek() === ":")
+          fail(
+            "Name every field, or copy a record first, as in Size(old, wide: 3). Old must be a name or a field.",
+          );
+        return arg;
+      });
+      return { name, args, loc };
     }
     return { name, loc };
+  }
+  // Size(old, wide: 3) copies old and changes one field. The copied value is a
+  // name or a field, so reading it several times cannot repeat any work.
+  function copied() {
+    let i = at;
+    const name = (token) => /^[A-Za-z_]\w*$/.test(token?.s ?? "");
+    while (name(tokens[i]) && tokens[i + 1]?.s === ".") i += 2;
+    if (
+      !name(tokens[i]) ||
+      tokens[i + 1]?.s !== "," ||
+      !name(tokens[i + 2]) ||
+      tokens[i + 3]?.s !== ":"
+    )
+      return;
+    const start = tokens[at];
+    let from = { name: id(), loc: start };
+    while (eat(".")) {
+      const loc = tokens[at];
+      from = { base: from, field: id(), loc };
+    }
+    need(",");
+    return from;
   }
   function arm() {
     const loc = tokens[at];
@@ -501,6 +534,7 @@ export function parse(source, file, found) {
       return t + "<" + args + ">";
     }
     if (!/^[a-zA-Z_]\w*$/.test(t)) fail("Expected a type", tokens[at - 1]);
+    tokens[at - 1].type = true;
     return t;
   }
   // C functions and the handles they work with. A handle type is a record
@@ -860,6 +894,7 @@ export function parse(source, file, found) {
     tests,
     testLocations,
     enumLocations,
+    tokens,
     fail,
   };
 }
@@ -1974,6 +2009,19 @@ function prepareProgram(project) {
       call(codeFor(name), [range(BigInt(input), f.loc)], f.loc),
     );
   }
+  // Call a function of the entry file with values that YAVR made. Apps keep
+  // their state between calls this way.
+  function apply(name, values) {
+    const key = entry(name),
+      f = functions.get(key);
+    interpreted(f);
+    budget = maxSteps;
+    try {
+      return guard(() => call(codeFor(key), [...values], f.loc));
+    } finally {
+      flush();
+    }
+  }
   // The host's own stack can run out before the call limit does.
   function guard(action) {
     depth = 0;
@@ -2090,6 +2138,7 @@ function prepareProgram(project) {
     enums,
     records,
     invoke,
+    apply,
     executeMode,
     entry,
     inspect,

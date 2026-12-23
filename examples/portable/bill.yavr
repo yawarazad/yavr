@@ -1,0 +1,83 @@
+# Split a bill down to the cent. The rules are in split.yavr.
+#   yavr build bill.yavr --target app
+from ui import View, Event
+from split import tip, share
+
+record Bill { amount: Text, percent: Text, people: Text }
+
+pub fn start(saved: Text) -> Bill = Bill(amount: "42.50", percent: "15", people: "3")
+
+pub fn update(bill: Bill, event: Event) -> Bill:
+    if event.name == "amount":
+        return Bill(bill, amount: event.value)
+    if event.name == "percent":
+        return Bill(bill, percent: event.value)
+    if event.name == "people":
+        return Bill(bill, people: event.value)
+    return bill
+
+fn whole(text: Text, name: Text, low: Int, high: Int) -> Result<Int, Text>:
+    match parse_int(trim(text)) {
+        Some(n) => {
+            if n >= low and n <= high:
+                return Ok(n)
+        },
+        None => {}
+    }
+    return Err(name + " must be a whole number from " + str(low) + " to " + str(high) + ".")
+
+fn cents(text: Text) -> Result<Int, Text>:
+    match parse_decimal(replace(trim(text), ",", ".")) {
+        Some(n) => {
+            if n >= 0.0 and n < 100000.0 and round(n, 2) == n:
+                match parse_int(replace(format_decimal(n, 2), ".", "")) {
+                    Some(amount) => { return Ok(amount) },
+                    None => {}
+                }
+        },
+        None => {}
+    }
+    return Err("The bill must be an amount from 0 to 99999.99.")
+
+fn money(amount: Int) -> Text:
+    rest = str(amount % 100)
+    if len(rest) == 1:
+        rest = "0" + rest
+    return "$" + str(amount / 100) + "." + rest
+
+fn lines(bill: Bill) -> Result<List<Text>, Text>:
+    amount = cents(bill.amount)?
+    percent = whole(bill.percent, "The tip", 0, 100)?
+    people = whole(bill.people, "The number of people", 1, 10)?
+    var rows = ["Total with tip: " + money(amount + tip(amount, percent))]
+    for i in range(people):
+        rows = rows.append("Guest " + str(i + 1) + ": " + money(share(amount, percent, people, i)))
+    return Ok(rows)
+
+pub fn view(bill: Bill) -> View:
+    var result: List<View> = []
+    match lines(bill) {
+        Ok(rows) => {
+            result = result.append(View.Status(rows.get(0, "")))
+            var guests: List<View> = []
+            for row in rows.slice(1, len(rows)):
+                guests = guests.append(View.Note(row))
+            result = result.append(View.Items(guests))
+        },
+        Err(problem) => { result = result.append(View.Status(problem)) }
+    }
+    return View.Column([
+        View.Title("Split the bill"),
+        View.Field("Bill in dollars", "amount", bill.amount),
+        View.Field("Tip in percent", "percent", bill.percent),
+        View.Field("People", "people", bill.people),
+        View.Column(result)
+    ])
+
+test "shares add up and extra cents go to the first guests":
+    assert lines(Bill(amount: "10", percent: "0", people: "3")) == Ok(["Total with tip: $10.00", "Guest 1: $3.34", "Guest 2: $3.33", "Guest 3: $3.33"])
+
+test "commas work and mistakes are explained":
+    assert cents("42,5") == Ok(4250)
+    assert cents("1.005") == Err("The bill must be an amount from 0 to 99999.99.")
+    assert lines(Bill(amount: "1", percent: "x", people: "3")) == Err("The tip must be a whole number from 0 to 100.")

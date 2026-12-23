@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.19 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.20 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -80,6 +80,10 @@ Use the standalone Linux command (replace node yavr below with yavr) or run from
 - node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
 - node yavr format main.yavr rewrites a file in the standard layout. Add --check to report without changing it. Use - to read stdin and print the result.
 - node yavr lsp is a language server for editors.
+- node yavr build FILE --target app writes one offline HTML file. --target desktop -o NAME makes a Linux window. Write from ui import View, Event, then pub fn start(saved: Text) -> State, view(state: State) -> View, update(state: State, event: Event) -> State and optionally save(state: State) -> Text. State is any type.
+- Views: View.Title(text), Note(text), Status(text), Button(label, name), Toggle(label, name, on), Field(label, name, value), Check(label, name, checked), Row(list), Column(list), Items(list), Grid(columns, list), Form(name, list), Drawing(label, name, width, height, shapes), Keys(pressed_name, released_name), Clock(name, ms), Sound(count, hertz, ms). event.name is the control and event.value its text or "true"/"false".
+- For games also import Shape, point and elapsed from ui. Shapes: Shape.Box(x, y, w, h, colour), Circle(x, y, r, colour), Line(x1, y1, x2, y2, thickness, colour), Label(text, x, y, size, colour). point(event) has kind ("press", "move" or "release"), x and y. elapsed(event) is the milliseconds of a clock. Coordinates are Int. See examples/apps/bounce.yavr.
+- Records are immutable. Item(old, price: 3) copies old with one field changed. old must be a variable or a field.
 - node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers. If there are several, the errors array lists them all.
 - node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
 - node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable on Linux with GCC or Clang.
