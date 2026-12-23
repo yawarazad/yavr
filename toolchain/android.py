@@ -43,15 +43,24 @@ def main():
         run(tools / "aapt2", "compile", "--dir", HERE / "res", "-o", out / "res.zip")
         run(tools / "aapt2", "link", "-I", platform, "--manifest", HERE / "AndroidManifest.xml",
             "-o", out / "shell.apk", out / "res.zip")
-        with zipfile.ZipFile(out / "shell.apk") as shell:
-            parts = {name: shell.read(name) for name in sorted(shell.namelist())}
+        # Google Play takes the same parts in another encoding.
+        run(tools / "aapt2", "link", "--proto-format", "-I", platform, "--manifest", HERE / "AndroidManifest.xml",
+            "-o", out / "bundle.zip", out / "res.zip")
+        both = []
+        for name in ("shell.apk", "bundle.zip"):
+            with zipfile.ZipFile(out / name) as shell:
+                both.append({name: shell.read(name) for name in sorted(shell.namelist())})
+        parts, bundle = both
         parts["classes.dex"] = (out / "classes.dex").read_bytes()
     lines = ["// Generated from toolchain/android/ by toolchain/android.py.",
-             f'export const shellSource = "{sources()}";', "export const shell = {"]
-    for name, data in parts.items():
-        lines.append(f'  "{name}":\n    "{b64encode(data).decode()}",')
-        print(name, len(data))
-    (ROOT / "app-android-shell.mjs").write_text("\n".join(lines + ["};\n"]))
+             f'export const shellSource = "{sources()}";']
+    for title, files in (("shell", parts), ("bundleShell", bundle)):
+        lines.append(f"export const {title} = {{")
+        for name, data in files.items():
+            lines.append(f'  "{name}":\n    "{b64encode(data).decode()}",')
+            print(title, name, len(data))
+        lines.append("};")
+    (ROOT / "app-android-shell.mjs").write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

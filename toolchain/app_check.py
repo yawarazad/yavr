@@ -1,8 +1,10 @@
 """Use the example apps in a real browser and in desktop windows.
 
-    python3 toolchain/app_check.py [--chromium PATH] [--desktop] [--report FILE]
+    python3 toolchain/app_check.py [--browser NAME] [--axe FILE] [--desktop] [--report FILE]
 
-Needs Playwright. --desktop also needs .build/yavr, WebKitGTK, broadwayd and
+Needs Playwright. NAME is chromium, firefox or webkit, the engine of Safari.
+--axe names the axe.min.js of axe-core, which looks for accessibility problems.
+--desktop also needs .build/yavr, WebKitGTK, broadwayd and
 dbus-run-session. Its windows open on a private display that nobody sees.
 """
 import argparse
@@ -144,13 +146,18 @@ def games(browser, report):
     same(page.evaluate("asked"), 0)
     page.reload()
     report["frame_ms"] = play(page, 8)
+    if browser.browser_type.name != "chromium":
+        return more(page, problems)
     slow = context.new_cdp_session(page)
     slow.send("Emulation.setCPUThrottlingRate", {"rate": 4})
     report["frame_ms_at_a_quarter_speed"] = play(page, 8)
     slow.send("Emulation.setCPUThrottlingRate", {"rate": 1})
     slow.send("HeapProfiler.collectGarbage")
     report["page_memory_mb"] = round(page.evaluate("performance.memory.usedJSHeapSize") / 1e6, 1)
+    more(page, problems)
 
+
+def more(page, problems):
     page.goto((APPS / "lamps.html").as_uri())
     page.get_by_role("button", name="5", exact=True).focus()
     page.keyboard.press("Enter")
@@ -179,6 +186,30 @@ def memory(pid):
         except OSError:
             pass
     return round(total / 1024)
+
+
+def accessible(browser, axe):
+    """Look at every app in both themes, before and after it is used."""
+    looks = 0
+    for theme in ("light", "dark"):
+        page = browser.new_page(color_scheme=theme, viewport={"width": 375, "height": 760})
+        for name in ("tasks", "bounce", "lamps", "bill"):
+            page.goto((APPS / (name + ".html")).as_uri())
+            for used in (False, True):
+                if used and name == "tasks":
+                    page.get_by_label("New task").fill("Buy tea")
+                    page.keyboard.press("Enter")
+                    page.get_by_label("Buy tea", exact=True).check()
+                elif used and name == "bill":
+                    page.get_by_label("People").fill("0")
+                elif used:
+                    page.get_by_role("button").first.click()
+                page.evaluate(axe)
+                found = page.evaluate("axe.run(document).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.html).join(' ')))")
+                same(found, [])
+                looks += 1
+        page.close()
+    return looks
 
 
 def windows(browser, folder, report):
@@ -244,6 +275,8 @@ def windows(browser, folder, report):
 def main():
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--chromium", help="Browser to use instead of Playwright's own")
+    options.add_argument("--browser", choices=("chromium", "firefox", "webkit"), default="chromium")
+    options.add_argument("--axe", type=Path, help="Also look for accessibility problems")
     options.add_argument("--desktop", action="store_true", help="Also check desktop windows")
     options.add_argument("--report", type=Path, help="Write the measurements to this file")
     chosen = options.parse_args()
@@ -251,11 +284,13 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=APPS))
     Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=chosen.chromium)
+        browser = getattr(p, chosen.browser).launch(executable_path=chosen.chromium)
         check(browser, f"http://127.0.0.1:{server.server_port}/tasks.html")
         check(browser, (APPS / "tasks.html").as_uri())
-        report["browser"] = "Chromium " + browser.version
+        report["browser"] = f"{chosen.browser} {browser.version}"
         games(browser, report)
+        if chosen.axe:
+            report["axe"] = accessible(browser, chosen.axe.read_text())
         for name in ("tasks", "bounce", "lamps", "bill"):
             report[f"{name}_page_kb"] = round((APPS / (name + ".html")).stat().st_size / 1024)
         if chosen.desktop:

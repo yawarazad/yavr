@@ -7,7 +7,7 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Build apps and games.** `yavr build bounce.yavr --target app` writes one web page that works offline and saves itself. `--target android` makes an app for your phone and `--target desktop` a Linux window from the same file. [Play Bounce](https://yawarazad.github.io/yavr/apps/bounce.html), [try the task list](https://yawarazad.github.io/yavr/apps/tasks.html) or [read the game](examples/apps/bounce.yavr).
+**Build apps and games.** `yavr build bounce.yavr --target app` writes one web page that works offline and saves itself. `--target windows`, `macos` and `android` make apps with their own window or for your phone, from the same file and on any computer. `play` writes the file for Google Play and `ios` an Xcode project. `--target desktop` makes one for the computer you use. [Play Bounce](https://yawarazad.github.io/yavr/apps/bounce.html), [try the task list](https://yawarazad.github.io/yavr/apps/tasks.html) or [read the game](examples/apps/bounce.yavr).
 
 **Works in your editor.** The [VS Code extension](https://yawarazad.github.io/yavr/tools.html#editors) shows mistakes as you type, renames across files and pauses programs to show their values, and `yavr format` keeps files tidy. New here? [Try YAVR in 20 minutes](TRY.md) and tell us where you got stuck.
 
@@ -114,22 +114,24 @@ print "Hello, world!"
 
 | System | Download |
 | --- | --- |
-| Windows 10 and 11, x86-64 | [yavr-0.1.0-alpha.22-windows-x86_64.zip](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-windows-x86_64.zip) |
-| macOS 11 or later, Apple silicon | [yavr-0.1.0-alpha.22-macos-aarch64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-macos-aarch64.tar.xz) |
-| macOS 11 or later, Intel | [yavr-0.1.0-alpha.22-macos-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-macos-x86_64.tar.xz) |
-| Linux x86-64 | [yavr-0.1.0-alpha.22-linux-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-linux-x86_64.tar.xz) |
+| Windows 10 and 11, x86-64 | [yavr-0.1.0-alpha.23-windows-x86_64.zip](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-windows-x86_64.zip) |
+| Windows 11, ARM64 | [yavr-0.1.0-alpha.23-windows-aarch64.zip](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-windows-aarch64.zip) |
+| macOS 11 or later, Apple silicon | [yavr-0.1.0-alpha.23-macos-aarch64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-macos-aarch64.tar.xz) |
+| macOS 11 or later, Intel | [yavr-0.1.0-alpha.23-macos-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-macos-x86_64.tar.xz) |
+| Linux x86-64 | [yavr-0.1.0-alpha.23-linux-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz) |
+| Linux ARM64 | [yavr-0.1.0-alpha.23-linux-aarch64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-linux-aarch64.tar.xz) |
 
-Extract the folder and run `yavr` in it. [First steps, checksums and what works on each system](https://yawarazad.github.io/yavr/platforms.html#install). Desktop windows and C libraries still need Linux.
+Extract the folder and run `yavr` in it. [First steps, checksums and what works on each system](https://yawarazad.github.io/yavr/platforms.html#install). C libraries still need Linux.
 
 ### More to try on Linux
 
-[Download 0.1.0-alpha.22](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.22-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.23](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.22-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.22-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.22-linux-x86_64
+tar -xf yavr-0.1.0-alpha.23-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.23-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr todo.yavr add "Buy tea"
@@ -228,9 +230,9 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 | Area | What works today | Next milestone |
 | --- | --- | --- |
 | Language | Inferred types, decimals, floats, records, maps, generic functions, modules, lists, matching, error propagation, JSON, loops and tests | [The next programs](ROADMAP.md#how-we-choose-what-to-build) |
-| Toolchain | Standalone command for Windows, macOS and Linux, browser playground, formatter, language server, debugger and VS Code extension | Desktop windows on Windows and macOS |
+| Toolchain | Standalone command for Windows, macOS and Linux, browser playground, formatter, language server, debugger and VS Code extension | C libraries on Windows and macOS |
 | Web and native | Shared scalar functions, generated C/C++ headers and test replay | [Whole programs on the web through C](spec/wasm-from-c.md) |
-| Apps and games | Apps and games as offline pages, Android apps and Linux windows | Real phones, then iOS |
+| Apps and games | Apps and games as offline pages, Android apps, files for Google Play, iPhone projects and Windows, macOS and Linux windows | Real phones |
 
 Use trusted code. [Native memory management](SPEC.md#101-native-memory) reclaims unused storage automatically. Live data can still exhaust system memory. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
 

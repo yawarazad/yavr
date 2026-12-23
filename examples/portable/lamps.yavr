@@ -20,6 +20,8 @@ fn number(text: Text, low: Int, high: Int) -> Option<Int>:
     }
     return None
 
+pub fn language() -> Text = "en"
+
 pub fn start(saved: Text) -> Game:
     parts = words(saved)
     match number(parts.get(0, ""), 1, 9) {

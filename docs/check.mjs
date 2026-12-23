@@ -4,20 +4,20 @@ import {
   builtinRecords,
   hostFunctions,
   orderable,
-} from "./standard.mjs?v=alpha22";
+} from "./standard.mjs?v=alpha23";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=alpha22";
-import { inferSignatures } from "./infer.mjs?v=alpha22";
-import { recordRules } from "./records.mjs?v=alpha22";
+} from "./types.mjs?v=alpha23";
+import { inferSignatures } from "./infer.mjs?v=alpha23";
+import { recordRules } from "./records.mjs?v=alpha23";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha22";
+} from "./generics.mjs?v=alpha23";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",

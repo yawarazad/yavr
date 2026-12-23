@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.22   ·   macOS
+YAVR 0.1.0-alpha.23   ·   macOS
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build needs macOS 11 or later. Use trusted code. Nothing is
@@ -12,9 +12,11 @@ installed. Open Terminal in this folder and try
   ./yavr test bounce.yavr
   ./yavr build bounce.yavr --target app
   ./yavr build bounce.yavr --target android
+  ./yavr build bounce.yavr --target desktop
 
-The last two commands write bounce.html, a game that opens in your browser,
-and bounce.apk, the same game for an Android phone.
+The last three commands write bounce.html, a game that opens in your browser,
+bounce.apk, the same game for an Android phone, and bounce.app, which opens
+in its own window. --target windows and --target macos make apps for others.
 
 macOS may refuse to open a file from a browser, because this build is not
 signed by a registered Apple developer. Compare the checksum on the download
@@ -40,7 +42,7 @@ Running, testing and building apps need nothing else. To make programs or use
   ./yavr --native sales.yavr
 
 NOT ON MACOS YET
-C libraries, --target lib, --target desktop and tests with --targets need
+C libraries, --target lib and tests with --targets need
 Linux. The database example uses a C library.
 
 This download includes QuickJS and wasm3 0.5.0. Keep the notices with copies.

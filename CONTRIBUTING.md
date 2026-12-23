@@ -36,9 +36,17 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
-**Windows and macOS** · `python3 toolchain/build.py --target windows-x86_64 --zig PATH` builds the command for another system on Linux with [Zig](https://ziglang.org/) 0.17.1. The other targets are `macos-aarch64` and `macos-x86_64`. Package each one with `python3 toolchain/package.py --target NAME`. On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
+**Windows and macOS** · `python3 toolchain/build.py --target windows-x86_64 --zig PATH` builds the command for another system on Linux with [Zig](https://ziglang.org/) 0.17.1. The other targets are `windows-aarch64`, `linux-aarch64`, `macos-aarch64` and `macos-x86_64`. Package each one with `python3 toolchain/package.py --target NAME`. On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
 
-**Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`.
+**Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. `app-play.mjs` writes the format of Google Play from the same parts. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`.
+
+**iPhone** · `app-ios.mjs` writes the Xcode project from `toolchain/ios/`. Run `node toolchain/release.mjs` after changing that folder. On a Mac with Xcode, `python3 toolchain/ios_check.py --archive FILE` builds an app and uses it on a simulated iPhone. GitHub runs it for every push.
+
+Update the table under What we have tried in `docs/platforms.html` after a check passes on a system for the first time.
+
+**Browsers** · `toolchain/app_check.py --browser firefox` and `--browser webkit` use the apps in Firefox and in Safari's engine. `--axe FILE` also looks for accessibility problems with [axe-core](https://github.com/dequelabs/axe-core).
+
+**Windows and macOS windows** · `app-window.mjs` writes the files and signs the Mac app. The compiled parts in `app-window-shell.mjs` come from `toolchain/desktop/`. After changing that folder, run `python3 toolchain/desktop.py --zig PATH` with Zig 0.17.1. A test fails if they differ. GitHub runs `toolchain/window_check.py` on real computers. It types and moves the mouse.
 
 ## Reproducing the Alpha 20 checks
 

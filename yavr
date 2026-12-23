@@ -373,8 +373,9 @@ const execute = () =>
     create(path, body) {
       writeFileSync(path, body, { flag: "wx" });
     },
-    bytes(path, buffer) {
-      writeFileSync(path, new Uint8Array(buffer), { flag: "wx" });
+    bytes(path, buffer, runnable) {
+      const mode = runnable ? 0o777 : 0o666;
+      writeFileSync(path, new Uint8Array(buffer), { flag: "wx", mode });
     },
     writeBytes(path, buffer) {
       writeFileSync(path, new Uint8Array(buffer));

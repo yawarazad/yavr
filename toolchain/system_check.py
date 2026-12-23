@@ -253,6 +253,13 @@ def main():
         with zipfile.ZipFile(root / "b.apk") as package:
             check("the Android app holds the page", (package.testzip(), package.read("assets/app.html")),
                   (None, (root / "b.html").read_bytes()))
+        for target, name in (("windows", "b.exe"), ("macos", "b.zip")):
+            check(f"an app for {target}", call(["build", str(ROOT / "examples/apps/bounce.yavr"), "--target", target, "-o", name]),
+                  (0, f"Built {name}\n", ""))
+        with zipfile.ZipFile(root / "b.zip") as package:
+            check("the Mac app holds the page", (package.testzip(), package.read("b.app/Contents/Resources/app.html")),
+                  (None, (root / "b.html").read_bytes()))
+        check("the Windows app holds the page", (root / "b.html").read_bytes() in (root / "b.exe").read_bytes(), True)
         check("the same page as the website", (root / "b.html").read_bytes() ==
               (ROOT / "docs/apps/bounce.html").read_bytes().replace(b"\r\n", b"\n"), True)
         if len(ways) > 1:

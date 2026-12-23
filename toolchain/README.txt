@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.22   ·   Linux x86-64
+YAVR 0.1.0-alpha.23   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with

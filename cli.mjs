@@ -1,15 +1,26 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha22";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha23";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
 import { androidApp, isAndroidApp } from "./app-android.mjs";
+import { iosProject, isIosProject } from "./app-ios.mjs";
+import { isPlayBundle, playBundle, validId } from "./app-play.mjs";
 import { desktopSource } from "./app-desktop.mjs";
+import {
+  isMacInfo,
+  isMacProgram,
+  isMacZip,
+  isWindowsApp,
+  macApp,
+  macZip,
+  windowsApp,
+} from "./app-window.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha22";
+import { format } from "./docs/format.mjs?v=alpha23";
 import { languageServer } from "./lsp.mjs";
 import { debugAdapter } from "./dap.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha22";
-const version = "0.1.0-alpha.22";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha23";
+const version = "0.1.0-alpha.23";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -36,6 +47,7 @@ export function main(argv, host) {
         "--entry",
         "-o",
         "--target",
+        "--id",
         "--targets",
         "--case",
         "--timeout-ms",
@@ -53,7 +65,9 @@ export function main(argv, host) {
   yavr call FILE FUNCTION INTEGER [--json]
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
-  yavr build [FILE] --target app|android|desktop|wasm|lib|header [-o OUTPUT]
+  yavr build [FILE] --target app|android|desktop|windows|macos [-o OUTPUT]
+  yavr build [FILE] --target play|ios --id com.example.app [--version N] [-o OUTPUT]
+  yavr build [FILE] --target wasm|lib|header [-o OUTPUT]
   yavr add FOLDER|GIT_ADDRESS [VERSION]
   yavr install
   yavr remove PACKAGE
@@ -319,6 +333,8 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
               "--entry",
               "-o",
               "--target",
+              "--id",
+              "--version",
               "--targets",
               "--case",
               "--timeout-ms",
@@ -336,40 +352,65 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
             "native",
             "app",
             "android",
+            "play",
+            "ios",
             "desktop",
+            "windows",
+            "macos",
             "wasm",
             "lib",
             "header",
           ].includes(target) ||
-          (target !== "native" && options.has("--entry"))
+          (target !== "native" && options.has("--entry")) ||
+          (!["android", "play", "ios"].includes(target) &&
+            (options.has("--id") || options.has("--version")))
         )
           invalid();
-        if (
-          ["lib", "desktop"].includes(target) &&
-          !host.platform.startsWith("linux")
-        )
+        const identity = {
+          id: options.get("--id"),
+          version: Number(options.get("--version") ?? 1),
+        };
+        const refused =
+          ["play", "ios"].includes(target) && !identity.id
+            ? `${target === "ios" ? "Apple" : "Google Play"} needs a name for the app that never changes. Give one that nobody else uses, such as --id com.example.app`
+            : target === "ios" && identity.id.includes("_")
+              ? "Apple does not allow an underscore in --id"
+              : identity.id && !validId(identity.id)
+                ? "Write --id as words joined by dots, such as com.example.app"
+                : !/^[1-9]\d{0,9}$/.test(options.get("--version") ?? "1") ||
+                    identity.version > 2100000000
+                  ? "Give --version a whole number from 1 to 2100000000. It must be higher for every update."
+                  : "";
+        if (refused) throw Object.assign(Error(refused), { code: "E201" });
+        const linux = host.platform.startsWith("linux");
+        if (target === "lib" && !linux)
           throw Object.assign(
-            Error(
-              target === "lib"
-                ? "Shared libraries currently require Linux."
-                : "Desktop apps currently require Linux. Use --target app instead.",
-            ),
+            Error("Shared libraries currently require Linux."),
             { code: "E201" },
           );
+        // An app for this computer. Only Linux compiles its window here.
+        const kind =
+          target !== "desktop" || linux
+            ? target
+            : host.windows
+              ? "windows"
+              : "folder";
+        const ending = {
+          header: ".h",
+          app: ".html",
+          android: ".apk",
+          play: ".aab",
+          ios: ".zip",
+          windows: ".exe",
+          macos: ".zip",
+          folder: ".app",
+          wasm: ".wasm",
+          lib: ".so",
+        }[kind];
         const ext =
-          target === "header"
-            ? ".h"
-            : target === "app"
-              ? ".html"
-              : target === "android"
-                ? ".apk"
-                : target === "wasm"
-                  ? ".wasm"
-                  : target === "lib"
-                    ? ".so"
-                    : host.windows
-                      ? ".exe"
-                      : "";
+          target === "ios"
+            ? "-ios.zip"
+            : (ending ?? (host.windows ? ".exe" : ""));
         let dest =
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
@@ -381,8 +422,19 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           !basename(dest).includes(".")
         )
           dest += ".exe";
-        // A phone opens only files whose names end in .apk.
-        if (target === "android" && !/\.apk$/i.test(dest)) dest += ".apk";
+        // Phones, Windows and Macs open apps only with the right ending.
+        const packed = [
+          "android",
+          "play",
+          "ios",
+          "windows",
+          "macos",
+          "folder",
+        ].includes(kind);
+        if (packed && !dest.toLowerCase().endsWith(ending)) dest += ending;
+        let name = packed ? basename(dest).slice(0, -ending.length) : "";
+        if (kind === "ios") name = name.replace(/-ios$/, "");
+        if (packed && !name) invalid();
         program = warned(prepare(source));
         if (
           program.usesC &&
@@ -395,7 +447,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         const code =
           target === "header"
             ? emitHeader(source)
-            : ["app", "android"].includes(target)
+            : packed || target === "app"
               ? appPage(source)
               : target === "desktop"
                 ? desktopSource(appPage(source), basename(dest))
@@ -409,23 +461,51 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         let news = "";
         try {
           if (target === "header") host.create(dest, code);
-          else if (target === "android") {
+          else if (kind === "folder") {
+            const files = macApp(code, name);
+            const info = host.readText(dest + "/Contents/Info.plist");
+            if (!isMacInfo(info ?? "") && !host.mkdir(dest))
+              throw Error(`${dest} already exists and is not a YAVR app`);
+            for (const [path, data] of files) {
+              const parts = path.split("/").slice(0, -1);
+              parts.forEach((_, i) =>
+                host.mkdir([dest, ...parts.slice(0, i + 1)].join("/")),
+              );
+              // macOS remembers a program's signature with the old file.
+              host.removeFile(dest + "/" + path);
+              host.bytes(dest + "/" + path, data.buffer, isMacProgram(path));
+            }
+          } else if (packed) {
             // Replace an app built earlier, and nothing else.
             const before = host.readBytes(dest);
-            if (before && !isAndroidApp(new Uint8Array(before)))
+            const ours = {
+              android: isAndroidApp,
+              play: isPlayBundle,
+              ios: isIosProject,
+              windows: isWindowsApp,
+              macos: isMacZip,
+            }[kind];
+            if (before && !ours(new Uint8Array(before)))
               throw Error(`${dest} already exists and is not a YAVR app`);
-            const { text, path, made } = host.secret("android-key.txt");
-            if (!/^[0-9a-f]{64}\s*$/.test(text ?? ""))
-              throw Error(`The signing key in ${path} is damaged`);
-            const key = Uint8Array.from(text.trim().match(/../g), (x) =>
-              parseInt(x, 16),
-            );
-            const name = basename(dest).replace(/\.apk$/i, "");
-            const { data } = androidApp(code, name, key);
+            let data;
+            if (kind === "windows") data = windowsApp(code, name);
+            else if (kind === "ios") data = iosProject(code, name, identity);
+            else if (kind === "macos")
+              data = macZip(macApp(code, name), name + ".app");
+            else {
+              const { text, path, made } = host.secret("android-key.txt");
+              if (!/^[0-9a-f]{64}\s*$/.test(text ?? ""))
+                throw Error(`The signing key in ${path} is damaged`);
+              const key = Uint8Array.from(text.trim().match(/../g), (x) =>
+                parseInt(x, 16),
+              );
+              if (kind === "play") data = playBundle(code, name, key, identity);
+              else ({ data } = androidApp(code, name, key, identity));
+              if (made)
+                news = `Made your signing key ${path}\nKeep a copy of it. Without it, phones and Google Play refuse new versions of your apps.\n`;
+            }
             if (before) host.writeBytes(dest, data.buffer);
             else host.bytes(dest, data.buffer);
-            if (made)
-              news = `Made your signing key ${path}\nKeep a copy of it. Without it, phones refuse new versions of your apps.\n`;
           } else if (target === "app") {
             // Replace an app built earlier, and nothing else.
             const before = host.readText(dest);

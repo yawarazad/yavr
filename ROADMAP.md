@@ -13,7 +13,7 @@
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
-| 5 · Mobile and distribution | Started · Windows, macOS, Linux and Android apps | Install, run, update and debug real builds on all supported target families. |
+| 5 · Mobile and distribution | Nearly done · Windows, macOS, Linux, Android and iPhone | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
 
 ## How we choose what to build
@@ -123,13 +123,18 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 ## Phase 5 · Mobile and distribution
 
 - [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
-- [ ] Test apps with screen readers and in Firefox and Safari. Offer desktop windows on Windows and macOS.
+- [x] Test apps in Chromium, Firefox and Safari's engine, and look for accessibility problems with axe in all three. Apps can [say their language](SPEC.md#95-apps-and-games). [Results](bench/apps/alpha23.json)
+- [ ] Listen to apps with real screen readers, TalkBack included, and try Safari itself.
+- [ ] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. They are built. [One check](toolchain/window_check.py), which types, closes and reopens an app, still has to pass on real computers.
 - [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
-- [ ] Sign the Windows and macOS downloads, and add Linux and Windows on ARM.
+- [x] Add downloads for Linux and Windows on ARM. The Linux one passes every check on an emulated processor.
+- [ ] Sign the Windows and macOS downloads. This needs paid certificates.
 - [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
-- [ ] Try them on real phones and with TalkBack. Write the format that Google Play needs.
-- [ ] Add iOS apps, permission handling and native APIs.
-- [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Publish a support matrix by OS, architecture and tool version.
+- [x] Write the [format that Google Play needs](SPEC.md#95-apps-and-games). Google's bundletool accepts it, and the app it makes runs on an emulator.
+- [ ] Try Android apps on real phones, and publish one through Google Play.
+- [ ] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. They are written. [One check](toolchain/ios_check.py), which builds an app and uses it on a simulated iPhone, still has to pass on a Mac.
+- [ ] Try an iPhone app on a real iPhone. Add permission handling and native APIs when a program needs them.
+- [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Keep the [support table](https://yawarazad.github.io/yavr/platforms.html#checked) up to date.
 
 Acceptance requires recorded runs on each claimed configuration. Keep experimental targets explicitly labelled until their checks pass.
 
@@ -147,7 +152,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
-**Alpha 22 · 23 December 2026** · Apps install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 23 · 24 December 2026** · Apps open in their own windows on Windows, macOS and Linux, and install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

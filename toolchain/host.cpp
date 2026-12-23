@@ -673,6 +673,7 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             uint8_t *data=JS_GetArrayBuffer(ctx,&size,args[1]);
             if (!data) return JS_EXCEPTION;
             writeNew(path,string(reinterpret_cast<char*>(data),size));
+            if (JS_ToBool(ctx,args[2])) fs::permissions(path,fs::perms(0755));
             return JS_UNDEFINED;
         }
         if (action==Mkdir) {
@@ -843,7 +844,7 @@ static int start(int argc,char **argv) {
     fn("targets",4,Targets);
     JS_SetPropertyStr(ctx,api,"wasmEngine",js(ctx,"wasm3 " M3_VERSION));
 #endif
-    fn("bytes",2,Bytes);
+    fn("bytes",3,Bytes);
     fn("writeBytes",2,WriteBytes);
     fn("readBytes",1,ReadBytes);
     fn("secret",1,Secret);

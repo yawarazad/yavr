@@ -1,4 +1,4 @@
-import { prepare } from "./yavr.mjs?v=alpha22";
+import { prepare } from "./yavr.mjs?v=alpha23";
 // Run an app in a page. The program decides what is shown and what changes.
 // This file only draws the View it returns and reports what the user did.
 const view = "ui::View",
@@ -43,7 +43,16 @@ export function prepareApp(project) {
     state,
   );
   if (save) expect(save, `save(state: ${plain}) -> Text`, [state], "Text");
-  return { program, saves: Boolean(save) };
+  // Screen readers choose their voice by the language of the page.
+  const speaks = find("language", false);
+  let language;
+  if (program.units.get(project.file).exports.has("language")) {
+    expect(speaks, "language() -> Text", [], "Text");
+    language = program.apply("language", []);
+    if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language))
+      fail("Give a language code such as en, fr or pt-BR", speaks.loc);
+  }
+  return { program, saves: Boolean(save), language };
 }
 export function mount(document) {
   const window = document.defaultView;

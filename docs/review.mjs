@@ -1,4 +1,4 @@
-import { compare, regression, execute } from "./yavr.mjs?v=alpha22";
+import { compare, regression, execute } from "./yavr.mjs?v=alpha23";
 const el = (s) => document.querySelector(s);
 const outcome = el("#outcome");
 

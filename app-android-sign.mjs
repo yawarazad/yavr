@@ -103,7 +103,7 @@ export function joined(...parts) {
   }
   return out;
 }
-function hmac(key, ...parts) {
+export function hmac(key, ...parts) {
   const block = new Uint8Array(64);
   block.set(key);
   return sha256(
@@ -118,7 +118,8 @@ function hmac(key, ...parts) {
     ),
   );
 }
-const number = (bytes) => bytes.reduce((n, b) => (n << 8n) | BigInt(b), 0n);
+export const number = (bytes) =>
+  bytes.reduce((n, b) => (n << 8n) | BigInt(b), 0n);
 const bytes32 = (n) =>
   Uint8Array.from({ length: 32 }, (_, i) =>
     Number((n >> BigInt(248 - i * 8)) & 255n),
@@ -131,7 +132,7 @@ const G = [
   1n,
 ];
 const mod = (a, m) => ((a % m) + m) % m;
-function inverse(a, m) {
+export function inverse(a, m) {
   let [r, next, s, t] = [m, mod(a, m), 0n, 1n];
   while (next) {
     const q = r / next;
@@ -176,21 +177,46 @@ function times(k) {
     square = (z * z) % P;
   return [(sum[0] * square) % P, (((sum[1] * square) % P) * z) % P];
 }
-const der = (tag, ...parts) => {
+export const der = (tag, ...parts) => {
   const body = joined(...parts),
     n = body.length;
   const size = n < 128 ? [n] : n < 256 ? [129, n] : [130, n >> 8, n & 255];
   return joined(Uint8Array.of(tag, ...size), body);
 };
-const integer = (n) => {
+export const integer = (n) => {
   let digits = n.toString(16);
   if (digits.length % 2) digits = "0" + digits;
   const list = digits.match(/../g).map((x) => parseInt(x, 16));
   return der(2, Uint8Array.from(list[0] > 127 ? [0, ...list] : list));
 };
-const oid = (...list) => der(6, Uint8Array.from(list));
+export const oid = (...list) => der(6, Uint8Array.from(list));
 const ecdsa = der(48, oid(42, 134, 72, 206, 61, 4, 3, 2));
-const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+export const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+// Android and Google Play want a certificate around the key and compare only its
+// bytes.
+export function selfSigned(method, publicKey, sign) {
+  const name = der(
+    48,
+    der(49, der(48, oid(85, 4, 3), der(12, ascii("YAVR app")))),
+  );
+  const about = der(
+    48,
+    der(160, integer(2n)),
+    integer(1n),
+    method,
+    name,
+    der(48, der(23, ascii("200101000000Z")), der(24, ascii("99991231235959Z"))),
+    name,
+    publicKey,
+  );
+  const certificate = der(
+    48,
+    about,
+    method,
+    der(3, Uint8Array.of(0), sign(about)),
+  );
+  return { certificate, name };
+}
 export function signer(secret) {
   const key = number(secret);
   if (secret.length !== 32 || key < 1n || key >= N)
@@ -227,26 +253,6 @@ export function signer(secret) {
     ),
     der(3, Uint8Array.of(0, 4), bytes32(x), bytes32(y)),
   );
-  // Android wants a certificate around the key and compares only its bytes.
-  const name = der(
-    48,
-    der(49, der(48, oid(85, 4, 3), der(12, ascii("YAVR app")))),
-  );
-  const about = der(
-    48,
-    der(160, integer(2n)),
-    integer(1n),
-    ecdsa,
-    name,
-    der(48, der(23, ascii("200101000000Z")), der(24, ascii("99991231235959Z"))),
-    name,
-    publicKey,
-  );
-  const certificate = der(
-    48,
-    about,
-    ecdsa,
-    der(3, Uint8Array.of(0), sign(about)),
-  );
+  const { certificate } = selfSigned(ecdsa, publicKey, sign);
   return { sign, publicKey, certificate };
 }

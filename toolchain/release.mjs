@@ -177,6 +177,18 @@ update("docs/docs.html", (s) =>
       .join("\n"),
   ),
 );
+// The iPhone app is built by Xcode, so its sources travel as they are.
+update(
+  "app-ios-shell.mjs",
+  () =>
+    "// Generated from toolchain/ios/ by toolchain/release.mjs.\n" +
+    Object.entries({ program: "main.m", project: "project.pbxproj" })
+      .map(
+        ([name, file]) =>
+          `export const ${name} =\n  ${JSON.stringify(text("toolchain/ios/" + file) + "\n")};\n`,
+      )
+      .join(""),
+);
 // Everything an app needs in the browser, joined into one script.
 update("app-runtime.mjs", () => {
   const seen = new Map(),

@@ -11,9 +11,11 @@ const name = "yavr-" + version + "-linux-x86_64";
 const archive = "docs/downloads/" + name + ".tar.xz";
 
 const downloads = [
+  "linux-aarch64.tar.xz",
   "linux-x86_64.tar.xz",
   "macos-aarch64.tar.xz",
   "macos-x86_64.tar.xz",
+  "windows-aarch64.zip",
   "windows-x86_64.zip",
 ].map((system) => "yavr-" + version + "-" + system);
 

@@ -75,7 +75,9 @@ def main():
             (options.pictures / (name + ".png")).write_bytes(data)
 
     def open_app(app):
-        return int(re.search(r"TotalTime: (\d+)", shell("am", "start", "-W", "-n", app + "/yavr.shell.Main"))[1])
+        # Android leaves the time out when a start takes more than ten seconds.
+        took = re.search(r"TotalTime: (\d+)", shell("am", "start", "-W", "-n", app + "/yavr.shell.Main"))
+        return int(took[1]) if took else None
 
     def passed(name):
         print("PASS " + name, flush=True)
@@ -98,6 +100,13 @@ def main():
         results["first_open_ms"] = open_app(tasks)
         _, field = wait(".*", kind="EditText")
         tap(field)
+        # Letters typed before the field is ready would be lost.
+        end = time.time() + 40
+        while not (any(item["focused"] == "true" and "EditText" in item["class"] for _, item, _ in screen())
+                   and "mInputShown=true" in shell("dumpsys", "input_method")):
+            if time.time() > end:
+                raise SystemExit("FAIL the field is not ready for typing after a tap")
+        time.sleep(1)
         shell("input", "text", "Buy%stea")
         wait("Buy tea.*", kind="EditText")
         picture("typing")

@@ -13,6 +13,8 @@ fn read_task(line: Text) -> Task:
         return Task(title: line.slice(4, len(line)), finished: false)
     return Task(title: line, finished: false)
 
+pub fn language() -> Text = "en"
+
 # The saved text from last time, or empty text on the first visit.
 pub fn start(saved: Text) -> State:
     var tasks: List<Task> = []

@@ -1,7 +1,7 @@
 // Scalar YAVR to WebAssembly 1.0. No JavaScript glue, WASI, linear memory
 // or compiler toolchain is needed at load time. Int and Bool use i64.
-import { prepare } from "./yavr.mjs?v=alpha22";
-import { portable, scalarGroup } from "./portable.mjs?v=alpha22";
+import { prepare } from "./yavr.mjs?v=alpha23";
+import { portable, scalarGroup } from "./portable.mjs?v=alpha23";
 
 function size(n) {
   const bytes = [];

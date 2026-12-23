@@ -27,6 +27,8 @@ WM_UNITS = ["m3_" + name for name in "bind code compile core emit env exec funct
 # The name of each other system: the Zig target and what the command calls it.
 TARGETS = {
     "windows-x86_64": ("x86_64-windows-gnu", "windows AMD64"),
+    "windows-aarch64": ("aarch64-windows-gnu", "windows ARM64"),
+    "linux-aarch64": ("aarch64-linux-gnu.2.31", "linux aarch64"),
     "macos-aarch64": ("aarch64-macos.11.0", "darwin arm64"),
     "macos-x86_64": ("x86_64-macos.11.0", "darwin x86_64"),
 }

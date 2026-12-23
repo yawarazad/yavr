@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app-android.mjs replaces the package and the label for each app. -->
+<!-- app-android.mjs and app-play.mjs replace the package, versions and label for
+     each app. -->
+<!-- The version 1234567890 stands for the real one. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="yavr.app.placeholder" android:versionCode="1" android:versionName="1">
+    package="yavr.app.placeholder" android:versionCode="1234567890"
+    android:versionName="YAVR VERSION">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
   <application android:label="YAVR LABEL" android:icon="@mipmap/icon"
       android:theme="@android:style/Theme.DeviceDefault.DayNight"

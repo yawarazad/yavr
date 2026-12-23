@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha22" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha23" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha22" />
+    <link rel="stylesheet" href="style.css?v=alpha23" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -640,6 +640,28 @@ pub fn update(count: Int, event: Event) -&gt; Int:
             signs it with a key that it makes the first time and tells you where it is. Keep a private copy, because
             phones accept new versions only with the same key.
           </p>
+          <p id="stores">
+            <strong>For Google Play</strong> ·
+            <code>yavr build counter.yavr --target play --id com.example.counter --version 1</code> writes
+            <code>counter.aab</code>, the file that Google Play takes. Choose an id that nobody else uses, never change
+            it, and give a higher version for every update. You need a Google Play developer account to publish.
+          </p>
+          <p id="iphone">
+            <strong>On your iPhone</strong> · <code>yavr build counter.yavr --target ios --id com.example.counter</code>
+            writes <code>counter-ios.zip</code> with an Xcode project. Apple allows only Xcode on a Mac to build it. Open
+            the project there, choose your team and press Run.
+          </p>
+          <p id="language">
+            <strong>For people who listen</strong> · Add <code>pub fn language() -&gt; Text = "en"</code> so that screen
+            readers use the right voice.
+          </p>
+          <p id="windows">
+            <strong>In its own window</strong> · <code>yavr build counter.yavr --target windows</code> writes
+            <code>counter.exe</code> for Windows 10 and 11. <code>--target macos</code> writes <code>counter.zip</code>
+            with an app for macOS 11 or later. You can build both on any computer, without a compiler. They save when you
+            close them. The files are not signed by a paid publisher, so people who download one have to allow it the
+            first time.
+          </p>
           <p>
             On Linux, <code>yavr build counter.yavr --target desktop -o counter</code> makes a program with its own
             window. Run <code>./counter --install</code> to add it to your app menu. This needs GCC or Clang to build
@@ -932,6 +954,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha22"></script>
+    <script src="ui.js?v=alpha23"></script>
   </body>
 </html>

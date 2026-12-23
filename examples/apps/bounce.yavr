@@ -83,6 +83,8 @@ fn read_numbers(parts: List<Text>) -> Option<List<Int>>:
         }
     return Some(numbers)
 
+pub fn language() -> Text = "en"
+
 # Anything that does not look like a saved game starts a new one.
 pub fn start(saved: Text) -> State:
     fresh = new_game(0)

@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.22 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.23 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -71,7 +71,7 @@ test "extra spaces":
 - To export functions, use a module with pub fn declarations and no main or top-level script. Use Int parameters, Int or Bool results, scalar expressions, if, while and for in range. Private helpers are allowed. No recursion, decimals, floats, records, lists, maps, text or I/O in exported code. Tests may use the full language.
 - Build with yavr build math.yavr --target wasm -o math.wasm or --target lib -o math.so on Linux. Generate C/C++ declarations with --target header -o math.h (YAVR_SCALAR_ABI 1). A WebAssembly caller passes signed 64-bit arguments as BigInt. Check E202 for unsupported code.
 - For commands, put input name on its own line before script statements for a required text argument. Use input times = 1 or input loud = false for --times and --loud. Put required inputs first. Use inspect FILE --json to read the optional inputs schema without running code.
-- Desktop UI, game libraries and native mobile packaging remain planned. A browser example uses host JavaScript for its controls.
+- iPhone apps and game libraries remain planned. A browser example uses host JavaScript for its controls.
 
 ## Local tools
 
@@ -80,7 +80,7 @@ Use the standalone command for Windows, macOS or Linux (replace node yavr below 
 - node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
 - node yavr format main.yavr rewrites a file in the standard layout. Add --check to report without changing it. Use - to read stdin and print the result.
 - node yavr lsp is a language server for editors. node yavr dap is a debug adapter for them.
-- node yavr build FILE --target app writes one offline HTML file. --target android writes a signed APK and needs no Android tools. --target desktop -o NAME makes a Linux window. Write from ui import View, Event, then pub fn start(saved: Text) -> State, view(state: State) -> View, update(state: State, event: Event) -> State and optionally save(state: State) -> Text. State is any type.
+- node yavr build FILE --target app writes one offline HTML file. --target android writes a signed APK and needs no Android tools. --target play --id com.example.app --version N writes the .aab for Google Play, --target ios --id com.example.app an Xcode project that needs a Mac. --target windows writes a .exe and --target macos a .zip with a .app, on any computer and without a compiler. --target desktop makes one for this computer. Write from ui import View, Event, then pub fn start(saved: Text) -> State, view(state: State) -> View, update(state: State, event: Event) -> State and optionally save(state: State) -> Text and language() -> Text = "en" for screen readers. State is any type.
 - Views: View.Title(text), Note(text), Status(text), Button(label, name), Toggle(label, name, on), Field(label, name, value), Check(label, name, checked), Row(list), Column(list), Items(list), Grid(columns, list), Form(name, list), Drawing(label, name, width, height, shapes), Keys(pressed_name, released_name), Clock(name, ms), Sound(count, hertz, ms). event.name is the control and event.value its text or "true"/"false".
 - For games also import Shape, point and elapsed from ui. Shapes: Shape.Box(x, y, w, h, colour), Circle(x, y, r, colour), Line(x1, y1, x2, y2, thickness, colour), Label(text, x, y, size, colour). point(event) has kind ("press", "move" or "release"), x and y. elapsed(event) is the milliseconds of a clock. Coordinates are Int. See examples/apps/bounce.yavr.
 - Records are immutable. Item(old, price: 3) copies old with one field changed. old must be a variable or a field.

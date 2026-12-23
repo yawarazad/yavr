@@ -18,15 +18,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import {
-  androidApp,
-  androidId,
-  isAndroidApp,
-  letterPath,
-} from "./app-android.mjs";
+import { androidApp, isAndroidApp, letterPath } from "./app-android.mjs";
+import { uniqueId } from "./app-parts.mjs";
 import { sha256, signer } from "./app-android-sign.mjs";
+import { isPlayBundle, playBundle, uploader, validId } from "./app-play.mjs";
 import { shell, shellSource } from "./app-android-shell.mjs";
 import { appPage } from "./app-page.mjs";
+import { unzip } from "./zip-reader.mjs";
 
 const cli = process.env.YAVR_CLI
   ? [process.env.YAVR_CLI]
@@ -35,26 +33,6 @@ const bounce = readFileSync("examples/apps/bounce.yavr", "utf8");
 const page = appPage({ source: bounce, file: "bounce.yavr" });
 const key = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
 const hash = (data) => createHash("sha256").update(data).digest();
-// Read a zip file the way Android does, from its end.
-function unzip(data) {
-  const end = data.length - 22;
-  assert.equal(data.readUInt32LE(end), 0x06054b50);
-  const files = new Map();
-  let at = data.readUInt32LE(end + 16);
-  const list = at;
-  for (let i = data.readUInt16LE(end + 10); i--;) {
-    assert.equal(data.readUInt32LE(at), 0x02014b50);
-    const size = data.readUInt32LE(at + 24),
-      title = data.readUInt16LE(at + 28),
-      from = data.readUInt32LE(at + 42);
-    const name = data.subarray(at + 46, at + 46 + title).toString();
-    const start = from + 30 + title + data.readUInt16LE(from + 28);
-    assert.equal(start % 4, 0, name);
-    files.set(name, data.subarray(start, start + size));
-    at += 46 + title;
-  }
-  return { files, list, end };
-}
 
 test("hashes and signatures agree with other software", () => {
   for (const size of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000]) {
@@ -152,7 +130,7 @@ test("different names never share an app, and any name works", () => {
     "9",
     "🌱",
   ];
-  const ids = names.map(androidId);
+  const ids = names.map(uniqueId);
   assert.equal(new Set(ids).size, names.length);
   for (const id of ids) assert.match(id, /^yavr\.app\.[a-z][a-z0-9_]*$/);
   for (const name of names) {
@@ -196,7 +174,7 @@ test("yavr builds an Android app with one lasting key", (t) => {
   const build = () => run(file, "--target", "android", "-o", out);
   assert.deepEqual(build(), [
     0,
-    `Built ${out}\nMade your signing key ${kept}\nKeep a copy of it. Without it, phones refuse new versions of your apps.\n`,
+    `Built ${out}\nMade your signing key ${kept}\nKeep a copy of it. Without it, phones and Google Play refuse new versions of your apps.\n`,
     "",
   ]);
   if (process.platform !== "win32")
@@ -226,4 +204,75 @@ test("yavr builds an Android app with one lasting key", (t) => {
     run("examples/hello.yavr", "--target", "android", "-o", out)[2],
     /E109/,
   );
+});
+
+test("a Google Play bundle is signed with a lasting RSA key", () => {
+  const { sign, publicKey, certificate } = uploader(key);
+  const spki = createPublicKey({
+    key: Buffer.from(publicKey),
+    format: "der",
+    type: "spki",
+  });
+  assert.equal(spki.asymmetricKeyDetails.modulusLength, 2048);
+  assert.ok(
+    verify("sha256", Buffer.from("tea"), spki, sign(Buffer.from("tea"))),
+  );
+  assert.ok(new X509Certificate(certificate).verify(spki));
+  assert.deepEqual(uploader(key).publicKey, publicKey);
+  const about = { id: "com.example.bounce", version: 300 };
+  const data = Buffer.from(playBundle(page, "bounce", key, about));
+  assert.ok(isPlayBundle(data));
+  assert.equal(isAndroidApp(data), false);
+  const { files } = unzip(data);
+  assert.equal(files.get("base/assets/app.html").toString(), page);
+  const manifest = files
+    .get("base/manifest/AndroidManifest.xml")
+    .toString("latin1");
+  assert.match(manifest, /com\.example\.bounce/);
+  assert.doesNotMatch(manifest, /placeholder|YAVR|1234567890|permission/);
+  // Every file is listed with its hash, and the signature covers the list.
+  const list = files.get("META-INF/MANIFEST.MF").toString();
+  for (const [name, body] of files)
+    if (!name.startsWith("META-INF"))
+      assert.ok(
+        list.includes(
+          `Name: ${name}\r\nSHA-256-Digest: ${hash(body).toString("base64")}\r\n`,
+        ),
+      );
+  const signed = files.get("META-INF/YAVR.SF");
+  assert.ok(signed.includes(hash(list).toString("base64")));
+  assert.ok(files.get("META-INF/YAVR.RSA").includes(Buffer.from(sign(signed))));
+});
+
+test("names and versions for Google Play are checked", () => {
+  for (const good of ["com.example.app", "a.b_1"]) assert.ok(validId(good));
+  for (const bad of ["app", "com..a", "com.1a", "com.é", "com.a-b", ".a.b"])
+    assert.equal(validId(bad), false, bad);
+  const { files } = unzip(
+    Buffer.from(
+      androidApp(page, "a", key, { id: "com.example.a", version: 70000 }).data,
+    ),
+  );
+  assert.ok(
+    files.get("AndroidManifest.xml").includes(Buffer.from([0x70, 0x11, 1, 0])),
+  );
+  const run = (...more) =>
+    spawnSync(
+      cli[0],
+      [
+        ...cli.slice(1),
+        "build",
+        "examples/apps/bounce.yavr",
+        "--target",
+        ...more,
+      ],
+      { encoding: "utf8" },
+    ).stderr;
+  assert.match(run("play"), /E201 Google Play needs a name/);
+  assert.match(run("play", "--id", "bounce"), /E201 Write --id as words/);
+  assert.match(
+    run("android", "--version", "1.5"),
+    /E201 Give --version a whole number/,
+  );
+  assert.match(run("app", "--version", "2"), /E000 YAVR/);
 });

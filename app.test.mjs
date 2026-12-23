@@ -121,7 +121,26 @@ test("a page holds the program as data and allows no connections", () => {
   assert.match(page, /default-src 'none'/);
   const data = /id="program">(.*?)<\/script>/s.exec(page)[1];
   assert.equal(JSON.parse(data).source, source);
-  assert.doesNotMatch(page, /(?:src|href)="/);
+  assert.doesNotMatch(page, /(?:src|href)="(?!data:)/);
+});
+test("an app can say its language and has its own icon", () => {
+  const speaks = (line) => appPage({ source: small + line, file: "a.yavr" });
+  assert.match(speaks(""), /^<!doctype html>\n<html>/);
+  assert.match(
+    speaks('pub fn language() -> Text = "pt-BR"\n'),
+    /^<!doctype html>\n<html lang="pt-BR">/,
+  );
+  // A private function of that name is the program's own business.
+  assert.match(speaks("fn language() -> Int = 1\n"), /\n<html>/);
+  for (const bad of ['Text = ""', 'Text = "en\\" x="', "Int = 1"])
+    assert.throws(() => speaks(`pub fn language() -> ${bad}\n`), {
+      code: "E109",
+      line: 5,
+    });
+  assert.match(
+    speaks(""),
+    /<link rel="icon" href="data:image\/svg\+xml,[^"<> ]+">/,
+  );
 });
 test("yavr builds an app, replaces its own and no other file", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "yavr app é-"));

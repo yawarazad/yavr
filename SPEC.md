@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.22 · 23 December 2026 · Experimental**
+**0.1.0-alpha.23 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -626,7 +626,7 @@ Renaming changes every use of a name in the open file and in the `.yavr` files b
 
 ### 9.5 Apps and games
 
-`yavr build FILE --target app` writes one HTML file. It needs no compiler and no server, and it can be opened from disk. `yavr build FILE --target desktop` writes a Linux program that shows the same page in its own window, and `--target android` an app for phones. The entry file has these functions, where `State` is any type:
+`yavr build FILE --target app` writes one HTML file. It needs no compiler and no server, and it can be opened from disk. `yavr build FILE --target desktop` writes an app for this computer that shows the same page in its own window. `--target windows`, `macos`, `android`, `play` and `ios` write apps for other computers and phones. The entry file has these functions, where `State` is any type:
 
 | Function | Purpose |
 | --- | --- |
@@ -634,6 +634,7 @@ Renaming changes every use of a name in the open file and in the `.yavr` files b
 | `view(state: State) -> View` | What to show |
 | `update(state: State, event: Event) -> State` | The state after something happened |
 | `save(state: State) -> Text` | Optional. The text to keep |
+| `language() -> Text` | Optional. The language of the app, such as `en`, `fr` or `pt-BR` |
 
 `from ui import View, Event` gives the types. `ui` comes with YAVR and is written in YAVR. A project's own file or package called `ui` is used instead, but cannot describe an app.
 
@@ -655,6 +656,7 @@ Renaming changes every use of a name in the open file and in the `.yavr` files b
 
 After an event the app calls `update`, then `view`, then `save`. Changes made by a clock are saved once a second and when the page closes. If `update` or `view` fails, the page shows the error, keeps the earlier state and stops its clocks until somebody uses a control. Clocks stop while the page is hidden. Other open browser tabs show what was saved.
 
+- Screen readers choose their voice by the language of the app. It is read when the app is built, so it cannot change later. Anything but a language code produces `E109`.
 - A missing or mistyped function produces `E109`. A page built earlier is replaced. Any other existing file is left alone.
 - An app contains the program's source, so do not put secrets in it. Its content policy blocks every network connection.
 - Functions in an app cannot read files, the time of day or the network, and lines after the declarations do not run.
@@ -665,11 +667,32 @@ After an event the app calls `update`, then `view`, then `save`. Changes made by
 - The name of the output file names the app. `bounce.apk` is installed as Bounce with the identity `yavr.app.bounce`. A new version replaces the old one and keeps its data if the name and the key are the same.
 - The first build makes a signing key in `~/.config/yavr/android-key.txt`, or `%APPDATA%\yavr\android-key.txt` on Windows. Keep a private copy. Anybody who has it can replace your apps, and without it nobody can update them.
 - The same program, name and key always give the same file. `E201` reports a damaged key or another file in the way.
-- To install it, copy the file to a phone, open it there and allow apps from that source. With Android's own tools, `adb install bounce.apk` does the same. Google Play needs another file format, which YAVR does not write yet.
+- To install it, copy the file to a phone, open it there and allow apps from that source. With Android's own tools, `adb install bounce.apk` does the same.
+- `--id com.example.bounce` gives the app another identity and `--version 2` a version number. Without them it has the identity above and version 1.
 
-**Desktop windows** · Building needs GCC or Clang. Running needs GTK 3 and WebKitGTK 4.1, which many Linux desktops have. `./bounce --install` adds the app to the app menu for the current user and `./bounce --uninstall` removes it. The saved text is `~/.local/share/yavr-apps/bounce/saved.txt`. It is replaced completely or not at all, and uninstalling keeps it. Two apps with the same name share it.
+**Google Play** · `yavr build FILE --target play --id com.example.bounce --version 1` writes a signed `.aab` file, the format that Google Play takes. It holds the same app as the `.apk` file.
 
-[Task list](examples/apps/tasks.yavr) · [Bounce](examples/apps/bounce.yavr) · [Lamps](examples/portable/lamps.yavr) · [Bill](examples/portable/bill.yavr) · [App tests](app.test.mjs) · [Android tests](android.test.mjs) · [Phone check](toolchain/android_check.py) · [Browser and window check](toolchain/app_check.py)
+- Google Play needs an identity that nobody else uses and that never changes. Give a higher version for every update, up to 2100000000.
+- The upload key is a 2048-bit RSA key made from the same key file. Google signs the app that people install, so it cannot replace a copy that came from your `.apk` file.
+- Publishing needs a Google Play developer account, a description and pictures. YAVR does not upload anything.
+
+**iPhone and iPad** · `yavr build FILE --target ios --id com.example.bounce --version 1` writes `bounce-ios.zip` with an Xcode project for iOS 16 and later. It can be written on any computer, but only Xcode on a Mac can build it.
+
+- Extract it, open `App.xcodeproj`, choose your team under Signing & Capabilities and press Run. The project needs no packages and no other settings.
+- The app shows the same page, saves in its own private storage and asks for no permissions. It saves when somebody leaves it.
+- Build the project again after changing the program. Changes made in Xcode are not kept.
+
+**Windows and macOS windows** · `yavr build FILE --target windows` writes `bounce.exe` and `--target macos` writes `bounce.zip`, which holds `bounce.app`. Both work on any computer and need no compiler. On Windows and macOS, `--target desktop` writes the `.exe` file or the `.app` folder for that computer.
+
+- Windows apps run on Windows 10 and 11. They use WebView2, which is part of Windows 11. If it is missing, the app offers to open Microsoft's download page. macOS apps run on macOS 11 or later, on Apple silicon and Intel.
+- Opening an app again brings its window to the front. Closing it saves first. Links do not open, and the page cannot use the network.
+- The name of the output file names the app. The saved text is `%LOCALAPPDATA%\yavr-apps\yavr.app.bounce\saved.txt` or `~/Library/Application Support/yavr-apps/yavr.app.bounce/saved.txt`. It is replaced completely or not at all, and damaged data is left as it is. Deleting the app keeps it.
+- The files are not signed by a paid publisher. When somebody downloads one, Windows or macOS asks before the first start. The macOS signature shows only that nothing is damaged.
+- The same program and name always give the same file.
+
+**Linux windows** · Building needs GCC or Clang and a Linux computer. Running needs GTK 3 and WebKitGTK 4.1, which many Linux desktops have. `./bounce --install` adds the app to the app menu for the current user and `./bounce --uninstall` removes it. The saved text is `~/.local/share/yavr-apps/bounce/saved.txt`. It is replaced completely or not at all, and uninstalling keeps it. Two apps with the same name share it.
+
+[Task list](examples/apps/tasks.yavr) · [Bounce](examples/apps/bounce.yavr) · [Lamps](examples/portable/lamps.yavr) · [Bill](examples/portable/bill.yavr) · [App tests](app.test.mjs) · [Android and Google Play tests](android.test.mjs) · [iPhone tests](ios.test.mjs) · [iPhone check on a Mac](toolchain/ios_check.py) · [Phone check](toolchain/android_check.py) · [Windows and macOS tests](window.test.mjs) · [Window check on real computers](toolchain/window_check.py) · [Browser and Linux window check](toolchain/app_check.py)
 
 ## 10. Diagnostics and limits
 

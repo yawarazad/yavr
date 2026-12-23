@@ -5,6 +5,8 @@ from split import tip, share
 
 record Bill { amount: Text, percent: Text, people: Text }
 
+pub fn language() -> Text = "en"
+
 pub fn start(saved: Text) -> Bill = Bill(amount: "42.50", percent: "15", people: "3")
 
 pub fn update(bill: Bill, event: Event) -> Bill:

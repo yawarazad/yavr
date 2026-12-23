@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.22   ·   Windows x86-64
+YAVR 0.1.0-alpha.23   ·   Windows x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build needs Windows 10 or 11. Use trusted code. Nothing is
@@ -12,15 +12,17 @@ installed. Open PowerShell or a command prompt in this folder and try
   .\yavr test bounce.yavr
   .\yavr build bounce.yavr --target app
   .\yavr build bounce.yavr --target android
+  .\yavr build bounce.yavr --target desktop
 
-The last two commands write bounce.html, a game that opens in your browser,
-and bounce.apk, the same game for an Android phone.
+The last three commands write bounce.html, a game that opens in your browser,
+bounce.apk, the same game for an Android phone, and bounce.exe, which opens
+in its own window. --target windows and --target macos make apps for others.
 
 Windows may say that it protected your PC, because this build is not signed
 by a paid publisher. Compare the checksum on the download page first. Then
 choose More info and Run anyway.
 
-  Get-FileHash yavr-0.1.0-alpha.22-windows-x86_64.zip
+  Get-FileHash yavr-0.1.0-alpha.23-windows-x86_64.zip
 
 USE IT FROM ANY FOLDER
 Search the Start menu for "Edit environment variables for your account".
@@ -44,7 +46,7 @@ Packages from a git address need Git for Windows. HTTP uses the curl that
 comes with Windows.
 
 NOT ON WINDOWS YET
-C libraries, --target lib, --target desktop and tests with --targets need
+C libraries, --target lib and tests with --targets need
 Linux. The database example uses a C library.
 
 This download includes QuickJS and wasm3 0.5.0. Keep the notices with copies.

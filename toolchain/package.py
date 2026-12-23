@@ -15,7 +15,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/downloads"
 BIN = ROOT / ".build/yavr"
-TARGETS = ("windows-x86_64", "macos-aarch64", "macos-x86_64")
+TARGETS = ("windows-x86_64", "windows-aarch64", "macos-aarch64", "macos-x86_64", "linux-aarch64")
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
     # Both hold the same frontend after their first line, the platform name.
     if frozen.read_text().split("\n", 1)[1] != (ROOT / ".build/bundle.h").read_text().split("\n", 1)[1]:
         raise SystemExit(f"Build {system} from the current sources before packaging.")
-    readme = "README" + (f"-{system.split('-')[0]}" if target else "") + ".txt"
+    readme = "README" + ("" if system.startswith("linux") else f"-{system.split('-')[0]}") + ".txt"
     name = f"yavr-{version}-{system}"
     OUT.mkdir(exist_ok=True)
     archive = OUT / (name + (".zip" if windows else ".tar.xz"))
@@ -70,6 +70,13 @@ def main():
         "repeat.yavr": ROOT / "examples/commands/repeat.yavr",
         "README.txt": ROOT / "toolchain" / readme,
     }
+    if system in ("linux-aarch64", "windows-aarch64"):
+        # The same text for another processor.
+        words = contents["README.txt"].read_text().replace("x86-64", "ARM64").replace("x86_64", "aarch64")
+        words = words.replace("glibc 2.38 or newer and libstdc++ with\nGLIBCXX_3.4.29 or newer.", "glibc 2.31 or newer.")
+        words = words.replace("needs Windows 10 or 11.", "needs Windows 11.")
+        contents["README.txt"] = ROOT / ".build" / target / "README.txt"
+        contents["README.txt"].write_text(words)
     if windows:
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as package:
             for member, path in contents.items():
