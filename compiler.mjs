@@ -1,13 +1,14 @@
-import { builtins } from "./docs/standard.mjs?v=alpha15";
+import { builtins, jsonFunctions } from "./docs/standard.mjs?v=alpha16";
+import { jsonRuntime } from "./native-json.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { parameters, variants } from "./docs/check.mjs?v=alpha15";
+import { parameters, variants } from "./docs/check.mjs?v=alpha16";
 import { memoryRuntime } from "./memory.mjs";
 import { mapRuntime } from "./maps.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha15";
-import { prepare } from "./docs/yavr.mjs?v=alpha15";
+import { portable } from "./docs/portable.mjs?v=alpha16";
+import { prepare } from "./docs/yavr.mjs?v=alpha16";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -331,13 +332,14 @@ export function emitCheckedC(program, entry, exports) {
   let usesMaps = false;
   let usesDecimals = false;
   let usesFloats = false;
+  let usesJson = false;
   function ctype(t) {
     if (t === "Decimal") usesDecimals = true;
     if (t === "Float") {
       usesFloats = true;
       return "double";
     }
-    if (t === "Text") return "const char*";
+    if (t === "Text" || t === "Json") return "const char*";
     if (["Int", "Decimal", "Bool", "Unit"].includes(t) || enums.has(t))
       return "int64_t";
     if (types.has(t)) return types.get(t);
@@ -392,7 +394,7 @@ export function emitCheckedC(program, entry, exports) {
   // shared across arbitrarily many snapshots.
   const traces = new Map();
   function tracer(t) {
-    if (t === "Text") return "trace_text";
+    if (t === "Text" || t === "Json") return "trace_text";
     if (enums.has(t) || ["Int", "Decimal", "Float", "Bool", "Unit"].includes(t))
       return null;
     if (traces.has(t)) return traces.get(t);
@@ -481,7 +483,7 @@ static int ${fn}(YMap a, YMap b) {
       }
       return fn + "(" + a + "," + b + ")";
     }
-    if (t === "Text") return "(strcmp(" + a + "," + b + ")==0)";
+    if (t === "Text" || t === "Json") return "(strcmp(" + a + "," + b + ")==0)";
     const cases = variants(t, enums);
     if (!cases || enums.has(t)) return "(" + a + "==" + b + ")";
     const checks = [a + ".tag==" + b + ".tag"];
@@ -556,7 +558,7 @@ static int ${fn}(YMap a, YMap b) {
     return nodes;
   }
   function display(t, v, line) {
-    if (t === "Text") emit("fputs(" + v + ",stdout);");
+    if (t === "Text" || t === "Json") emit("fputs(" + v + ",stdout);");
     else if (t === "Bool") emit("fputs(" + v + ' ? "true" : "false",stdout);');
     else if (t === "Int") emit('printf("%" PRId64,(int64_t)(' + v + "));");
     else if (t === "Decimal") emit("dec_show(" + v + ");");
@@ -646,6 +648,7 @@ static int ${fn}(YMap a, YMap b) {
       n.entries ||
       n.set ||
       (op === "+" && t === "Text") ||
+      jsonFunctions.has(n.builtin) ||
       (n.builtin && (t === "Text" || t === "List<Text>")) ||
       (n.name === "print" && n.args.some((arg) => tracer(arg.t)))
     )
@@ -746,7 +749,64 @@ static int ${fn}(YMap a, YMap b) {
       if (builtins.has(n.builtin)) {
         const [a, b, c] = n.args.map(expr);
         const l = loc.line;
+        if (jsonFunctions.has(n.builtin) && !usesJson) {
+          // The projections share the map runtime, including insertion order.
+          ctype("Map<Text,Json>");
+          declarations.push(jsonRuntime);
+          usesJson = true;
+        }
         switch (n.builtin) {
+          case "parse_json": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "Err")}}`);
+            const err = v + ".data.p_Err";
+            const parsed = "parsed" + uid++;
+            emit(
+              `const char *${parsed}=j_parse(${a},${l},&${err}.m0,&${err}.m1,&${err}.m2);`,
+            );
+            emit(
+              `if(${parsed}){ ${v}.tag=${caseNumber(t, "Ok")}; ${v}.data.p_Ok=${parsed}; }`,
+            );
+            return v;
+          }
+          case "format_json":
+            return a;
+          case "json_kind":
+            return temp(t, `j_kind(${a})`);
+          case "json_null":
+            return '"null"';
+          case "json_boolean":
+            return temp(t, `${a}?"true":"false"`);
+          case "json_number":
+            if (n.args[0].t === "Decimal")
+              return temp(t, `dec_string(${a},-1,${l})`);
+            if (n.args[0].t === "Float") return temp(t, `fp_string(${a},${l})`);
+            return temp(t, `decimal(${a},${l})`);
+          case "json_string":
+            return temp(t, `j_quote(${a},${l})`);
+          case "json_array":
+            return temp(t, `j_build(${a}.length,${a}.items,NULL,${l})`);
+          case "json_object":
+            return temp(t, `j_build(${a}.length,NULL,&${a},${l})`);
+          case "json_items":
+          case "json_fields":
+          case "json_as_bool":
+          case "json_as_text": {
+            const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
+            const payload = v + ".data.p_Some";
+            let ok;
+            if (n.builtin === "json_items")
+              ok = `j_children(${a},${l},NULL,&${payload}.length,&${payload}.items)`;
+            if (n.builtin === "json_fields")
+              ok = `j_children(${a},${l},&${payload},NULL,NULL)`;
+            if (n.builtin === "json_as_bool") {
+              emit(`${payload}=(*${a}=='t');`);
+              ok = `*${a}=='t' || *${a}=='f'`;
+            }
+            if (n.builtin === "json_as_text")
+              ok = `*${a}=='"' && (${payload}=j_decode(${a},strlen(${a}),${l}))`;
+            emit(`if(${ok}) ${v}.tag=${caseNumber(t, "Some")};`);
+            return v;
+          }
           case "float":
             return temp(
               t,
@@ -791,6 +851,9 @@ static int ${fn}(YMap a, YMap b) {
               `(${ctype(t)}){.length=${parts}.length,.items=${parts}.items}`,
             );
           }
+          case "json_as_float":
+          case "json_as_decimal":
+          case "json_as_int":
           case "parse_float":
           case "parse_decimal":
           case "parse_int": {
@@ -798,7 +861,7 @@ static int ${fn}(YMap a, YMap b) {
               parse_float: "fp_parse",
               parse_decimal: "dec_parse",
               parse_int: "read_decimal",
-            }[n.builtin];
+            }[n.builtin.replace("json_as_", "parse_")];
             const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
             emit(
               `if(${parse}(${a},&${v}.data.p_Some)==1) ${v}.tag=${caseNumber(t, "Some")};`,

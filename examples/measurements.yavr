@@ -1,0 +1,30 @@
+# Read a JSON array and write the number and sum of the measurements.
+fn summarize(text: Text) -> Result<Json, JsonError>:
+    data = parse_json(text)?
+    match json_items(data) {
+        Some(items) => {
+            total = 0f
+            for item in items:
+                match json_as_float(item) {
+                    Some(n) => { total += n },
+                    None => { return Err(JsonError(line: 0, column: 0, message: "Expected a finite measurement")) }
+                }
+            return Ok(json_object({"count": json_number(len(items)), "total": json_number(total)}))
+        },
+        None => { return Err(JsonError(line: 0, column: 0, message: "Expected an array")) }
+    }
+
+source = "[12.5, 7, 2.25]"
+if arg(0) == "stdin":
+    source = join(lines(), "\n")
+match summarize(source) {
+    Ok(summary) => { print format_json(summary) },
+    Err(problem) => { print problem }
+}
+
+test "summary":
+    assert summarize("[12.5, 7, 2.25]") == parse_json('{"count":3,"total":21.75}')
+    assert summarize("[]") == parse_json('{"count":0,"total":0}')
+
+test "first invalid token":
+    assert summarize("[1,\n  2,]") == Err(JsonError(line: 2, column: 5, message: "Expected a JSON value"))

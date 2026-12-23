@@ -1,8 +1,8 @@
 # YAVR language specification
 
-**0.1.0-alpha.15 · 23 December 2026 · Experimental**
+**0.1.0-alpha.16 · 23 December 2026 · Experimental**
 
-This document describes the behaviour implemented in Alpha 15. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
+This document describes the behaviour implemented in Alpha 16. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
 [Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
@@ -48,6 +48,8 @@ test "half a cent rounds up":
 | `Map<Text,T>` | A collection of unique text keys with one value type. Iteration visits keys in order of first insertion. |
 | `Option<T>` | Either `Some(value)` or `None`. A missing value needs a known element type. |
 | `Result<T,E>` | Either `Ok(value)` or `Err(error)`. Use a result annotation when the other case cannot be inferred. |
+| `Json` | One immutable, validated [JSON value](#71-json). |
+| `JsonError` | Built-in record with `line: Int`, `column: Int` and `message: Text`. |
 | Named record | A value with distinct typed fields. Field access, equality and printing use the declaration. |
 | Named enum | A finite set of distinct, unparameterized cases declared with `enum Light { Red, Green }` and constructed with `Light.Red`. |
 
@@ -254,6 +256,42 @@ Named tests live beside declarations. `assert` expects a boolean and belongs ins
 | `contains`, `starts_with`, `ends_with` | Case-sensitive substring, prefix and suffix tests. |
 | `args()`, `arg(i, fallback)` | The argument list excludes the program name. A missing index uses the fallback or empty text. |
 | `lines()` | Read standard input once. Split on LF, remove trailing CR per line and discard the single final empty part introduced by a trailing LF. Empty input returns an empty list. |
+
+### 7.1 JSON
+
+`parse_json(text)` returns `Result<Json,JsonError>`. Use `?` to pass syntax errors to the caller. The program below prints `{"samples":[2,3],"ok":true}`.
+
+```yavr
+fn wrap(text: Text) -> Result<Json, JsonError>:
+    samples = parse_json(text)?
+    return Ok(json_object({"samples": samples, "ok": json_boolean(true)}))
+
+match wrap("[2, 3]") {
+    Ok(data) => { print format_json(data) },
+    Err(problem) => { print problem.line, problem.column, problem.message }
+}
+```
+
+The reader accepts one value surrounded by optional space, tab, CR or LF. It requires double-quoted strings and object keys. Use JSON escapes for quotes, backslashes and control characters. Unicode escapes for supplementary code points require a high and low surrogate pair. Unpaired surrogates, comments, trailing commas and extra input are errors. Numbers have an optional minus, an integer part without extra leading zeros, an optional fraction and an optional signed exponent. Fractions and exponents require at least one digit.
+
+Syntax errors report the first failing position, including the position just past the end for incomplete input. Lines and columns start at 1. CR, LF and CRLF each advance one line. Columns count Unicode code points, with tabs counting once. The [measurements example](examples/measurements.yavr) uses line and column zero for its own errors about the shape of valid data.
+
+| Operation | Contract |
+| --- | --- |
+| `format_json(value)` | Return compact `Text`. Printing a `Json` uses the same spelling. Whitespace outside strings disappears. Number tokens, escapes, member order and duplicate keys survive parsing and writing. Equality compares these compact spellings, so `1` and `1.0` differ. |
+| `json_kind(value)` | Return one of `"null"`, `"boolean"`, `"number"`, `"string"`, `"array"` or `"object"` as `Text`. |
+| `json_items(value)` | For an array, return `Some` with a `List<Json>` in order. Other kinds give `None`. |
+| `json_fields(value)` | For an object, return `Some` with a `Map<Text,Json>`. Decoded keys keep their first position and last value. A key containing U+0000 or a different kind of value gives `None`. A missing key gives `None` on lookup, while a present null gives `Some(json_null())`. |
+| `json_as_text(value)`, `json_as_bool(value)` | Return `Option<Text>` or `Option<Bool>` for the corresponding kind. U+0000 can round-trip as an escape in JSON but cannot be extracted into `Text`. A different kind gives `None`. |
+| `json_as_int(value)`, `json_as_decimal(value)`, `json_as_float(value)` | Apply the corresponding numeric parser above to the original token. An incompatible kind, spelling or range gives `None`. Only the float conversion accepts exponents. Very large numbers can round-trip without conversion. |
+| `json_null()`, `json_boolean(b)`, `json_string(s)`, `json_number(n)` | Construct a `Json` from null, a `Bool`, a `Text` or an `Int`, `Decimal` or `Float` respectively. Strings use JSON escaping. Numbers use the same spelling as `str`. |
+| `json_array(items)`, `json_object(fields)` | Construct a `Json` from a `List<Json>` or `Map<Text,Json>`. Keep list order and map insertion order. |
+
+Up to 64 nested containers are allowed. During parsing an additional opening bracket or brace produces a located `JsonError`. Building a deeper value or exceeding 50,000 UTF-16 code units of compact text causes `R002`. Invalid Unicode in text supplied to a string constructor causes `R003`. JSON operations are available in the interpreter and native programs. The scalar ABI excludes them.
+
+**Migrating from Alpha 15** · Rename existing identifiers named `Json` or `JsonError`. User functions still take precedence over built-ins. CLI options such as `inspect --json` keep their existing output schemas.
+
+[JSON tests](json.test.mjs) · [Measurements example](examples/measurements.yavr)
 
 ## 8. Command inputs
 

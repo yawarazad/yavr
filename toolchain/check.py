@@ -130,6 +130,22 @@ def check(binary):
             assert run(readings, "stdin", data=data) == answer
             assert subprocess.check_output([root / "readings", "stdin"], input=data, text=True,
                                            env={"PATH": ""}, timeout=5) == answer
+        measurements = ROOT / "examples/measurements.yavr"
+        assert run(measurements) == '{"count":3,"total":21.75}\n'
+        assert run("test", measurements) == "PASS summary\nPASS first invalid token\n"
+        info = json.loads(run("inspect", measurements, "--json"))["files"][0]
+        assert info["functions"][0]["result"] == "Result<Json,JsonError>"
+        mistake = measurements.read_text().replace("json_items(data)", "json_items(text)")
+        problem = json.loads(run("check", "-", "--json", data=mistake, status=2))
+        assert (problem["code"], problem["line"], problem["column"]) == ("E102", 4, 22)
+        run("build", measurements, "-o", "measurements", cc=True)
+        for data, answer in [
+            ("[1.25, 3e1, -2]", '{"count":3,"total":29.25}\n'),
+            ("[1,\n  2,]", "JsonError(line: 2, column: 5, message: Expected a JSON value)\n"),
+        ]:
+            assert run(measurements, "stdin", data=data) == answer
+            assert subprocess.check_output([root / "measurements", "stdin"], input=data, text=True,
+                                           env={"PATH": ""}, timeout=5) == answer
         # The portable ABI exposes a concrete function. Its implementation
         # can call a generic helper whose specialized signature is portable.
         (root / "wrappers.yavr").write_text(

@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -139,7 +139,7 @@
         <aside>
           <div class="kicker">On this page</div>
           <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#records">Records</a
-          ><a href="#maps">Maps</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
+          ><a href="#maps">Maps</a><a href="#json">JSON</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
           ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#tests">Tests</a><a href="#local">Run locally</a
           ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
@@ -309,6 +309,48 @@ print counts</code></pre>
           </p>
           <p><a href="playground.html#frequency">Run the word counter →</a> ·
             <a href="playground.html?mode=inspect-json#frequency">Inspect its types →</a></p>
+          <h2 id="json">Read and write JSON</h2>
+          <p>
+            A sensor sends a list of measurements. Start by reading the list and putting
+            it in an object with a name. <code>parse_json</code> checks the input.
+            The <a href="match.html#propagation">question mark</a> passes a syntax error
+            back to the caller.
+          </p>
+          <pre><code>fn wrap(text: Text) -&gt; Result&lt;Json, JsonError&gt;:
+    samples = parse_json(text)?
+    return Ok(json_object({"samples": samples, "ok": json_boolean(true)}))
+
+match wrap("[2, 3]") {
+    Ok(data) =&gt; { print format_json(data) },
+    Err(problem) =&gt; { print problem.line, problem.column, problem.message }
+}</code></pre>
+          <p>
+            This prints <code>{"samples":[2,3],"ok":true}</code>. Change the input to
+            <code>"[2,]"</code> and you’ll see <code>1 4 Expected a JSON value</code>.
+            Line and column numbers start at one.
+          </p>
+          <p>
+            To calculate a total, open the <a href="playground.html#measurements">measurements example</a>.
+            Expand <strong>Program input</strong>, put <code>stdin</code> in
+            <strong>Arguments</strong> and paste <code>[1.25, 3e1, -2]</code> into
+            <strong>Standard input</strong>. Run the program to get
+            <code>{"count":3,"total":29.25}</code>.
+          </p>
+          <ul>
+            <li><code>json_items</code> extracts a list from an array. <code>json_fields</code>
+              extracts a map from an object. Use <code>match</code> to handle <code>None</code>
+              if the data has a different shape.</li>
+            <li>Read a number with <code>json_as_int</code>, <code>json_as_decimal</code>
+              or <code>json_as_float</code>. Keep large IDs as <code>Json</code> to preserve every digit.
+              Use <code>json_as_text</code> for strings and <code>json_as_bool</code> for booleans.</li>
+            <li>Build values with <code>json_number</code>, <code>json_string</code>,
+              <code>json_boolean</code> and <code>json_null()</code>. Combine values with
+              <code>json_array</code> and <code>json_object</code>.</li>
+          </ul>
+          <p>
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#71-json">JSON rules and limits →</a> ·
+            <a href="verification.html#json">See the round-trip checks →</a>
+          </p>
           <h2 id="decisions">Choose and repeat</h2>
           <p>
             Use a colon to start a block. Indent the lines inside it by the same amount. The editor indents
@@ -552,6 +594,6 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
   </body>
 </html>

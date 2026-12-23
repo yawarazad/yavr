@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.15 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.16 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -18,6 +18,9 @@ test "extra spaces":
 - Ordinary functions have one inferred signature. Annotate parameters when ambiguous, as in fn echo(s: Text) = s.
 - Use read(text)? inside a function returning Result<U,E> when read(text) returns Result<T,E>. Ok yields the T value. Err immediately returns the same error from this function. E must match exactly. See examples/readings.yavr.
 - Keep match to handle Option, convert an error or recover locally. The ? operator cannot catch runtime faults. It is unavailable in top-level scripts, test bodies and portable functions.
+- parse_json(text) returns Result<Json,JsonError>. JsonError has line: Int, column: Int and message: Text. Use data = parse_json(text)? inside a function returning Result<T,JsonError>. Json and JsonError are reserved.
+- json_items(data) returns Option<List<Json>>. json_fields(data) returns Option<Map<Text,Json>>. Inspect json_kind(data) or extract with json_as_int, json_as_float, json_as_decimal, json_as_bool and json_as_text. Each extraction returns Option. An exponent requires json_as_float.
+- Build JSON with json_object, json_array, json_string, json_number, json_boolean and json_null(). Write format_json(data) for compact Text. Parsing preserves numeric tokens. Nest at most 64 containers. See examples/measurements.yavr.
 - Declare generic functions with explicit parameter and result types, as in fn first<T>(items: List<T>) -> Option<T> = items.get(0). Call first([42]) or first(["tea"]). For an empty list, supply context with let item: Option<Text> = first([]). The body must work for every allowed T. Inspect reads typeParameters on generic declarations. See examples/first.yavr.
 - Export a concrete wrapper for WebAssembly and shared libraries. It may call a generic helper whose specialized code satisfies all portable restrictions.
 - Define record Item { name: Text, price: Int }. Construct Item(name: "Tea", price: 25) with every field exactly once. Read item.price. A parameter with no call site needs a type, as in fn price(item: Item) = item.price. Replace the whole value to change it. Share the declaration with pub record.
@@ -68,6 +71,7 @@ Use the standalone Linux command (replace node yavr below with yavr) or run from
 - [Modules and input](https://yawarazad.github.io/yavr/projects.html)
 - [Enums, Option and Result](https://yawarazad.github.io/yavr/match.html)
 - [Propagating errors](https://yawarazad.github.io/yavr/match.html#propagation)
+- [Reading and writing JSON](https://yawarazad.github.io/yavr/docs.html#json)
 - [Editor and AI tooling](https://yawarazad.github.io/yavr/tools.html)
 - [Grammar](https://yawarazad.github.io/yavr/core.ebnf)
 - [Source and examples](https://github.com/yawarazad/yavr)

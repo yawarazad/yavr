@@ -107,6 +107,7 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "measure.yavr": "examples/measure.yavr",
     "first.yavr": "examples/first.yavr",
     "readings.yavr": "examples/readings.yavr",
+    "measurements.yavr": "examples/measurements.yavr",
     "memory.yavr": "bench/memory/main.yavr",
     "hello.yavr": "examples/hello.yavr",
     "signal.yavr": "examples/portable/signal.yavr",

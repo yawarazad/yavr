@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -246,6 +246,12 @@ greetings.yavr
             The shared error type lets <code>report</code> pass an error through with
             <a href="match.html#propagation"><code>?</code></a>.
           </p>
+          <p>
+            <a href="playground.html?mode=inspect-json#measurements">Inspect the Alpha 16 measurements example</a>.
+            The return type of <code>summarize</code> is <code>Result&lt;Json,JsonError&gt;</code>.
+            The built-in error record has <code>line</code>, <code>column</code> and
+            <code>message</code> fields. The project record list contains only user declarations.
+          </p>
           <h2 id="check">Check a proposed edit</h2>
           <p>
             Start with a small change, such as making the greeting uppercase. Ask your assistant to update the
@@ -400,7 +406,7 @@ fn pages(items) = items / 10 + 1</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
-    <script type="module" src="review.mjs?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
+    <script type="module" src="review.mjs?v=alpha16"></script>
   </body>
 </html>

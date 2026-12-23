@@ -91,6 +91,42 @@ def check_example(page, url, cli, folder, name, expected, test, typo, diagnostic
     return info
 
 
+def check_json(page, url, cli, folder):
+    info = check_example(page, url, cli, folder, "measurements",
+                         '{"count":3,"total":21.75}', "summary\nPASS first invalid token",
+                         ("json_items(data)", "json_items(text)"),
+                         ("E102", "line 4, column 22", "Expected Json, found Text"))
+    assert info["functions"][0]["result"] == "Result<Json,JsonError>"
+    if not page.locator("#inputs[open]").count():
+        page.locator("#inputs summary").click()
+    page.locator("#arguments").fill("stdin")
+    for data, expected in [
+        ("[1.25, 3e1, -2]", '{"count":3,"total":29.25}'),
+        ("[]", '{"count":0,"total":0}'),
+        ('[1,\n  2,]', "JsonError(line: 2, column: 5, message: Expected a JSON value)"),
+        ('["🍵",]', "JsonError(line: 1, column: 6, message: Expected a JSON value)"),
+        ('[1e400]', "JsonError(line: 0, column: 0, message: Expected a finite measurement)"),
+    ]:
+        page.locator("#stdin").fill(data)
+        page.locator("#run").click()
+        assert page.locator("#output").inner_text() == expected
+        for command in ([cli, ROOT / "examples/measurements.yavr", "stdin"], [folder / "measurements", "stdin"]):
+            assert subprocess.check_output(command, input=data, text=True, timeout=5) == expected + "\n"
+    # Python supplies the reference documents and expected compact spelling.
+    docs = [{"id": (1 << 60) + i, "data": ["🍵 tea", i / 8, None, i % 2 == 0],
+             "nested": {"line": 'a\n"b"\\'}} for i in range(100)]
+    inputs = [json.dumps(json.dumps(d, ensure_ascii=False), ensure_ascii=False) for d in docs]
+    expected = [json.dumps(d, ensure_ascii=False, separators=(",", ":")) + " true" for d in docs]
+    source = "for text in [" + ",".join(inputs) + """]:
+    match parse_json(text) {
+        Ok(document) => { print format_json(document), parse_json(format_json(document)) == Ok(document) },
+        Err(problem) => { print problem }
+    }
+"""
+    check_output(page, cli, folder, "documents", source, "\n".join(expected))
+    print("100 JSON round trips match Python and five input streams agree in all three runners.")
+
+
 def check_readings(page, url, cli, folder):
     info = check_example(page, url, cli, folder, "readings",
                          "Ok(Total 42)\nErr(InvalidLine(number: 2, text: skip))",
@@ -249,6 +285,7 @@ def browser_check(browser, url, folder, answers, cli):
     assert generic["parameters"] == [{"name": "items", "type": "List<T>"}]
     assert generic["result"] == "Option<T>"
     check_readings(page, url, cli, folder)
+    check_json(page, url, cli, folder)
     print("Generic first, receipts, word counts, prices and measurements agree across all three runners.")
     assert not errors, errors
     print(f"Chromium {browser.version} and native Linux agree on {len(results):,} outputs.")

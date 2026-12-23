@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 15 · 23 December 2026</div>
+            <div class="kicker">Alpha 16 · 23 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -155,7 +155,7 @@
               executables and a subset of functions to Linux libraries or WebAssembly. Other desktop and
               mobile platforms are planned.
             </p>
-            <p><a href="playground.html#readings">Find the first bad reading →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
+            <p><a href="playground.html#measurements">Summarize JSON measurements →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
           </div>
           <h2 id="phase0">0 · Language foundations</h2>
           <p class="phase complete">Complete through Alpha 6</p>
@@ -191,9 +191,14 @@
             memory. Host code supplies the controls in the <a href="lab.html">two demos</a>.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
-          <p class="phase">In progress · Records, maps, native memory management, decimals, floats, generic functions and error propagation verified</p>
+          <p class="phase">In progress · Records, maps, native memory management, decimals, floats, generic functions, error propagation and JSON verified</p>
           <p>
-            <strong>New in Alpha 15</strong> · Use <a href="match.html#propagation">a trailing question mark</a>
+            <strong>New in Alpha 16</strong> · <a href="docs.html#json">Read and write JSON</a>.
+            The measurements example turns an array of numbers into a summary. All
+            <a href="verification.html#json">100 round trips</a> preserved large integer IDs.
+          </p>
+          <p>
+            Use <a href="match.html#propagation">a trailing question mark</a>
             to pass an error back to the caller. The <a href="verification.html#propagation">readings checks</a>
             verify that the first invalid line reaches the caller with its number and original text.
           </p>
@@ -228,9 +233,9 @@
             while replacing eight values.
           </p>
           <p>
-            <strong>Next</strong> · Read and write JSON. Report where malformed input fails
-            with a typed <code>Result</code>. External ownership, resource cleanup, packages,
-            files, concurrency and networking remain open.
+            <strong>Next</strong> · Read and write text files with explicit access to paths.
+            Load a JSON document, save a summary and report file errors to the caller.
+            External ownership, resource cleanup, packages, concurrency and networking remain open.
             This phase ends when a small HTTP service and client handle malformed data and sustained
             load, with memory measured after warm-up and an offline build from locked dependencies.
           </p>
@@ -258,7 +263,7 @@
           <h2 id="spec">Specification and progress</h2>
           <p>
             The
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 15 specification</a> defines
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 16 specification</a> defines
             current behaviour. The
             <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">phase checklist</a> tracks
             remaining work and acceptance tests. Follow <a href="releases.html">shipped changes</a> or read
@@ -291,6 +296,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
   </body>
 </html>

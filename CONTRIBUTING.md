@@ -18,6 +18,13 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+## Reproducing the Alpha 16 checks
+
+1. Run `node --test json.test.mjs` with GCC and then `CC=clang node --test json.test.mjs`. Repeat with the [sanitizer wrapper](#reproducing-the-alpha-12-checks) and add `-DYAVR_GC_STRESS` to its compiler arguments. Run `node --test` for the complete suite.
+2. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. Verify the checksum and extract the archive. Run `./yavr measurements.yavr` and `./yavr test measurements.yavr` in the extracted directory. Expect `{"count":3,"total":21.75}` and two passing tests. Try `printf '[1,\n  2,]\n' | ./yavr measurements.yavr stdin` and check for a JSON error on line 2 at column 5.
+3. With Playwright installed, run `python3 toolchain/browser.py --binary /path/to/extracted/yavr --chromium /path/to/chromium`. It compares 100 round trips against Python and checks five input streams in Chromium, the CLI and native Linux. Replacing `json_items(data)` with `json_items(text)` gives `E102` at line 4, column 22.
+4. Run the [offline build comparison](#reproducing-the-alpha-10-checks) with the Alpha 16 sources and compare the executable and archive byte for byte.
+
 ## Reproducing the Alpha 15 checks
 
 1. Run `node --test propagation.test.mjs` with GCC and again with `CC=clang`. Add `-DYAVR_GC_STRESS` to the compiler arguments in the [sanitizer wrapper](#reproducing-the-alpha-12-checks) and repeat with that wrapper as `CC`. Run `node --test` for the complete suite.

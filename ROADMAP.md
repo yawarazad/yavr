@@ -11,7 +11,7 @@
 | 0 · Language foundations | Complete through Alpha 6 | One checked language works in a browser, in a terminal and as a Linux executable. |
 | 1 · Standalone tools | Linux x86-64 verified | Install a tested Linux CLI, work offline without Node.js and publish repeatable build steps. |
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
-| 3 · Everyday programs | In progress · Records, maps, native memory management, decimals, floats, generic functions and error propagation verified | Build a long-running, multi-package application with files, data and networking. |
+| 3 · Everyday programs | In progress · Records, maps, native memory management, decimals, floats, generic functions, error propagation and JSON verified | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Planned | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
@@ -60,7 +60,8 @@ The [packaged CLI test](toolchain/test_targets.py) reproduces a deliberately wro
 - [x] Specify [error propagation](SPEC.md#51-propagating-errors) and migration from Alpha 14. Check the [readings example](examples/readings.yavr) and verify early returns, matching error types and nested calls in the [propagation tests](propagation.test.mjs).
 - [x] Replace the cumulative native allocation limit with [automatic memory management](SPEC.md#101-native-memory). Verify escaping values and snapshots with [forced collections](memory.test.mjs) and [measure a million updates](bench/README.md#native-memory-check).
 - [ ] Define ownership at external library boundaries and test cancellation and resource cleanup.
-- [ ] Add filesystem paths, files, JSON, time, HTTP, concurrency and explicit access to platform capabilities.
+- [x] Specify [JSON](SPEC.md#71-json) and migration from Alpha 15. Check the [measurements example](examples/measurements.yavr), located parse errors, numeric precision, Unicode and round trips in the [JSON tests](json.test.mjs).
+- [ ] Add filesystem paths, files, time, HTTP, concurrency and explicit access to platform capabilities.
 - [ ] Publish reproducible dependency resolution with a lockfile, local packages, offline builds and a documented foreign function interface.
 
 Acceptance requires a small HTTP service and a command-line client built from a clean checkout. Run a sustained load, check memory after warm-up, handle malformed input and retest offline from the lockfile.
@@ -95,13 +96,17 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
+**Alpha 16 · 23 December 2026** · Run `./yavr measurements.yavr` and `./yavr test measurements.yavr` from the extracted Linux package. The [measurements example](https://yawarazad.github.io/yavr/playground.html#measurements) reads a JSON array and writes `{"count":3,"total":21.75}`. Chromium 156, the standalone CLI and a native program agreed on five input streams and matched Python on 100 JSON round trips, including large integer IDs.
+
+**Checks** · All 407 tests passed on Node.js 22.23.2 with no skips. All 27 JSON tests passed with GCC 15.2.0, Clang 21.1.8 and forced garbage collection under AddressSanitizer and UndefinedBehaviorSanitizer. A clean offline build reproduced the CLI and Linux archive byte for byte. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-16-checks)
+
+**Next implementation** · Add file paths and text file operations with explicit access. Read measurements from a JSON file, write a summary and check missing files, denied access, malformed input and cleanup after errors.
+
+## Earlier checkpoints
+
 **Alpha 15 · 23 December 2026** · Run `./yavr readings.yavr` and `./yavr test readings.yavr` from the extracted Linux package. The [readings example](https://yawarazad.github.io/yavr/playground.html#readings) returns either a total or the first invalid line with its original text. Chromium 156, the standalone CLI and native Linux agreed on seven input streams. Changing the error type of `report` to `Text` gives `E102` at line 19, column 41.
 
 **Checks** · All 380 tests passed on Node.js 22.23.2 with no skips. All 30 propagation tests passed with GCC 15.2.0, Clang 21.1.8 and forced garbage collection under AddressSanitizer and UndefinedBehaviorSanitizer. A test helper returned early on failure and sent only the successful call to a scalar export for native and WebAssembly replay. A clean offline build reproduced both the CLI and the Linux archive byte for byte. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-15-checks)
-
-**Next implementation** · Parse and write JSON. Use a typed `Result` to report the location of malformed input. Read a set of measurements, write a summary and check that valid data survives a round trip in the browser, CLI and native executable.
-
-## Earlier checkpoints
 
 **Alpha 14 · 23 December 2026** · Run `./yavr first.yavr` and `./yavr test first.yavr` from the extracted Linux package. The [first item example](https://yawarazad.github.io/yavr/playground.html#first) gives the same four results in Chromium 156, the CLI and native Linux code. Inspection reports one declaration of `first<T>`. Passing an integer in place of a list gives `E102` at line 6, column 13.
 

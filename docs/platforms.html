@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,25 +147,27 @@
           </p>
           <h2 id="install">Linux x86-64</h2>
           <p>
-            Alpha 15 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
+            Alpha 16 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
             later and libstdc++ with GLIBCXX_3.4.29 or later. On older systems,
             <a href="#source">build locally</a>.
           </p>
           <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz"
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.16-linux-x86_64.tar.xz"
               >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+            ><a download href="downloads/yavr-0.1.0-alpha.16-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
           </div>
           <p>
             Save both downloads in a fresh directory. In that directory, check the archive before extracting
             it. Continue if the check prints <code>OK</code>.
           </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256</pre>
+          <pre>sha256sum -c yavr-0.1.0-alpha.16-linux-x86_64.tar.xz.sha256</pre>
           <pre>
-tar -xf yavr-0.1.0-alpha.15-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.15-linux-x86_64
+tar -xf yavr-0.1.0-alpha.16-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.16-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr measurements.yavr
+./yavr test measurements.yavr
 ./yavr readings.yavr
 ./yavr test readings.yavr
 ./yavr first.yavr
@@ -185,6 +187,14 @@ cd yavr-0.1.0-alpha.15-linux-x86_64
             shell, run <code>export PATH="$PWD:$PATH"</code> here. Removing the folder removes the
             installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
           </p>
+          <p>
+            The <a href="docs.html#json">JSON example</a> prints <code>{"count":3,"total":21.75}</code>.
+            Feed a different array to the CLI, then try a trailing comma in the native executable.
+            The last command reports a JSON error on line 2, column 5.
+          </p>
+          <pre>printf '[1.25, 3e1, -2]\n' | ./yavr measurements.yavr stdin
+./yavr build measurements.yavr -o measurements
+printf '[1,\n  2,]\n' | ./measurements stdin</pre>
           <p>
             The <a href="match.html#propagation">readings example</a> prints
             <code>Ok(Total 42)</code> and <code>Err(InvalidLine(number: 2, text: skip))</code>.
@@ -232,7 +242,7 @@ printf '10\nskip\n20\n' | ./readings stdin</pre>
 ./yavr build frequency.yavr -o frequency
 ./frequency "red blue red"</pre>
           <p>
-            Rebuild native programs with Alpha 15 to reclaim unused storage automatically.
+            Rebuild native programs with Alpha 16 to reclaim unused storage automatically.
             The included <a href="verification.html#memory">memory example</a> updates eight
             map keys a million times and checks an earlier snapshot.
           </p>
@@ -402,6 +412,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
   </body>
 </html>

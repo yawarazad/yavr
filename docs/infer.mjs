@@ -1,4 +1,4 @@
-import { builtins } from "./standard.mjs?v=alpha15";
+import { builtins } from "./standard.mjs?v=alpha16";
 // Infer missing parts of a function signature from its body and call sites.
 // Ordinary functions share one signature. Each generic call gets fresh variables.
 export function inferSignatures(functions, tests, fail, parameters, rules) {

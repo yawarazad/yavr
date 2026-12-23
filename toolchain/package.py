@@ -15,7 +15,7 @@ def main():
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SystemExit("The current download targets Linux x86-64 only.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
-    if version != "0.1.0-alpha.15":
+    if version != "0.1.0-alpha.16":
         raise SystemExit("Review the release version and build requirements before packaging.")
     name = f"yavr-{version}-linux-x86_64"
     OUT.mkdir(exist_ok=True)
@@ -31,6 +31,7 @@ def main():
         "measure.yavr": ROOT / "examples/measure.yavr",
         "first.yavr": ROOT / "examples/first.yavr",
         "readings.yavr": ROOT / "examples/readings.yavr",
+        "measurements.yavr": ROOT / "examples/measurements.yavr",
         "memory.yavr": ROOT / "bench/memory/main.yavr",
         "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",

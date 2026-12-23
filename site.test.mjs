@@ -79,6 +79,7 @@ test("playground uses the CLI examples verbatim and they run in their default mo
     greet: "Hello, Ada!\nHello, Sam!",
     receipt: "Tea 50\nToast 30\nTotal 80",
     readings: "Ok(Total 42)\nErr(InvalidLine(number: 2, text: skip))",
+    measurements: '{"count":3,"total":21.75}',
     first: "Some(42)\nSome(tea)\nSome(Book(title: Dune))\nNone",
     measure: "Diagonal 1.442 m",
     prices: "Service 1.01\nEach 5.53",
@@ -246,6 +247,7 @@ test("current specification examples execute or pass their named tests", () => {
       "12",
       "lake",
       "Ok(42) Err(bad)",
+      '{"samples":[2,3],"ok":true}',
       "Ada",
     ],
   );

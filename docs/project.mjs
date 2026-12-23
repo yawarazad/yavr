@@ -125,13 +125,16 @@ export function link(project, parse) {
         delete n.field;
       }
       if (n.record) {
-        if (symbols.get(n.record)?.kind !== "record")
+        if (
+          n.record !== "JsonError" &&
+          symbols.get(n.record)?.kind !== "record"
+        )
           unit.fail("Unknown record " + n.record, n.loc, "E102");
         n.record = resolve(n.record, "record");
         for (const field of n.fields) walk(field.x);
       }
       if (n.args) {
-        if (symbols.get(n.name)?.kind === "record")
+        if (n.name === "JsonError" || symbols.get(n.name)?.kind === "record")
           unit.fail(
             "Supply every field of " + n.name + " by name",
             n.loc,

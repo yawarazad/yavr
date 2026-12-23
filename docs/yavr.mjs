@@ -1,18 +1,20 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha15";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha16";
 import {
   textFunctions,
   textOperation,
   decimalFunctions,
   floatFunctions,
-} from "./standard.mjs?v=alpha15";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha15";
+  jsonFunctions,
+} from "./standard.mjs?v=alpha16";
+import { Json, jsonOperation } from "./json.mjs?v=alpha16";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha16";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha15";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha15";
-import { validate } from "./check.mjs?v=alpha15";
+} from "./decimal.mjs?v=alpha16";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha16";
+import { validate } from "./check.mjs?v=alpha16";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -27,7 +29,7 @@ const primitiveKinds = new Map([
   ["Unit", "undefined"],
 ]);
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result".split(
+  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result Json JsonError".split(
     " ",
   ),
 );
@@ -198,7 +200,8 @@ function parse(source, file) {
     if (eat("true")) return { value: true, loc };
     if (eat("false")) return { value: false, loc };
     if (eat("None")) return { tag: "None", loc };
-    const name = id();
+    const name =
+      peek() === "JsonError" && tokens[at + 1]?.s === "(" ? pop() : id();
     if (eat("(")) {
       if (peek() !== ")" && tokens[at + 1]?.s === ":") {
         const fields = seq(")", () => {
@@ -666,6 +669,7 @@ export function prepare(project) {
   function check(value, t, loc) {
     if (typeof value === primitiveKinds.get(t)) return value;
     if (t === "Decimal" && value instanceof Decimal) return value;
+    if (t === "Json" && value instanceof Json) return value;
     if (records.has(t)) {
       if (value?.record !== t) fail("Expected " + t, loc, "E102");
       return value;
@@ -787,6 +791,7 @@ export function prepare(project) {
       step(loc);
       if (a === b) return true;
       if (a instanceof Decimal) return a.units === b.units;
+      if (a instanceof Json) return a.text === b.text;
       if (a && typeof a === "object") {
         if (Array.isArray(a))
           return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
@@ -849,6 +854,8 @@ export function prepare(project) {
       }
       if (n.list) return n.list.map(value);
       if (n.builtin) {
+        if (jsonFunctions.has(n.builtin))
+          return jsonOperation(n.builtin, n.args.map(value)[0], fail, loc);
         if (floatFunctions.has(n.builtin)) {
           const [a, b] = n.args.map(value);
           return floatOperation(n.builtin, a, b, fail, loc);

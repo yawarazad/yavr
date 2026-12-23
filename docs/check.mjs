@@ -1,11 +1,11 @@
-import { builtins } from "./standard.mjs?v=alpha15";
-import { inferSignatures } from "./infer.mjs?v=alpha15";
-import { recordRules } from "./records.mjs?v=alpha15";
+import { builtins } from "./standard.mjs?v=alpha16";
+import { inferSignatures } from "./infer.mjs?v=alpha16";
+import { recordRules } from "./records.mjs?v=alpha16";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha15";
+} from "./generics.mjs?v=alpha16";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -47,6 +47,19 @@ export function variants(t, enums) {
   }
 }
 export function validate(functions, tests, fail, enums, scopes, records) {
+  if (!functions.size && !tests.size && !enums.size && !records.size)
+    fail('Try a first line like print "Hello, world!"');
+  // Shared by all modules. User declarations alone appear in project inspection.
+  const fields = ["line", "column", "message"].map((name, slot) => ({
+    name,
+    slot,
+    type: name === "message" ? "Text" : "Int",
+  }));
+  records.set("JsonError", {
+    name: "JsonError",
+    fields,
+    byName: new Map(fields.map((f) => [f.name, f])),
+  });
   function mapType(item, loc) {
     if (/\bUnit\b/.test(item)) fail("A map cannot store Unit", loc, "E102");
     return "Map<Text," + item + ">";
@@ -60,7 +73,7 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     else if (
       !records.has(t) &&
       !enums.has(t) &&
-      ![...numeric, "Bool", "Text", "Unit"].includes(t)
+      ![...numeric, "Bool", "Text", "Unit", "Json"].includes(t)
     )
       fail("Unknown type " + t, loc, "E102");
   }
@@ -76,8 +89,6 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     return n.tag === "None" || (["Ok", "Err"].includes(n.name) && !!n.args);
   }
 
-  if (!functions.size && !tests.size && !enums.size && !records.size)
-    fail('Try a first line like print "Hello, world!"');
   function requireType(got, want, loc, field) {
     if (want && got !== want)
       fail(

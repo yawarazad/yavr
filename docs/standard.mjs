@@ -28,10 +28,29 @@ export const floatFunctions = new Map([
   ["sqrt", [["Float"], "Float"]],
   ["trunc", [["Float"], "Int"]],
 ]);
+export const jsonFunctions = new Map([
+  ["parse_json", [["Text"], "Result<Json,JsonError>"]],
+  ["format_json", [["Json"], "Text"]],
+  ["json_kind", [["Json"], "Text"]],
+  ["json_items", [["Json"], "Option<List<Json>>"]],
+  ["json_fields", [["Json"], "Option<Map<Text,Json>>"]],
+  ["json_as_text", [["Json"], "Option<Text>"]],
+  ["json_as_bool", [["Json"], "Option<Bool>"]],
+  ["json_as_int", [["Json"], "Option<Int>"]],
+  ["json_as_decimal", [["Json"], "Option<Decimal>"]],
+  ["json_as_float", [["Json"], "Option<Float>"]],
+  ["json_null", [[], "Json"]],
+  ["json_boolean", [["Bool"], "Json"]],
+  ["json_number", [[["Int", "Decimal", "Float"]], "Json"]],
+  ["json_string", [["Text"], "Json"]],
+  ["json_array", [["List<Json>"], "Json"]],
+  ["json_object", [["Map<Text,Json>"], "Json"]],
+]);
 export const builtins = new Map([
   ...textFunctions,
   ...decimalFunctions,
   ...floatFunctions,
+  ...jsonFunctions,
 ]);
 
 // ASCII case and whitespace rules keep native and browser results identical.

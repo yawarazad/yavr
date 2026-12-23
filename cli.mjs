@@ -1,8 +1,8 @@
-import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha15";
+import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha16";
 import { crossTest } from "./cross.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
-import { emitWasm } from "./docs/wasm.mjs?v=alpha15";
-const version = "0.1.0-alpha.15";
+import { emitWasm } from "./docs/wasm.mjs?v=alpha16";
+const version = "0.1.0-alpha.16";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>

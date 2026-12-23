@@ -125,6 +125,8 @@ const pages = [
   ],
   ["Records and fields", "docs.html#records", "record, type, named fields, item, receipt"],
   ["Maps and keys", "docs.html#maps", "map, dictionary, key, value, get, set, option"],
+  ["Read and write JSON", "docs.html#json", "parse_json, format_json, json_object, json_fields, json_items, JsonError, serialize"],
+  ["Summarize measurements", "playground.html#measurements", "JSON, array, total, input, line, column"],
   ["Count words", "playground.html#frequency", "map, words, counts, frequency, text"],
   ["Decimal arithmetic", "docs.html#decimals", "price, decimal, round, format_decimal, parse_decimal, precision, overflow"],
   ["Round a service charge", "playground.html#prices", "prices, bill, split, decimal, cents"],

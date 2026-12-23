@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.15"
+          "version": "0.1.0-alpha.16"
         }
       }
     </script>
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.15</span> New in YAVR
+              ><span>v0.1.0-alpha.16</span> New in YAVR
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -194,6 +194,7 @@
                     <option value="greet">greet.yavr</option>
                     <option value="cart">cart.yavr</option>
                     <option value="receipt">receipt.yavr</option>
+                    <option value="measurements">measurements.yavr</option>
                     <option value="readings">readings.yavr</option>
                     <option value="first">first.yavr</option>
                     <option value="measure">measure.yavr</option>
@@ -391,7 +392,7 @@ for n in [1, 2, 3]:
       </div>
       <section class="wrap showcase" aria-labelledby="proof-title">
         <div class="proof-text">
-          <div class="kicker">Built with YAVR &nbsp; / &nbsp; Alpha 15</div>
+          <div class="kicker">Built with YAVR &nbsp; / &nbsp; Alpha 16</div>
           <h2 id="proof-title">One set of rules.<br />Two ways to run it.</h2>
           <p>Play Signal in your browser. Every move runs a YAVR function compiled to WebAssembly. The same function builds into a native Linux library.</p>
           <a class="proof-link" href="lab.html">See the game and its code <span aria-hidden="true">→</span></a>
@@ -415,7 +416,7 @@ for n in [1, 2, 3]:
         <p>Our goal is one simple language for web apps, games, desktop, mobile, servers and everyday scripts. Keep your functions and tests when you move between them.</p>
         <div class="stage-grid">
           <a href="platforms.html"><small>Available now</small><h3>Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. Try the standalone Linux tool.</p><b>Build your first module →</b></a>
-          <a href="playground.html#readings"><small>New in Alpha 15</small><h3>Return the first error</h3><p>Add a list of readings. Use <code>?</code> to return the first invalid line with its number and original text.</p><b>Try the readings example →</b></a>
+          <a href="playground.html#measurements"><small>New in Alpha 16</small><h3>Read and write JSON</h3><p>Summarize a list of measurements. Add a trailing comma to see the line and column where parsing stops.</p><b>Try the JSON example →</b></a>
           <a href="roadmap.html#phase4"><small>Planned</small><h3>Apps, games and services</h3><p>Follow the plans for storage, networking, graphics, sound, accessible controls and mobile packaging.</p><b>Explore all phases →</b></a>
         </div>
       </div></section>
@@ -642,8 +643,8 @@ Hello, Ada!</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
-    <script type="module" src="play.mjs?v=alpha15"></script>
-    <script type="module" src="signal.mjs?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
+    <script type="module" src="play.mjs?v=alpha16"></script>
+    <script type="module" src="signal.mjs?v=alpha16"></script>
   </body>
 </html>

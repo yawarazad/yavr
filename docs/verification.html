@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha15" />
+    <link rel="stylesheet" href="style.css?v=alpha16" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -134,6 +134,7 @@
           <a href="#coverage">What we tested</a>
           <a href="#timings">CLI benchmarks</a>
           <a href="#data">Reproduce the run</a>
+          <a href="#json">JSON round trips</a>
           <a href="#propagation">Error propagation</a>
           <a href="#generics">Generic functions</a>
           <a href="#floats">Floating point</a>
@@ -342,6 +343,27 @@ Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
             For a different question, see how
             <a href="benchmarks.html">Alpha 6 ran four short programs alongside 19 other implementations</a>.
           </p>
+          <h2 id="json">Do large IDs survive a JSON round trip?</h2>
+          <p>
+            We generated 100 documents with Python. Each included an integer ID starting at
+            1,152,921,504,606,846,976, nested values, Unicode, quotes and backslashes.
+            Chromium 156, the standalone CLI and native Linux each parsed the documents,
+            wrote compact JSON and parsed it again. All 100 outputs matched Python’s compact
+            text exactly, including every digit of each ID.
+          </p>
+          <p>
+            The <a href="playground.html#measurements">measurements example</a> also agreed across
+            all three runners on five inputs. These included an empty array, scientific notation,
+            a number outside the finite floating-point range and two trailing commas.
+            In <code>["🍵",]</code> the error is at column 6. The emoji counts as one character.
+          </p>
+          <p>
+            The <a href="https://github.com/yawarazad/yavr/blob/main/json.test.mjs">JSON tests</a>
+            cover escaped keys, numeric limits, malformed strings and arrays nested 64 levels deep.
+            We ran the generated C under GCC and Clang and repeated with forced garbage collection
+            and address and undefined behaviour sanitizers.
+            <a href="docs.html#json">Try the JSON functions →</a>
+          </p>
           <h2 id="propagation">Which error reaches the caller?</h2>
           <p>
             We ran the <a href="playground.html#readings">readings example</a> in Chromium 156,
@@ -477,6 +499,6 @@ Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha15"></script>
+    <script src="ui.js?v=alpha16"></script>
   </body>
 </html>

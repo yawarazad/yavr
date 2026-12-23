@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.15   ·   Linux x86-64
+YAVR 0.1.0-alpha.16   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -6,6 +6,10 @@ GLIBCXX_3.4.29 or newer. Use trusted code. Run from the extracted directory.
 
   ./yavr doctor
   ./yavr hello.yavr
+  ./yavr measurements.yavr
+  ./yavr test measurements.yavr
+  ./yavr inspect measurements.yavr --json
+  printf '[12.5, 7, 2.25]\n' | ./yavr measurements.yavr stdin
   ./yavr readings.yavr
   ./yavr test readings.yavr
   ./yavr inspect readings.yavr --json
@@ -41,6 +45,8 @@ The verification command builds a tiny program and checks both targets.
 
   ./yavr build readings.yavr -o readings
   ./readings
+  ./yavr build measurements.yavr -o measurements
+  printf '[1,\n  2,]\n' | ./measurements stdin
   ./yavr build first.yavr -o first
   ./first
   ./yavr build measure.yavr -o measure
