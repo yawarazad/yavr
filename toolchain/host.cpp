@@ -130,7 +130,7 @@ static void compile(const string &code, const fs::path &output, bool library) {
     const auto target=temp.dir/"program.exe";
     auto quote=[](const fs::path &p){return L"\""+p.wstring()+L"\"";};
     int status=_wspawnl(_P_WAIT,cc.c_str(),quote(cc).c_str(),L"-std=c11",L"-O3",
-                       L"-static",L"-municode",quote(source).c_str(),L"-o",
+                       L"-static",L"-municode",quote(source).c_str(),L"-lm",L"-o",
                        quote(target).c_str(),(const wchar_t *)nullptr);
     if (status!=0) throw runtime_error("C compilation failed. Use MinGW-w64 GCC.");
 #else
@@ -145,7 +145,7 @@ static void compile(const string &code, const fs::path &output, bool library) {
         if (library)
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3","-shared","-fPIC",source.c_str(),"-o",target.c_str(),(char*)nullptr);
         else
-            execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-o",target.c_str(),(char*)nullptr);
+            execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-lm","-o",target.c_str(),(char*)nullptr);
         _exit(127);
     }
 #ifdef __linux__

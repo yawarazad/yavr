@@ -13,6 +13,7 @@ const dialog = document.querySelector("#finder");
 const field = dialog.querySelector("input");
 const hits = dialog.querySelector("#hits");
 const pages = [
+  ["Native memory", "verification.html#memory", "memory, garbage collection, compiler, lifetime, native, benchmark"],
   [
     "Test on Linux and WebAssembly",
     "verification.html",
@@ -98,6 +99,8 @@ const pages = [
     "get, Some, None, empty lists",
   ],
   ["Result and errors", "match.html#result", "Ok, Err, typed errors, compass"],
+  ["Propagating errors with ?", "match.html#propagation", "Result, Ok, Err, early return, recoverable errors"],
+  ["Find the first invalid line", "playground.html#readings", "readings, Result, stdin, InvalidLine, propagate"],
   [
     "Names, numbers and text",
     "docs.html#code",
@@ -121,6 +124,14 @@ const pages = [
     "modules, greeting, download",
   ],
   ["Records and fields", "docs.html#records", "record, type, named fields, item, receipt"],
+  ["Maps and keys", "docs.html#maps", "map, dictionary, key, value, get, set, option"],
+  ["Count words", "playground.html#frequency", "map, words, counts, frequency, text"],
+  ["Decimal arithmetic", "docs.html#decimals", "price, decimal, round, format_decimal, parse_decimal, precision, overflow"],
+  ["Round a service charge", "playground.html#prices", "prices, bill, split, decimal, cents"],
+  ["Floating point", "docs.html#floats", "Float, binary64, sqrt, parse_float, format_float, trunc, rounding, precision"],
+  ["Measure a diagonal", "playground.html#measure", "measurement, panel, height, width, distance, square root"],
+  ["Generic functions", "docs.html#generics", "type parameters, generics, infer, generic signature, first"],
+  ["Get the first item", "playground.html#first", "lists, generic, empty, Option, Some, None, Book"],
   ["Print a receipt", "playground.html#receipt", "record, list, receipt, items, subtotal, field"],
   ["Bindings and lists", "docs.html#values", "sum, len, cart, collections"],
   ["Functions", "docs.html#functions", "fn, double, parameters, returns"],

@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -134,6 +134,11 @@
           <a href="#coverage">What we tested</a>
           <a href="#timings">CLI benchmarks</a>
           <a href="#data">Reproduce the run</a>
+          <a href="#propagation">Error propagation</a>
+          <a href="#generics">Generic functions</a>
+          <a href="#floats">Floating point</a>
+          <a href="#decimals">Decimal arithmetic</a>
+          <a href="#memory">Native memory</a>
           <hr />
           <a href="platforms.html#install">Install on Linux</a>
           <a href="lab.html#split">Try the bill splitter</a>
@@ -186,7 +191,7 @@ Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
           </p>
           <p>
             Use <code>pub fn</code> with integer arguments and an integer or boolean result. The
-            <a href="platforms.html#limits">portable subset</a> excludes text, lists, recursion and I/O. Run
+            <a href="platforms.html#limits">portable subset</a> excludes text, lists, records, maps, recursion and I/O. Run
             ordinary <code>yavr test</code> to test the whole interpreter language.
           </p>
           <h2 id="replay">Replay one call</h2>
@@ -337,6 +342,114 @@ Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
             For a different question, see how
             <a href="benchmarks.html">Alpha 6 ran four short programs alongside 19 other implementations</a>.
           </p>
+          <h2 id="propagation">Which error reaches the caller?</h2>
+          <p>
+            We ran the <a href="playground.html#readings">readings example</a> in Chromium 156,
+            the standalone Linux CLI and a native executable. All three agreed on seven inputs.
+            Empty input gave <code>Ok(Total 0)</code> and the valid readings added up to 42.
+            The other five inputs failed on lines 1, 2, 3, 64 and 256.
+          </p>
+          <p>
+            Each error kept the original text, including a blank line, Unicode and leading space.
+            We put integers after each bad line that would overflow the sum if parsing continued.
+            In every case the program returned the first error.
+          </p>
+          <p>
+            Change the return type of <code>report</code> to <code>Result&lt;Text, Text&gt;</code>.
+            The browser and CLI report <code>E102</code> on line 19, column 41. The question
+            mark would pass an <code>InvalidLine</code> record to a caller expecting a text error.
+          </p>
+          <p>
+            The <a href="https://github.com/yawarazad/yavr/blob/main/propagation.test.mjs">propagation tests</a>
+            cover nested calls, side effects, loops, imports, generics and runtime faults. We ran
+            them with GCC and Clang, then forced garbage collection with AddressSanitizer and
+            UndefinedBehaviorSanitizer enabled. <a href="match.html#propagation">Learn to use ? →</a>
+          </p>
+          <h2 id="generics">One lookup for three element types</h2>
+          <p>
+            Chromium 156, the standalone Linux CLI and a native executable ran the
+            <a href="playground.html#first">same generic lookup</a> on integers, text, book
+            records and an empty list. All four results agreed. The browser and CLI both
+            reported one declaration with the type parameter <code>T</code>.
+          </p>
+          <p>
+            To check the diagnostic, replace the first occurrence of <code>first([42, 7])</code>
+            with <code>first(42)</code>. Both checkers point to line 6, column 13 with
+            <code>E102</code>. The function expects a list and received an integer.
+          </p>
+          <p>
+            The <a href="https://github.com/yawarazad/yavr/blob/main/generics.test.mjs">generic function tests</a>
+            cover imports, recursion, nested types and repeated calls. We ran them with GCC and Clang,
+            then forced garbage collection at each safe point with address and undefined-behaviour
+            sanitizers enabled. A separate check replayed a concrete integer export that calls a
+            private generic helper on native Linux and WebAssembly.
+          </p>
+          <h2 id="floats">Checking 400 panel diagonals</h2>
+          <p>
+            We ran the <a href="playground.html#measure">measurement example</a> with 400 widths
+            from 1/32 to 12.5 metres and a height of 0.8125 metres. These dimensions give exact
+            squared lengths and sums in binary64. The square root is the first step that can round.
+          </p>
+          <p>
+            We calculated the reference square roots with Python’s <code>Decimal</code> at 80 digits
+            of precision, then converted them to binary64. Chromium 156, the standalone Linux CLI
+            and native Linux programs matched every reference at both 3 and 17 decimal places.
+            The <a href="https://github.com/yawarazad/yavr/blob/main/toolchain/browser.py">browser check</a>
+            also verifies errors for overflow, division by zero and negative square roots.
+          </p>
+          <p>
+            Separate <a href="https://github.com/yawarazad/yavr/blob/main/float.test.mjs">floating-point tests</a>
+            parse and print 4,196 values, including powers of two from the smallest positive
+            binary64 value through 2<sup>1023</sup>. This checks the text representation across
+            the exponent range. It does not cover every binary64 value.
+          </p>
+          <h2 id="decimals">How does a half cent round?</h2>
+          <p>
+            The <a href="playground.html#prices">price example</a> rounds a 10% service charge to
+            cents. The bill of <code>10.05</code> gives a fee of <code>1.01</code>.
+            For a refund of <code>-10.05</code> the fee is <code>-1.01</code>.
+          </p>
+          <p>
+            We checked every cent from −2.00 through 2.00. For each of the 401 amounts, the
+            <a href="https://github.com/yawarazad/yavr/blob/main/toolchain/browser.py">test program</a>
+            calculated the fee, one third of the total to six places and half of the total to two
+            places. Chromium 156, the standalone Linux CLI and native Linux code all matched
+            Python’s <code>Decimal</code> with <code>ROUND_HALF_UP</code>.
+          </p>
+          <p>
+            The check covers rounding individual shares. If guests need to pay exactly the total,
+            the <a href="lab.html#split">bill splitter</a> distributes leftover cents.
+            The <a href="https://github.com/yawarazad/yavr/blob/main/decimal.test.mjs">decimal tests</a>
+            also check overflow, division by zero and invalid input.
+          </p>
+          <h2 id="memory">A million updates to eight keys</h2>
+          <p>
+            The <a href="https://github.com/yawarazad/yavr/blob/main/bench/memory/main.yavr">memory example</a>
+            keeps an early copy of a map. Each update turns a number into text, splits a phrase into
+            words and replaces one of eight values. To try it, extract the
+            <a href="downloads/yavr-0.1.0-alpha.11-linux-x86_64.tar.xz">Alpha 11 Linux download</a> and run the native build.
+          </p>
+          <pre>./yavr build memory.yavr -o memory
+./memory 1000000</pre>
+          <p>
+            Expect <code>8 Some([entry, 0]) Some([entry, 999999])</code>. The old snapshot and latest
+            update both survive collection. Use the compiled executable for this run because the
+            interpreter has a 50,000-step budget.
+          </p>
+          <p>
+            We compiled the same program with Alpha 10 and 11 and ran each three times.
+            Alpha 10 reached its cumulative allocation limit in all three runs. Alpha 11 finished
+            every run. From 250 ms onward, its resident memory samples ranged from 2,472 to 2,480 KiB.
+          </p>
+          <p>
+            We sampled the Linux process approximately every 25 ms on an Intel Core i7-8750H with
+            GCC 15.2.0. Sampling can miss peaks. This example keeps the number of keys fixed.
+            Programs that keep adding keys need more memory.
+          </p>
+          <p>
+            <a href="https://github.com/yawarazad/yavr/blob/main/bench/README.md#native-memory-check">Reproduce the check</a> ·
+            <a href="https://github.com/yawarazad/yavr/blob/main/bench/memory/alpha11.json">Raw samples and failures</a>
+          </p>
         </article>
       </div>
     </main>
@@ -364,6 +477,6 @@ Checked 2/2 tests · native 3 · wasm 3 · wasm3 0.5.0</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

@@ -38,6 +38,21 @@ Check the TOOLS mapping in run.py for exact executable names. Use the version co
 
 The [alpha 5 run](../docs/alpha5.json) used a different processor. Treat each run independently. The archived [alpha 2](../docs/results.json) and [alpha 3](../docs/alpha3.json) datasets used a different fourth task. Compare only equivalent workloads and pay attention to compiler versions, host load and variation between runs. The byte filter first appears in [alpha 4](../docs/alpha4.json).
 
+## Native memory check
+
+The [workload](memory/main.yavr) repeatedly replaces eight map entries with lists of words. It keeps the first complete map and reads both versions after the loop. For a million updates the correct output is `8 Some([entry, 0]) Some([entry, 999999])`.
+
+Run `python3 bench/memory.py > /tmp/yavr-memory.json` on Linux x86-64. The [runner](memory.py) verifies the two CLI archives, compiles the same source with each and checks the result of every run. Run the compiled program directly to exceed the interpreter step budget.
+
+On 23 December 2026 we used an Intel Core i7-8750H, Linux 7.0.0-48, glibc 2.43 and GCC 15.2.0 with `-std=c11 -O3`. Each cell covers three fresh processes. The runner alternates version order between trials, samples `VmRSS` in `/proc/PID/status` at roughly 25 ms intervals and records elapsed time including process launch and polling. Compilation is excluded.
+
+| Updates | Alpha 10 | Alpha 11 |
+| --- | --- | --- |
+| 100,000 | All completed. Final samples were 50,556–50,560 KiB. | All completed. Final samples were 2,476–2,480 KiB. |
+| 1,000,000 | All stopped with exit code 3 at the cumulative allocation limit. | All completed. Samples from 250 ms onward were 2,472–2,480 KiB. |
+
+The [raw results](memory/alpha11.json) include build hashes, samples as pairs of elapsed milliseconds and resident KiB, output, elapsed nanoseconds and failures. The reported samples cover the whole native process. They can miss short peaks and include runtime and allocator overhead. The fixed number of keys keeps the working set small. This experiment does not predict memory use when a program retains more data on every iteration.
+
 ## Record layout check
 
 Alpha 9 emits C structs by value. In this check a [record](records/record/main.yavr) and [two variables](records/scalar/main.yavr) both track a counter and the sum of its previous values. They take the iteration count at runtime. Both sources use the same basename and line numbers for checked arithmetic so embedded fault locations agree.

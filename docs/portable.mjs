@@ -27,6 +27,11 @@ export function portable(program) {
     if (visiting.size >= 100)
       reject("Portable calls are limited to 100 levels.", loc);
     const fn = functions.get(key);
+    if (fn?.typeParameters)
+      reject(
+        "Export a concrete function that calls the generic helper.",
+        fn.loc,
+      );
     if (
       !fn ||
       fn.consoleWrite ||
@@ -47,10 +52,13 @@ export function portable(program) {
       if (
         !["Int", "Bool"].includes(n.t) ||
         n.builtin ||
+        n.propagate ||
         n.record ||
         n.field ||
         n.tag ||
         n.get ||
+        n.set ||
+        n.entries ||
         n.list
       )
         reject(

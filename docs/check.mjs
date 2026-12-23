@@ -1,9 +1,21 @@
-import { textFunctions } from "./standard.mjs?v=alpha9";
-import { inferSignatures } from "./infer.mjs?v=alpha9";
-import { recordRules } from "./records.mjs?v=alpha9";
+import { builtins } from "./standard.mjs?v=alpha15";
+import { inferSignatures } from "./infer.mjs?v=alpha15";
+import { recordRules } from "./records.mjs?v=alpha15";
+import {
+  checkTypeParameters,
+  specialize,
+  substitution,
+} from "./generics.mjs?v=alpha15";
 // A closed set of types, simple lexical scopes and one externally visible effect.
-const prim = { bigint: "Int", boolean: "Bool", string: "Text" };
+const prim = {
+  bigint: "Int",
+  number: "Float",
+  boolean: "Bool",
+  string: "Text",
+};
+const numeric = ["Int", "Decimal", "Float"];
 const isList = (t) => t?.startsWith("List<");
+const isMap = (t) => t?.startsWith("Map<");
 const high = 1n << 63n;
 
 // Types are stored in canonical spelling. Split only on the outermost comma.
@@ -35,24 +47,33 @@ export function variants(t, enums) {
   }
 }
 export function validate(functions, tests, fail, enums, scopes, records) {
-  function declared(t, loc) {
+  function mapType(item, loc) {
+    if (/\bUnit\b/.test(item)) fail("A map cannot store Unit", loc, "E102");
+    return "Map<Text," + item + ">";
+  }
+  const roots = [];
+  function declared(t, loc, typeParameters) {
+    if (typeParameters?.includes(t)) return;
     const args = parameters(t);
-    if (args.length) args.forEach((arg) => declared(arg, loc));
+    if (isMap(t)) mapType(args[1], loc);
+    if (args.length) args.forEach((arg) => declared(arg, loc, typeParameters));
     else if (
       !records.has(t) &&
       !enums.has(t) &&
-      !["Int", "Bool", "Text", "Unit"].includes(t)
+      ![...numeric, "Bool", "Text", "Unit"].includes(t)
     )
       fail("Unknown type " + t, loc, "E102");
   }
   const rules = recordRules(records, parameters, declared, fail);
   inferSignatures(functions, tests, fail, parameters, rules);
   function needsContext(n) {
-    return (
-      n.tag === "None" ||
-      (["Ok", "Err"].includes(n.name) && n.args) ||
-      n.list?.length === 0
-    );
+    if (n.list) return n.list.every(needsContext);
+    if (n.entries) return n.entries.every(({ item }) => needsContext(item));
+    if (n.set) return needsContext(n.set) && needsContext(n.item);
+    if (n.get) return needsContext(n.get);
+    if (n.name === "Some" && n.args?.length === 1)
+      return needsContext(n.args[0]);
+    return n.tag === "None" || (["Ok", "Err"].includes(n.name) && !!n.args);
   }
 
   if (!functions.size && !tests.size && !enums.size && !records.size)
@@ -84,6 +105,40 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     function expr(n, want, field) {
       const { loc, name, op } = n;
       function infer() {
+        if (n.propagate) {
+          if (!fn.result?.startsWith("Result<"))
+            fail("Use ? inside a function returning Result", loc, "E102");
+          const expected = parameters(fn.result)[1];
+          const operand = n.propagate;
+          // A bare constructor can use the surrounding error type and,
+          // for Err, the expected type of the successful value.
+          let hint;
+          if (operand.args && ["Ok", "Err"].includes(operand.name)) {
+            if (want) hint = "Result<" + want + "," + expected + ">";
+            else if (operand.name === "Ok" && operand.args.length === 1) {
+              const ok = expr(operand.args[0]);
+              operand.tag = "Ok";
+              operand.t = "Result<" + ok + "," + expected + ">";
+              return ok;
+            }
+          }
+          const type = expr(operand, hint);
+          if (!type.startsWith("Result<"))
+            fail("? expects Result, found " + type, loc, "E102");
+          const [ok, error] = parameters(type);
+          if (expected !== error)
+            fail(
+              "Cannot propagate " + error + ". Expected error type " + expected,
+              loc,
+              "E102",
+            );
+          return ok;
+        }
+        if (n.units !== undefined) {
+          if (n.units >= high)
+            fail("Decimal literal outside signed 64-bit range", loc, "E102");
+          return "Decimal";
+        }
         if ("value" in n) {
           if (typeof n.value === "bigint" && n.value >= high)
             fail("Integer literal outside signed 64-bit range", loc, "E102");
@@ -112,10 +167,31 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           return type;
         }
         if (n.get) {
-          const t = expr(n.get);
-          if (!isList(t)) fail("get needs a List", loc, "E102");
+          let hint;
+          if (want?.startsWith("Option<") && needsContext(n.get)) {
+            const item = parameters(want)[0];
+            if (n.get.entries || n.get.set) hint = mapType(item, loc);
+            if (n.get.list) hint = "List<" + item + ">";
+          }
+          const t = expr(n.get, hint);
+          if (isMap(t)) {
+            expr(n.index, "Text");
+            return "Option<" + parameters(t)[1] + ">";
+          }
+          if (!isList(t)) fail("get needs a List or Map", loc, "E102");
           expr(n.index, "Int");
           return "Option<" + parameters(t)[0] + ">";
+        }
+        if (n.set) {
+          // An initial update can establish the value type of an empty map.
+          const inferItem = !isMap(want) && needsContext(n.set);
+          const t = inferItem
+            ? expr(n.set, mapType(expr(n.item), n.item.loc))
+            : expr(n.set, isMap(want) ? want : undefined);
+          if (!isMap(t)) fail("set needs a Map", loc, "E102");
+          expr(n.index, "Text");
+          if (!inferItem) expr(n.item, parameters(t)[1]);
+          return t;
         }
         if (n.args && ["Some", "Ok", "Err"].includes(name)) {
           if (n.args.length !== 1)
@@ -132,12 +208,26 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           expr(n.args[0], parameters(want)[name === "Ok" ? 0 : 1]);
           return want;
         }
-        if (n.list) {
-          let element = isList(want) ? want.slice(5, -1) : undefined;
-          const ordered = [...n.list].sort(
+        if (n.list || n.entries) {
+          let element;
+          if (n.entries) {
+            if (isMap(want)) element = parameters(want)[1];
+            for (const { key } of n.entries) expr(key, "Text");
+          } else if (isList(want)) element = parameters(want)[0];
+          const items = n.entries ? n.entries.map((e) => e.item) : [...n.list];
+          const ordered = items.sort(
             (a, b) => Number(!!needsContext(a)) - Number(!!needsContext(b)),
           );
           for (const item of ordered) element = expr(item, element);
+          if (n.entries) {
+            if (!element)
+              fail(
+                "An empty map needs a type such as Map<Text, Int>",
+                loc,
+                "E102",
+              );
+            return mapType(element, loc);
+          }
           if (!element)
             fail("An empty list needs a type such as List<Int>", loc, "E102");
           return "List<" + element + ">";
@@ -164,8 +254,8 @@ export function validate(functions, tests, fail, enums, scopes, records) {
             return "Unit";
           }
           const f = functions.get(name);
-          if (!f && textFunctions.has(name)) {
-            const [params, result] = textFunctions.get(name);
+          if (!f && builtins.has(name)) {
+            const [params, result] = builtins.get(name);
             if (n.args.length !== params.length)
               fail(
                 name +
@@ -175,7 +265,17 @@ export function validate(functions, tests, fail, enums, scopes, records) {
                 loc,
                 "E102",
               );
-            n.args.forEach((arg, i) => expr(arg, params[i]));
+            n.args.forEach((arg, i) => {
+              const type = params[i];
+              if (!Array.isArray(type)) return expr(arg, type);
+              const actual = expr(arg);
+              if (!type.includes(actual))
+                fail(
+                  "Expected " + type.join(" or ") + ", found " + actual,
+                  arg.loc,
+                  "E102",
+                );
+            });
             n.builtin = name;
             return result;
           }
@@ -213,18 +313,31 @@ export function validate(functions, tests, fail, enums, scopes, records) {
               expr(n.args[0], "Text");
               return "Int";
             }
-            if (!["Int", "Bool", "Text"].includes(expr(n.args[0])))
+            if (![...numeric, "Bool", "Text"].includes(expr(n.args[0])))
               fail("str expects a number, a boolean or text", loc, "E102");
             return "Text";
           }
           if (!f && ["sum", "len"].includes(name)) {
             if (n.args.length !== 1)
               fail(name + " expects one argument", loc, "E102");
-            const t = expr(n.args[0], name === "sum" ? "List<Int>" : undefined);
-            if (name === "len" && !isList(t) && t !== "Text")
-              fail("len expects text or a list", loc, "E102");
+            const hint =
+              name === "sum" && needsContext(n.args[0])
+                ? "List<" + (numeric.includes(want) ? want : "Int") + ">"
+                : undefined;
+            const t = expr(n.args[0], hint);
+            if (
+              name === "sum" &&
+              !(isList(t) && numeric.includes(parameters(t)[0]))
+            )
+              fail(
+                "sum expects List<Int>, List<Decimal> or List<Float>",
+                loc,
+                "E102",
+              );
+            if (name === "len" && !isList(t) && !isMap(t) && t !== "Text")
+              fail("len expects text, a list or a map", loc, "E102");
             n.builtin = name;
-            return "Int";
+            return name === "sum" ? parameters(t)[0] : "Int";
           }
           if (f?.script)
             fail("A script cannot be called as a function", loc, "E101");
@@ -237,13 +350,29 @@ export function validate(functions, tests, fail, enums, scopes, records) {
               loc,
               "E102",
             );
+          if (f.typeParameters) {
+            for (const type of n.typeArguments) {
+              if (/\bUnit\b/.test(type))
+                fail("A type argument cannot contain Unit", loc, "E102");
+              declared(type, loc, fn.typeParameters);
+            }
+            const replace = substitution(f, n.typeArguments, loc, fail);
+            n.args.forEach((arg, i) => expr(arg, replace(f.params[i].type)));
+            if (!fn.typeParameters) roots.push(n);
+            return replace(f.result);
+          }
           n.args.forEach((arg, i) => expr(arg, f.params[i].type));
           return f.result;
         }
         if (name) return lookup(name, loc).type;
         if (n.unary) {
-          if (n.unary === "-" && n.a.value === high) return "Int";
-          return expr(n.a, n.unary === "not" ? "Bool" : "Int");
+          if (n.unary === "not") return expr(n.a, "Bool");
+          if (n.a.value === high) return "Int";
+          if (n.a.units === high) return "Decimal";
+          const t = expr(n.a);
+          if (!numeric.includes(t))
+            fail("Expected Int, Decimal or Float, found " + t, loc, "E102");
+          return t;
         }
         if (op === "==" || op === "!=") {
           const [first, second] = needsContext(n.a) ? [n.b, n.a] : [n.a, n.b];
@@ -258,16 +387,17 @@ export function validate(functions, tests, fail, enums, scopes, records) {
           expr(n.b, "Bool");
           return "Bool";
         }
-        if (op === "+") {
-          const t = expr(n.a);
-          if (!["Int", "Text"].includes(t))
-            fail("Use + with two numbers or two strings", loc, "E102");
-          expr(n.b, t);
-          return t;
-        }
-        expr(n.a, "Int");
-        expr(n.b, "Int");
-        return ["<", "<=", ">", ">="].includes(op) ? "Bool" : "Int";
+        const t = expr(n.a);
+        if (!numeric.includes(t) && !(op === "+" && t === "Text"))
+          fail(
+            op === "+"
+              ? "Use + with two numbers or two strings"
+              : "Expected Int, Decimal or Float, found " + t,
+            loc,
+            "E102",
+          );
+        expr(n.b, t);
+        return ["<", "<=", ">", ">="].includes(op) ? "Bool" : t;
       }
       return (n.t = requireType(infer(), want, loc, field));
     }
@@ -278,7 +408,7 @@ export function validate(functions, tests, fail, enums, scopes, records) {
       switch (kind) {
         case "let":
         case "var":
-          if (s.type) declared(s.type, loc);
+          if (s.type) declared(s.type, loc, fn.typeParameters);
           bind(env, name, expr(x, s.type), kind === "var", loc);
           break;
         case "assign": {
@@ -363,8 +493,9 @@ export function validate(functions, tests, fail, enums, scopes, records) {
             t = "List<Int>";
             s.range = true;
           } else t = expr(x);
-          if (!isList(t)) fail("Expected a list", loc, "E102");
-          bind(scope, name, t.slice(5, -1), false, loc);
+          if (!isList(t) && !isMap(t))
+            fail("Expected a list or map", loc, "E102");
+          bind(scope, name, isMap(t) ? "Text" : parameters(t)[0], false, loc);
           block(s.body, scope, fn, true);
           break;
         }
@@ -373,8 +504,9 @@ export function validate(functions, tests, fail, enums, scopes, records) {
     return returns;
   }
   for (const fn of functions.values()) {
-    declared(fn.result, fn.loc);
-    for (const p of fn.params) declared(p.type, fn.loc);
+    if (fn.typeParameters) checkTypeParameters(fn, fail);
+    declared(fn.result, fn.loc, fn.typeParameters);
+    for (const p of fn.params) declared(p.type, fn.loc, fn.typeParameters);
   }
   for (const [name, fn] of functions) {
     if (name === "main" && (fn.params.length || fn.result !== "Unit"))
@@ -390,4 +522,5 @@ export function validate(functions, tests, fail, enums, scopes, records) {
       );
   }
   for (const body of tests.values()) block(body, new Map(), { test: true });
+  specialize(functions, roots, fail);
 }

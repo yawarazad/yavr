@@ -52,6 +52,109 @@ def check(binary):
         assert (problem["code"], problem["line"], problem["column"]) == ("E102", 7, 26)
         run("build", receipt, "-o", "receipt", cc=True)
         assert subprocess.check_output([root / "receipt"], env={"PATH": ""}, text=True) == expected
+        frequency = ROOT / "examples/frequency.yavr"
+        counts = "tea 3\ncafé 2\nचाय 1\n"
+        assert run(frequency) == counts
+        assert run(frequency, "🍵 tea 🍵") == "🍵 2\ntea 1\n"
+        assert run("test", frequency) == "PASS count repeated words\n"
+        info = json.loads(run("inspect", frequency, "--json"))["files"][0]
+        assert info["functions"][0]["result"] == "Map<Text,Int>"
+        bad_key = frequency.read_text().replace("counts.get(word)", "counts.get(0)")
+        problem = json.loads(run("check", "-", "--json", data=bad_key, status=2))
+        assert (problem["code"], problem["line"], problem["column"]) == ("E102", 4, 26)
+        run("build", frequency, "-o", "frequency", cc=True)
+        assert subprocess.check_output([root / "frequency"], env={"PATH": ""}, text=True) == counts
+        prices = ROOT / "examples/prices.yavr"
+        bill = "Service 1.01\nEach 5.53\n"
+        assert run(prices) == bill
+        assert run("test", prices) == "PASS half cents round away from zero\nPASS two guests\n"
+        info = json.loads(run("inspect", prices, "--json"))["files"][0]
+        assert info["functions"][0]["result"] == "Decimal"
+        assert run("run", "-", data='print parse_decimal("-9223372036854.775808"), 0.1 + 0.2') == \
+            "Some(-9223372036854.775808) 0.3\n"
+        for expression, code, status in [
+            ("1 + 0.1", "E102", 2), ("1.0 / 0.0", "R001", 3),
+            ("9223372036854.775807 + 0.000001", "R001", 3), ("round(1.0, 7)", "R003", 3),
+        ]:
+            error = json.loads(run("run", "-", "--json", data="print " + expression, status=status))
+            assert (error["code"], error["line"]) == (code, 1)
+        run("build", prices, "-o", "prices", cc=True)
+        assert subprocess.check_output([root / "prices"], env={"PATH": ""}, text=True) == bill
+        measure = ROOT / "examples/measure.yavr"
+        diagonal = "Diagonal 1.442 m\n"
+        assert run(measure) == diagonal
+        assert run("test", measure) == "PASS three by four\nPASS round the measurement for display\n"
+        info = json.loads(run("inspect", measure, "--json"))["files"][0]
+        assert info["functions"][0]["result"] == "Float"
+        assert run("run", "-", data='print parse_float("1e309"), 0.1f + 0.2f, 5e-324f, trunc(-3.5f)') == \
+            "None 0.30000000000000004 5e-324 -3\n"
+        for expression, code, status in [
+            ("1f + 1.0", "E102", 2), ("1e309f", "E102", 2), ("1f / 0f", "R001", 3),
+            ("1e308f * 2f", "R001", 3), ("sqrt(-1f)", "R001", 3), ("format_float(1f, 18)", "R003", 3),
+        ]:
+            error = json.loads(run("run", "-", "--json", data="print " + expression, status=status))
+            assert (error["code"], error["line"]) == (code, 1)
+        run("build", measure, "-o", "measure", cc=True)
+        assert subprocess.check_output([root / "measure"], env={"PATH": ""}, text=True) == diagonal
+        first = ROOT / "examples/first.yavr"
+        values = "Some(42)\nSome(tea)\nSome(Book(title: Dune))\nNone\n"
+        assert run(first) == values
+        assert run("test", first) == "PASS keep the first value\nPASS empty list\n"
+        assert "fn first<T>(items: List<T>) -> Option<T>" in run("inspect", first)
+        info = json.loads(run("inspect", first, "--json"))["files"][0]
+        generic, script = info["functions"]
+        assert generic["typeParameters"] == ["T"] and "typeParameters" not in script
+        assert generic["parameters"] == [{"name": "items", "type": "List<T>"}]
+        assert generic["result"] == "Option<T>"
+        mistake = first.read_text().replace("first([42, 7])", "first(42)")
+        problem = json.loads(run("check", "-", "--json", data=mistake, status=2))
+        assert (problem["code"], problem["line"], problem["column"]) == ("E102", 6, 13)
+        run("build", first, "-o", "first", cc=True)
+        assert subprocess.check_output([root / "first"], env={"PATH": ""}, text=True) == values
+        readings = ROOT / "examples/readings.yavr"
+        expected = "Ok(Total 42)\nErr(InvalidLine(number: 2, text: skip))\n"
+        assert run(readings) == expected
+        assert run("test", readings) == "PASS valid readings\nPASS first bad line\n"
+        info = json.loads(run("inspect", readings, "--json"))["files"][0]
+        assert info["functions"][1]["result"] == "Result<Int,InvalidLine>"
+        assert info["functions"][2]["result"] == "Result<Text,InvalidLine>"
+        mistake = readings.read_text().replace("Result<Text, InvalidLine>", "Result<Text, Text>")
+        problem = json.loads(run("check", "-", "--json", data=mistake, status=2))
+        assert (problem["code"], problem["line"], problem["column"]) == ("E102", 19, 41)
+        run("build", readings, "-o", "readings", cc=True)
+        assert subprocess.check_output([root / "readings"], env={"PATH": ""}, text=True) == expected
+        for data, answer in [
+            ("10\r\n-2\r\n", "Ok(Total 8)\n"),
+            ("4\nbad\n9223372036854775807\n1\n", "Err(InvalidLine(number: 2, text: bad))\n"),
+        ]:
+            assert run(readings, "stdin", data=data) == answer
+            assert subprocess.check_output([root / "readings", "stdin"], input=data, text=True,
+                                           env={"PATH": ""}, timeout=5) == answer
+        # The portable ABI exposes a concrete function. Its implementation
+        # can call a generic helper whose specialized signature is portable.
+        (root / "wrappers.yavr").write_text(
+            'fn keep<T>(value: T) -> T = value\n'
+            'pub fn answer(n: Int) -> Int = keep(n) + 1\n'
+            'test "wrapper":\n    assert answer(41) == 42\n'
+        )
+        replay = json.loads(run("test", "wrappers.yavr", "--targets", "native,wasm", "--json", cc=True))
+        assert replay["checked"] == {"native": 1, "wasm": 1}
+        # The negative case propagates before reaching the exported call.
+        (root / "recovery.yavr").write_text(
+            'pub fn twice(n: Int) -> Int = n * 2\n'
+            'fn read(n: Int) -> Result<Int, Text>:\n'
+            '    if n < 0:\n        return Err("negative")\n    return Ok(n)\n'
+            'fn wrap(n: Int) -> Result<Int, Text> = Ok(twice(read(n)?))\n'
+            'test "recovery":\n    assert wrap(-1) == Err("negative")\n    assert wrap(3) == Ok(6)\n'
+        )
+        replay = json.loads(run("test", "recovery.yavr", "--targets", "native,wasm", "--json", cc=True))
+        assert replay["calls"] == 1 and replay["checked"] == {"native": 1, "wasm": 1}
+        workload = ROOT / "bench/memory/main.yavr"
+        assert run(workload) == "8 Some([entry, 0]) Some([entry, 95])\n"
+        run("build", workload, "-o", "memory", cc=True)
+        million = subprocess.check_output([root / "memory", "1000000"], env={"PATH": ""},
+                                          text=True, timeout=15)
+        assert million == "8 Some([entry, 0]) Some([entry, 999999])\n"
         repeat = ROOT / "examples/commands/repeat.yavr"
         assert run(repeat, "Kai", "--times", "2", "--loud") == "KAI\nKAI\n"
         schema = json.loads(run(repeat, "--schema"))

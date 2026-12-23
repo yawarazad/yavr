@@ -14,6 +14,26 @@ export const textFunctions = new Map([
   ["parse_int", [["Text"], "Option<Int>"]],
 ]);
 
+export const decimalFunctions = new Map([
+  ["decimal", [["Int"], "Decimal"]],
+  ["parse_decimal", [["Text"], "Option<Decimal>"]],
+  ["round", [["Decimal", "Int"], "Decimal"]],
+  ["format_decimal", [["Decimal", "Int"], "Text"]],
+]);
+// A parameter may list alternative input types. float accepts either exact numeric type.
+export const floatFunctions = new Map([
+  ["float", [[["Int", "Decimal"]], "Float"]],
+  ["parse_float", [["Text"], "Option<Float>"]],
+  ["format_float", [["Float", "Int"], "Text"]],
+  ["sqrt", [["Float"], "Float"]],
+  ["trunc", [["Float"], "Int"]],
+]);
+export const builtins = new Map([
+  ...textFunctions,
+  ...decimalFunctions,
+  ...floatFunctions,
+]);
+
 // ASCII case and whitespace rules keep native and browser results identical.
 // Separators are literal strings. Bound joins before allocating the result.
 export function textOperation(name, [text, part, replacement], fail, loc) {

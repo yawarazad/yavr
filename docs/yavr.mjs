@@ -1,7 +1,18 @@
-import { commandInterface, readInputs } from "./command.mjs?v=alpha9";
-import { textFunctions, textOperation } from "./standard.mjs?v=alpha9";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha9";
-import { validate } from "./check.mjs?v=alpha9";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha15";
+import {
+  textFunctions,
+  textOperation,
+  decimalFunctions,
+  floatFunctions,
+} from "./standard.mjs?v=alpha15";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha15";
+import {
+  Decimal,
+  decimalOperation,
+  decimalUnits,
+} from "./decimal.mjs?v=alpha15";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha15";
+import { validate } from "./check.mjs?v=alpha15";
 // YAVR preview. Parse into a small expression tree, then interpret it directly.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -10,12 +21,13 @@ const min = -(1n << 63n),
   max = ~min;
 const primitiveKinds = new Map([
   ["Int", "bigint"],
+  ["Float", "number"],
   ["Text", "string"],
   ["Bool", "boolean"],
   ["Unit", "undefined"],
 ]);
 const reserved = new Set(
-  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Bool Text Unit List Option Result".split(
+  "pub fn enum test uses let var if else for in while break continue match return assert or and not true false None Int Decimal Float Bool Text Unit List Option Result".split(
     " ",
   ),
 );
@@ -46,7 +58,7 @@ function parse(source, file) {
   }
   if (source.length > 50000) fail("Source limit is 50,000 characters");
   for (const m of source.matchAll(
-    /\/\/[^\n]*|#[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|'(?:[^'\\\n\r]|\\['nrt\\])*'|[a-zA-Z_]\w*|\d+|->|=>|==|!=|<=|>=|[+*\/%-]=|[(){}\[\]:,+*/%=<>-]|./g,
+    /\/\/[^\n]*|#[^\n]*|\s+|"(?:[^"\\\n\r]|\\["nrt\\])*"|'(?:[^'\\\n\r]|\\['nrt\\])*'|[a-zA-Z_]\w*|\d+(?:\.\d+)?(?:(?:[eE][+-]?\d+)?f\b)?|->|=>|==|!=|<=|>=|[+*\/%-]=|[(){}\[\]:,+*/%=<>-]|./g,
   )) {
     const s = m[0];
     if (/^\s/.test(s)) line += s.split("\n").length - 1;
@@ -118,13 +130,24 @@ function parse(source, file) {
     if (peek() === "-" || peek() === "not")
       return { unary: pop(), a: expr(rank), loc };
     let base = atom(loc);
-    while (eat(".")) {
+    while (peek() === "." || peek() === "?") {
+      if (eat("?")) {
+        base = { propagate: base, loc: tokens[at - 1] };
+        continue;
+      }
+      need(".");
       const member = tokens[at],
         field = id();
       if (field === "get" && eat("(")) {
         const index = expr();
         need(")");
         base = { get: base, index, loc };
+      } else if (field === "set" && eat("(")) {
+        const index = expr();
+        need(",");
+        const item = expr();
+        need(")");
+        base = { set: base, index, item, loc: member };
       } else base = { base, field, loc: member };
     }
     return base;
@@ -136,11 +159,39 @@ function parse(source, file) {
       return a;
     }
     if (eat("[")) return { list: seq("]", () => expr()), loc };
+    if (eat("{")) {
+      const entries = seq("}", () => {
+        const key = expr();
+        need(":");
+        return { key, item: expr() };
+      });
+      return { entries, loc };
+    }
     if (/^["']/.test(peek() || "")) {
       return { value: readText(), loc };
     }
     if (/^\d/.test(peek() || "")) {
       const n = pop();
+      if (n.endsWith("f")) {
+        if (/^0\d/.test(n)) fail("Invalid float literal", loc);
+        const value = Number(n.slice(0, -1));
+        if (!Number.isFinite(value))
+          fail("Float literal outside finite range", loc, "E102");
+        return { value, loc };
+      }
+      if (n.includes(".")) {
+        if (/^0\d/.test(n)) fail("Invalid decimal literal", loc);
+        if (n.length - n.indexOf(".") > 7)
+          fail(
+            "Decimal literals allow at most 6 fractional digits",
+            loc,
+            "E102",
+          );
+        const units = decimalUnits(n);
+        if (units === undefined || units > -min)
+          fail("Decimal literal outside signed 64-bit range", loc, "E102");
+        return { units, loc };
+      }
       if (n.length > 19 || /^0\d/.test(n)) fail("Invalid integer", loc);
       return { value: BigInt(n), loc };
     }
@@ -288,18 +339,31 @@ function parse(source, file) {
           st.x.loc,
           "E103",
         );
-      if (!st.x.args) fail("Expected a function call or an assignment", loc);
+      if (st.x.set)
+        fail(
+          "set returns a new map. Assign or use the result.",
+          st.x.loc,
+          "E102",
+        );
+      if (!st.x.args && !st.x.propagate)
+        fail("Expected a function call or an assignment", loc);
     }
     if (peek() !== "}" && !nextLine()) fail("Put each statement on a new line");
     return st;
   }
   function type() {
     const t = pop();
-    if (["List", "Option", "Result"].includes(t)) {
+    if (
+      ["List", "Option", "Result"].includes(t) ||
+      (t === "Map" && peek() === "<")
+    ) {
       need("<");
+      const keyLoc = tokens[at];
       const item = type();
       let args = item;
-      if (t === "Result") {
+      if (t === "Map" && item !== "Text")
+        fail("Map keys must be Text", keyLoc, "E102");
+      if (t === "Result" || t === "Map") {
         need(",");
         args += "," + type();
       }
@@ -456,12 +520,37 @@ function parse(source, file) {
     need("fn");
     const name = id();
     if (shared) exports.add(name);
+    let typeParameters;
+    if (eat("<")) {
+      const seen = new Set();
+      typeParameters = seq(">", () => {
+        const loc = tokens[at];
+        const parameter = id();
+        if (seen.has(parameter) || parameter === "Map")
+          fail(
+            "Duplicate or reserved type parameter " + parameter,
+            loc,
+            "E101",
+          );
+        seen.add(parameter);
+        return parameter;
+      });
+      if (!typeParameters.length)
+        fail("Give the function a type parameter", loc);
+      if (name === "main") fail("main cannot be generic", loc, "E102");
+    }
     need("(");
     const params = seq(")", () => {
       const name = id();
       return { name, type: eat(":") ? type() : undefined };
     });
     const result = eat("->") ? type() : undefined;
+    if (typeParameters && (!result || params.some((p) => !p.type)))
+      fail(
+        "Annotate every parameter and the result of a generic function",
+        loc,
+        "E102",
+      );
     const consoleWrite = eat("uses");
     if (consoleWrite) {
       need("{");
@@ -482,6 +571,7 @@ function parse(source, file) {
       if (!nextLine()) fail("Put the next instruction on a new line");
     } else body = block(loc);
     functions.set(name, {
+      typeParameters,
       params,
       result,
       consoleWrite,
@@ -518,6 +608,13 @@ function parse(source, file) {
     enumLocations,
     fail,
   };
+}
+// Unwind a failed postfix ? through expressions and loops to its own call.
+// Runtime faults and failed assertions keep their normal paths.
+class ReturnErr {
+  constructor(result) {
+    this.result = result;
+  }
 }
 export function prepare(project) {
   const {
@@ -568,6 +665,7 @@ export function prepare(project) {
   }
   function check(value, t, loc) {
     if (typeof value === primitiveKinds.get(t)) return value;
+    if (t === "Decimal" && value instanceof Decimal) return value;
     if (records.has(t)) {
       if (value?.record !== t) fail("Expected " + t, loc, "E102");
       return value;
@@ -586,9 +684,12 @@ export function prepare(project) {
       }
       return value;
     }
+    // All map keys and values were checked at construction and update.
+    if (t.startsWith("Map<") && value instanceof Map) return value;
     fail("Expected " + t, loc, "E102");
   }
   function range(v, loc) {
+    if (typeof v === "number") return checkedFloat(v, fail, loc);
     if (v < min || v > max) fail("Integer overflow", loc, "R001");
     return v;
   }
@@ -614,6 +715,16 @@ export function prepare(project) {
             display(item);
           });
           write("]");
+        } else if (v instanceof Map) {
+          write("{");
+          let first = true;
+          for (const [key, item] of v) {
+            if (!first) write(", ");
+            first = false;
+            write(key + ": ");
+            display(item);
+          }
+          write("}");
         } else if (v?.record) {
           const record = records.get(v.record);
           write(record.name + "(");
@@ -654,11 +765,18 @@ export function prepare(project) {
     // Calls in the test's argument expressions finish before entering here.
     const observer = trace?.exports.has(name) ? trace : null;
     if (observer) trace = undefined;
-    const ret = run(f.body, env, f.consoleWrite, false);
-    depth--;
-    const result = check(ret?.v, f.result, f.loc);
+    let returned;
+    try {
+      returned = run(f.body, env, f.consoleWrite, false)?.v;
+    } catch (signal) {
+      if (!(signal instanceof ReturnErr)) throw signal;
+      returned = signal.result;
+    } finally {
+      depth--;
+      if (observer) trace = observer;
+    }
+    const result = check(returned, f.result, f.loc);
     if (observer) {
-      trace = observer;
       observer.record(name, args, result, loc, f.result);
     }
     return result;
@@ -668,9 +786,16 @@ export function prepare(project) {
     function same(a, b, loc) {
       step(loc);
       if (a === b) return true;
+      if (a instanceof Decimal) return a.units === b.units;
       if (a && typeof a === "object") {
         if (Array.isArray(a))
           return a.length === b.length && a.every((v, i) => same(v, b[i], loc));
+        if (a instanceof Map) {
+          if (a.size !== b.size) return false;
+          for (const [key, item] of a)
+            if (!b.has(key) || !same(item, b.get(key), loc)) return false;
+          return true;
+        }
         if (a.record)
           return (
             a.record === b.record &&
@@ -684,6 +809,12 @@ export function prepare(project) {
       const { loc, op } = n;
       step(loc);
       if (n.inputIndex !== undefined) return inputValues[n.inputIndex];
+      if (n.propagate) {
+        const result = value(n.propagate);
+        if (result.tag === "Err") throw new ReturnErr(result);
+        return result.payload;
+      }
+      if (n.units !== undefined) return new Decimal(n.units);
       if ("value" in n)
         return typeof n.value === "bigint" ? range(n.value, loc) : n.value;
       if (n.tag)
@@ -694,15 +825,38 @@ export function prepare(project) {
         return { record: n.record, values };
       }
       if (n.field) return value(n.base).values[n.slot];
+      if (n.entries) {
+        const map = new Map();
+        for (const { key, item } of n.entries) map.set(value(key), value(item));
+        return map;
+      }
+      if (n.set) {
+        const map = value(n.set),
+          key = value(n.index),
+          item = value(n.item);
+        return new Map(map).set(key, item);
+      }
       if (n.get) {
         const items = value(n.get),
           i = value(n.index);
+        if (items instanceof Map)
+          return items.has(i)
+            ? { tag: "Some", payload: items.get(i) }
+            : { tag: "None" };
         return i < 0n || i >= BigInt(items.length)
           ? { tag: "None" }
           : { tag: "Some", payload: items[Number(i)] };
       }
       if (n.list) return n.list.map(value);
       if (n.builtin) {
+        if (floatFunctions.has(n.builtin)) {
+          const [a, b] = n.args.map(value);
+          return floatOperation(n.builtin, a, b, fail, loc);
+        }
+        if (decimalFunctions.has(n.builtin)) {
+          const [a, b] = n.args.map(value);
+          return decimalOperation(n.builtin, a, b, fail, loc);
+        }
         if (textFunctions.has(n.builtin))
           return textOperation(n.builtin, n.args.map(value), fail, loc);
         if (n.builtin === "args") return argv;
@@ -720,12 +874,18 @@ export function prepare(project) {
           return range(BigInt(xs), loc);
         }
         if (n.builtin === "str") return String(xs);
+        if (n.builtin === "len" && xs instanceof Map) return BigInt(xs.size);
         if (n.builtin === "len")
           return BigInt(typeof xs === "string" ? [...xs].length : xs.length);
-        return xs.reduce((acc, item) => {
-          step(loc);
-          return range(acc + item, loc);
-        }, 0n);
+        return xs.reduce(
+          (acc, item) => {
+            step(loc);
+            if (n.t === "Decimal")
+              return decimalOperation("+", acc, item, fail, loc);
+            return range(acc + item, loc);
+          },
+          n.t === "Decimal" ? new Decimal(0n) : n.t === "Float" ? 0 : 0n,
+        );
       }
       if (n.args) return call(n.name, n.args.map(value), allowed, loc);
       if (n.name) {
@@ -733,7 +893,11 @@ export function prepare(project) {
         return env.get(n.name).v;
       }
       if (n.unary === "-" && n.a.value === -min) return min;
+      if (n.unary === "-" && n.a.units === -min) return new Decimal(min);
       const a = value(n.a);
+      if (n.unary && n.t === "Decimal")
+        return decimalOperation("negate", a, undefined, fail, loc);
+      if (n.unary && n.t === "Float") return -a || 0;
       if (n.unary)
         return n.unary === "not"
           ? !check(a, "Bool", loc)
@@ -747,13 +911,14 @@ export function prepare(project) {
         const equal = same(a, b, loc);
         return op === "==" ? equal : !equal;
       }
+      if (a instanceof Decimal) return decimalOperation(op, a, b, fail, loc);
       if (op === "+" && n.t === "Text") {
         if (a.length + b.length > 50000)
           fail("Text limit exceeded", loc, "R002");
         return a + b;
       }
-      check(a, "Int", loc);
-      check(b, "Int", loc);
+      check(a, n.a.t, loc);
+      check(b, n.a.t, loc);
       if ((op === "/" || op === "%") && !b)
         fail("Division by zero", loc, "R001");
       switch (op) {
@@ -766,7 +931,7 @@ export function prepare(project) {
         case "/":
           return range(a / b, loc);
         case "%":
-          return a % b;
+          return range(a % b, loc);
         case "<":
           return a < b;
         case ">":
@@ -842,8 +1007,7 @@ export function prepare(project) {
             }
             break;
           }
-          if (!Array.isArray(v)) fail("Expected a list", s.loc, "E102");
-          for (const item of v) {
+          for (const item of v instanceof Map ? v.keys() : v) {
             step(s.loc);
             const r = run(
               s.body,
@@ -878,7 +1042,7 @@ export function prepare(project) {
       !f ||
       f.params.length !== 1 ||
       f.params[0].type !== "Int" ||
-      !["Bool", "Int", "Text"].includes(f.result) ||
+      !["Bool", "Int", "Decimal", "Float", "Text"].includes(f.result) ||
       f.consoleWrite
     )
       fail(
@@ -1005,7 +1169,7 @@ export function compare(first, second, name, lo, hi) {
     }
     if (typeof a !== typeof b)
       throw Error("Both functions must return the same type");
-    if (a !== b) {
+    if (a instanceof Decimal ? a.units !== b.units : a !== b) {
       const change = { input: i, before: literal(a), after: literal(b) };
       resultSize += change.before.length + change.after.length;
       if (resultSize > 50000)
@@ -1016,6 +1180,7 @@ export function compare(first, second, name, lo, hi) {
   return { name, lo, hi, checked: hi - lo + 1, changes };
 }
 function literal(v) {
+  if (typeof v === "number") return String(v) + "f";
   return typeof v === "string" ? JSON.stringify(v) : String(v);
 }
 export function regression(name, change, side = "before") {

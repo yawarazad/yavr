@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,25 +147,35 @@
           </p>
           <h2 id="install">Linux x86-64</h2>
           <p>
-            Alpha 9 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
+            Alpha 15 is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
             later and libstdc++ with GLIBCXX_3.4.29 or later. On older systems,
             <a href="#source">build locally</a>.
           </p>
           <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz"
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz"
               >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+            ><a download href="downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
           </div>
           <p>
             Save both downloads in a fresh directory. In that directory, check the archive before extracting
             it. Continue if the check prints <code>OK</code>.
           </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256</pre>
+          <pre>sha256sum -c yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256</pre>
           <pre>
-tar -xf yavr-0.1.0-alpha.9-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.9-linux-x86_64
+tar -xf yavr-0.1.0-alpha.15-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.15-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr readings.yavr
+./yavr test readings.yavr
+./yavr first.yavr
+./yavr test first.yavr
+./yavr measure.yavr
+./yavr test measure.yavr
+./yavr prices.yavr
+./yavr test prices.yavr
+./yavr frequency.yavr
+./yavr test frequency.yavr
 ./yavr receipt.yavr
 ./yavr test receipt.yavr
 ./yavr test signal.yavr</pre
@@ -176,12 +186,58 @@ cd yavr-0.1.0-alpha.9-linux-x86_64
             installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
           </p>
           <p>
+            The <a href="match.html#propagation">readings example</a> prints
+            <code>Ok(Total 42)</code> and <code>Err(InvalidLine(number: 2, text: skip))</code>.
+            Pipe in your own readings with the <code>stdin</code> argument. The CLI and the
+            native executable both report the error on line 2 for this input.
+          </p>
+          <pre>printf '10\nskip\n20\n' | ./yavr readings.yavr stdin
+./yavr build readings.yavr -o readings
+printf '10\nskip\n20\n' | ./readings stdin</pre>
+          <p>
+            The <a href="docs.html#generics">generic function example</a> prints
+            <code>Some(42)</code>, <code>Some(tea)</code>, <code>Some(Book(title: Dune))</code>
+            and <code>None</code>. Inspect its single declaration and run the same program natively.
+          </p>
+          <pre>./yavr inspect first.yavr --json
+./yavr build first.yavr -o first
+./first</pre>
+          <p>
+            The <a href="docs.html#floats">measurement example</a> prints
+            <code>Diagonal 1.442 m</code>. Inspect the inferred types and check the result
+            in a native build.
+          </p>
+          <pre>./yavr inspect measure.yavr --json
+./yavr build measure.yavr -o measure
+./measure</pre>
+          <p>
+            The <a href="docs.html#decimals">price example</a> prints <code>Service 1.01</code> and
+            <code>Each 5.53</code>. Native decimal arithmetic requires a compiler with
+            <code>__int128</code> support, available in GCC and Clang on Linux x86-64.
+          </p>
+          <pre>./yavr build prices.yavr -o prices
+./prices</pre>
+          <p>
             The <a href="docs.html#records">receipt example</a> prints <code>Tea 50</code>,
             <code>Toast 30</code> and <code>Total 80</code>. Inspect its fields or compile it with a C compiler installed.
           </p>
           <pre>./yavr inspect receipt.yavr --json
 ./yavr build receipt.yavr -o receipt
 ./receipt</pre>
+          <p>
+            The <a href="docs.html#maps">word counter</a> prints <code>tea 3</code>,
+            <code>café 2</code> and <code>चाय 1</code>. Pass your own text as one argument.
+          </p>
+          <pre>./yavr inspect frequency.yavr --json
+./yavr build frequency.yavr -o frequency
+./frequency "red blue red"</pre>
+          <p>
+            Rebuild native programs with Alpha 15 to reclaim unused storage automatically.
+            The included <a href="verification.html#memory">memory example</a> updates eight
+            map keys a million times and checks an earlier snapshot.
+          </p>
+          <pre>./yavr build memory.yavr -o memory
+./memory 1000000</pre>
           <h2 id="verify">Check both targets</h2>
           <p>
             With a C compiler installed, check that YAVR can compile and run a small program. Then test
@@ -293,7 +349,7 @@ cc client.c ./split.so -o client
             private helpers follow the same rules. Tests stay outside the library.
           </p>
           <p>
-            Records, text, lists, recursion, input and output are outside this subset. Unsupported code produces
+            Records, text, lists, maps, recursion, input and output are outside this subset. Unsupported code produces
             <code>E202</code>. Arithmetic errors trap in WebAssembly. The library interfaces have no step
             budget. Validate inputs, keep loops bounded and use trusted source. These targets share logic.
             Interfaces and event handling still need host code.
@@ -346,6 +402,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

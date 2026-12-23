@@ -4,6 +4,7 @@ Requires Playwright for Python and Chromium. Serve only the checked-in docs on l
 import argparse
 import ctypes as c
 import json
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -59,14 +60,13 @@ def native(cli, folder):
     return answers
 
 
-def check_records(page, url, cli, folder):
-    source = ROOT / "examples/receipt.yavr"
-    receipt = folder / "receipt"
-    subprocess.run([cli, "build", source, "-o", receipt], check=True, timeout=30)
-    expected = "Tea 50\nToast 30\nTotal 80"
-    for command in ([cli, source], [receipt]):
+def check_example(page, url, cli, folder, name, expected, test, typo, diagnostic):
+    source = ROOT / "examples" / (name + ".yavr")
+    binary = folder / name
+    subprocess.run([cli, "build", source, "-o", binary], check=True, timeout=30)
+    for command in ([cli, source], [binary]):
         assert subprocess.check_output(command, text=True, timeout=5).strip() == expected
-    page.goto(url + "playground.html#receipt")
+    page.goto(url + "playground.html#" + name)
     page.wait_for_selector('#output[data-state="pass"]')
     editor, output = page.locator("#program"), page.locator("#output")
     assert editor.input_value() == source.read_text().rstrip()
@@ -75,22 +75,104 @@ def check_records(page, url, cli, folder):
         page.locator("#mode").select_option(mode)
         page.locator("#run").click()
         if mode == "test":
-            assert output.inner_text() == "PASS two teas"
+            assert output.inner_text() == "PASS " + test
         elif mode == "inspect-json":
             info = json.loads(output.inner_text())["files"][0]
-            assert info["records"][0]["fields"][1]["name"] == "price"
-            assert info["functions"][0]["parameters"] == [{"name": "item", "type": "Item"}]
         else:
             assert output.inner_text() == "OK"
-    editor.fill(editor.input_value().replace("item.price", "item.prcie"))
+    editor.fill(editor.input_value().replace(*typo))
     page.locator("#run").click()
-    assert "line 7, column 26" in output.inner_text() and "prcie" in output.inner_text()
+    assert all(part in output.inner_text() for part in diagnostic)
     page.locator("#reset").click()
     assert output.inner_text() == expected
     for width in (320, 390, 1280):
         page.set_viewport_size({"width": width, "height": 850})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    print("Receipt verified in the browser, standalone CLI and native program, including editor diagnostics.")
+    return info
+
+
+def check_readings(page, url, cli, folder):
+    info = check_example(page, url, cli, folder, "readings",
+                         "Ok(Total 42)\nErr(InvalidLine(number: 2, text: skip))",
+                         "valid readings\nPASS first bad line",
+                         ("Result<Text, InvalidLine>", "Result<Text, Text>"),
+                         ("E102", "line 19, column 41", "Cannot propagate InvalidLine"))
+    assert info["functions"][1]["result"] == "Result<Int,InvalidLine>"
+    assert info["functions"][2]["result"] == "Result<Text,InvalidLine>"
+    page.locator("#inputs summary").click()
+    page.locator("#arguments").fill("stdin")
+    cases = [("", "Ok(Total 0)"), ("10\n-5\n+37\n", "Ok(Total 42)")]
+    for line, text in [(1, "bad"), (2, ""), (3, "🍵 tea"), (64, " 4"), (256, "9223372036854775808")]:
+        data = "1\n" * (line - 1) + text + "\n9223372036854775807\n1\n"
+        cases.append((data, f"Err(InvalidLine(number: {line}, text: {text}))"))
+    for data, expected in cases:
+        page.locator("#stdin").fill(data)
+        page.locator("#run").click()
+        assert page.locator("#output").inner_text() == expected
+        for command in ([cli, ROOT / "examples/readings.yavr", "stdin"], [folder / "readings", "stdin"]):
+            assert subprocess.check_output(command, input=data, text=True, timeout=5) == expected + "\n"
+    print(f"All {len(cases)} input streams agree in the browser, standalone CLI and native program.")
+
+
+def check_prices(page, cli, folder):
+    # Compare the example against a separate decimal implementation, including
+    # refunds, half-cent ties, thirds and values that round to zero.
+    def rounded(n, places):
+        result = n.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+        return result if result else abs(result)
+
+    rows = ["Service 1.01", "Each 5.53"]
+    for cents in range(-200, 201):
+        amount = Decimal(cents) / 100
+        fee = rounded(amount / 10, 2)
+        total = amount + fee
+        rows.append(f"{fee} {rounded(total / 3, 6)} {rounded(total / 2, 2)}")
+    expected = "\n".join(rows)
+    source = (ROOT / "examples/prices.yavr").read_text() + """
+for i in range(401):
+    amount = decimal(i - 200) / 100.0
+    print format_decimal(service(amount), 2), format_decimal(share(amount, 3), 6), format_decimal(share(amount, 2), 2)
+"""
+    check_output(page, cli, folder, "amounts", source, expected)
+    print("401 amounts match Python Decimal in Chromium, the CLI and native code.")
+
+
+def check_measurements(page, cli, folder):
+    # All squared lengths and sums are exact in binary64 for these panels.
+    # Compute the reference diagonal at high precision, then round once.
+    rows = ["Diagonal 1.442 m"]
+    with localcontext() as context:
+        context.prec = 80
+        for i in range(1, 401):
+            width, height = Decimal(i) / 32, Decimal("0.8125")
+            distance = float((width ** 2 + height ** 2).sqrt())
+            rows.append(f"{distance:.3f} {distance:.17f}")
+    source = (ROOT / "examples/measure.yavr").read_text() + """
+for i in range(400):
+    distance = diagonal(float(i + 1) / 32f, float(0.8125))
+    print format_float(distance, 3), format_float(distance, 17)
+"""
+    check_output(page, cli, folder, "panels", source, "\n".join(rows))
+    print("400 panel diagonals match the reference at 3 and 17 places in all three runners.")
+    for expression, message in [
+        ("1f / 0f", "Division by zero"), ("1e308f * 2f", "Float overflow"),
+        ("sqrt(-1f)", "Square root of a negative number"),
+    ]:
+        page.locator("#program").fill("print " + expression)
+        page.locator("#run").click()
+        output = page.locator("#output").inner_text()
+        assert "R001" in output and message in output, output
+
+
+def check_output(page, cli, folder, name, source, expected):
+    program, binary = folder / (name + ".yavr"), folder / name
+    program.write_text(source)
+    subprocess.run([cli, "build", program, "-o", binary], check=True, timeout=30)
+    for command in ([cli, program], [binary]):
+        assert subprocess.check_output(command, text=True, timeout=5) == expected + "\n"
+    page.locator("#program").fill(source)
+    page.locator("#run").click()
+    assert page.locator("#output").inner_text() == expected
 
 
 def browser_check(browser, url, folder, answers, cli):
@@ -138,7 +220,36 @@ def browser_check(browser, url, folder, answers, cli):
         with page.expect_download() as download:
             page.locator("#wasm").click()
         assert download.value.path().read_bytes() == (folder / (name + ".wasm")).read_bytes()
-    check_records(page, url, cli, folder)
+    receipt = check_example(page, url, cli, folder, "receipt", "Tea 50\nToast 30\nTotal 80",
+                            "two teas", ("item.price", "item.prcie"), ("line 7, column 26", "prcie"))
+    assert receipt["records"][0]["fields"][1]["name"] == "price"
+    assert receipt["functions"][0]["parameters"] == [{"name": "item", "type": "Item"}]
+    counts = check_example(page, url, cli, folder, "frequency", "tea 3\ncafé 2\nचाय 1",
+                           "count repeated words", ("counts.get(word)", "counts.get(0)"),
+                           ("line 4, column 26", "Expected Text"))
+    assert counts["functions"][0]["result"] == "Map<Text,Int>"
+    prices = check_example(page, url, cli, folder, "prices", "Service 1.01\nEach 5.53",
+                           "half cents round away from zero\nPASS two guests",
+                           ("price * 0.10", "price * 1"), ("line 2, column 27", "Expected Decimal"))
+    assert prices["functions"][0]["parameters"] == [{"name": "price", "type": "Decimal"}]
+    assert prices["functions"][1]["result"] == "Decimal"
+    check_prices(page, cli, folder)
+    measure = check_example(page, url, cli, folder, "measure", "Diagonal 1.442 m",
+                            "three by four\nPASS round the measurement for display",
+                            ("width = 1.2f", "width = 1.2"), ("line 6, column 41", "Expected Float"))
+    assert measure["functions"][0]["result"] == "Float"
+    assert [p["type"] for p in measure["functions"][0]["parameters"]] == ["Float", "Float"]
+    check_measurements(page, cli, folder)
+    first = check_example(page, url, cli, folder, "first",
+                          "Some(42)\nSome(tea)\nSome(Book(title: Dune))\nNone",
+                          "keep the first value\nPASS empty list", ("first([42, 7])", "first(42)"),
+                          ("line 6, column 13", "Expected List<T>, found Int"))
+    generic, script = first["functions"]
+    assert generic["typeParameters"] == ["T"] and "typeParameters" not in script
+    assert generic["parameters"] == [{"name": "items", "type": "List<T>"}]
+    assert generic["result"] == "Option<T>"
+    check_readings(page, url, cli, folder)
+    print("Generic first, receipts, word counts, prices and measurements agree across all three runners.")
     assert not errors, errors
     print(f"Chromium {browser.version} and native Linux agree on {len(results):,} outputs.")
     print("Checked 4,608 taps, 9 levels, 13,130 bills, both downloads and 3 viewport sizes.")

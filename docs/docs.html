@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -138,9 +138,9 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#code">Names and numbers</a><a href="#values">Lists</a><a href="#records">Records</a
-          ><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
-          ><a href="#functions">Functions</a><a href="#tests">Tests</a><a href="#local">Run locally</a
+          <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#records">Records</a
+          ><a href="#maps">Maps</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
+          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#tests">Tests</a><a href="#local">Run locally</a
           ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
           ><a href="#preview">Current limits</a><a href="#help">Contribute</a>
@@ -190,6 +190,57 @@ print width * height</code></pre>
           <pre><code>name = &quot;Ada&quot;
 print &quot;Hello, &quot; + name + &quot;!&quot;
 print &quot;Letters&quot;, len(name)</code></pre>
+          <h2 id="decimals">Round a service charge</h2>
+          <p>
+            Two guests split a bill of 10.05 with a 10% service charge. The charge comes to 1.005.
+            Round it to cents before dividing the total.
+          </p>
+          <pre><code>bill = 10.05
+fee = round(bill * 0.10, 2)
+print "Service", format_decimal(fee, 2)
+print "Each", format_decimal((bill + fee) / decimal(2), 2)</code></pre>
+          <p>
+            You get <code>Service 1.01</code> and <code>Each 5.53</code>. At an exact tie,
+            <code>round</code> goes away from zero. A refund of <code>-1.005</code> rounds to
+            <code>-1.01</code>. Use <code>format_decimal</code> for text with a fixed number of
+            places, such as <code>5.00</code>. Both functions accept 0 through 6 places.
+          </p>
+          <p>
+            <code>Decimal</code> stores millionths. Multiplication and division round to six places
+            at each step, so <code>1.0 / 3.0 * 3.0</code> gives <code>0.999999</code>.
+            Use <code>decimal(n)</code> to convert an integer and <code>parse_decimal(text)</code>
+            to read a price as <code>Some(value)</code> or <code>None</code>.
+            Overflow and division by zero stop the program.
+          </p>
+          <p><a href="playground.html#prices">Change the bill and run the tests →</a></p>
+          <h2 id="floats">Measure a diagonal</h2>
+          <p>
+            A rectangular panel is 1.2 metres wide and 0.8 metres tall. To find the distance between
+            opposite corners, add the squares of the two sides and take the square root.
+            Write <code>f</code> after a number to make it a <code>Float</code>.
+          </p>
+          <pre><code>fn diagonal(width, height) = sqrt(width * width + height * height)
+print "Diagonal", format_float(diagonal(1.2f, 8e-1f), 3), "m"</code></pre>
+          <p>
+            This prints <code>Diagonal 1.442 m</code>. The height <code>8e-1f</code> is another way
+            to write <code>0.8f</code>. Use <code>format_float</code> to show 0 through 17 places.
+            It rounds ties to the nearest even last digit, so <code>format_float(0.125f, 2)</code>
+            gives <code>0.12</code>.
+          </p>
+          <p>
+            A <code>Float</code> stores a binary approximation. For example,
+            <code>0.1f + 0.2f</code> prints <code>0.30000000000000004</code>. In a test, check that
+            a measurement falls within the tolerance you need. For prices, use
+            <a href="#decimals">fixed-point decimals</a>.
+          </p>
+          <p>
+            Convert integers and decimals with <code>float(x)</code>. Use <code>trunc(x)</code> to
+            drop the fractional part and get an integer. <code>parse_float("8e-1")</code> returns
+            <code>Some(0.8)</code>. Invalid text gives <code>None</code>. Division by zero, overflow
+            and the square root of a negative number stop execution.
+          </p>
+          <p><a href="playground.html#measure">Try a different panel →</a> ·
+            <a href="verification.html#floats">Check the results for 400 panels →</a></p>
           <h2 id="values">Work with lists</h2>
           <pre><code>prices = [12, 5, 8]
 print &quot;Items&quot;, len(prices)
@@ -229,6 +280,35 @@ print subtotal(tea)</code></pre>
           </p>
           <p><a href="playground.html#receipt">Print a receipt →</a> ·
             <a href="playground.html?mode=inspect-json#receipt">Inspect its fields →</a></p>
+          <h2 id="maps">Look up a value by key</h2>
+          <p>
+            Use a map when a name identifies a value. In this price list the keys are text
+            and every price is an integer. YAVR infers <code>Map&lt;Text, Int&gt;</code>.
+          </p>
+          <pre><code>prices = {"tea": 25, "café": 30}
+updated = prices.set("tea", 28)
+print prices.get("tea"), updated.get("tea")
+print updated.get("toast")</code></pre>
+          <p>
+            The first line prints <code>Some(25) Some(28)</code>. The update returns a new map
+            and leaves the original price alone. The second line prints <code>None</code>
+            because toast has no price. Use <a href="match.html">match</a> to handle both cases.
+          </p>
+          <pre><code>var counts: Map&lt;Text, Int&gt; = {}
+for word in words("tea café tea"):
+    match counts.get(word) {
+        Some(n) =&gt; { counts = counts.set(word, n + 1) },
+        None =&gt; { counts = counts.set(word, 1) }
+    }
+print counts</code></pre>
+          <p>
+            This prints <code>{tea: 2, café: 1}</code>. The type on the first line tells YAVR
+            what the empty map will hold. Use <code>len(counts)</code> to count distinct words
+            and <code>for key in counts</code> to visit them in order of first appearance.
+            A repeated key keeps its position and takes the latest value. Keys are case-sensitive.
+          </p>
+          <p><a href="playground.html#frequency">Run the word counter →</a> ·
+            <a href="playground.html?mode=inspect-json#frequency">Inspect its types →</a></p>
           <h2 id="decisions">Choose and repeat</h2>
           <p>
             Use a colon to start a block. Indent the lines inside it by the same amount. The editor indents
@@ -285,6 +365,37 @@ for n in [1, 2, 3]:
 
 print total([10, 20, 30])</code></pre>
           <a href="playground.html#total">Try a longer function →</a>
+          <h2 id="generics">Get the first item from any list</h2>
+          <p>
+            The first book on a shelf and the first number in a list have different types.
+            A generic function lets you use the same lookup for both.
+            Here <code>T</code> stands for the element type of the list.
+          </p>
+          <pre><code>record Book { title: Text }
+fn first&lt;T&gt;(items: List&lt;T&gt;) -&gt; Option&lt;T&gt; = items.get(0)
+
+print first([42, 7])
+print first(["tea", "coffee"])
+print first([Book(title: "Dune")])
+let empty: Option&lt;Int&gt; = first([])
+print empty</code></pre>
+          <p>
+            YAVR infers <code>Int</code>, <code>Text</code> and <code>Book</code> at the first
+            three calls. The empty list has no element to inspect. The annotation on
+            <code>empty</code> tells YAVR to expect an integer if the list has an item.
+          </p>
+          <pre>Some(42)
+Some(tea)
+Some(Book(title: Dune))
+None</pre>
+          <p>
+            Declare each type parameter between angle brackets after the function name.
+            Write the types of all arguments and the result. The body must work for any
+            allowed type. For instance, <code>items.get(0)</code> works on every list,
+            while adding two values of an unknown type would fail the check.
+          </p>
+          <p><a href="playground.html#first">Try the example →</a> ·
+            <a href="playground.html?mode=inspect-json#first">Inspect the signature →</a></p>
           <h2 id="tests">Keep an example as a test</h2>
           <p>
             A gallery can show ten images per page. The first ten images fit on one page. The next image
@@ -361,7 +472,7 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
           </p>
           <h2 id="types">Add types when useful</h2>
           <p>
-            Each function has one consistent signature. YAVR infers it from the body and calls across the
+            Each ordinary function has one consistent signature. YAVR infers it from the body and calls across the
             project. If the type is unclear, add a hint such as <code>fn echo(name: Text) = name</code>. An
             empty list with no context needs a hint like <code>let names: List&lt;Text&gt; = []</code>.
           </p>
@@ -375,6 +486,12 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
             explicit errors. Braced blocks and explicit signatures still work. A function with an explicit
             return type must declare <code>uses {ConsoleWrite}</code> to print. Short functions infer that
             permission. Tests stay free of console output.
+          </p>
+          <p>
+            When a helper returns <code>Result</code>, use
+            <a href="match.html#propagation">a trailing question mark</a> to pass an error
+            back to the caller. In the <a href="playground.html#readings">readings example</a>,
+            <code>sum += reading(row, line)?</code> adds a valid integer or returns the first bad line.
           </p>
           <h2 id="errors">Understand an error</h2>
           <pre>node yavr check examples/hello.yavr --json</pre>
@@ -394,8 +511,9 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
           <p>
             Source files are limited to 50,000 UTF-16 code units. The interpreter allows 50,000 steps and
             20,000 output units per run. Both backends limit call depth to 100 and joined strings to 50,000
-            units. Native programs keep their list and joined-text allocations until exit, capped at 64 MiB
-            including bookkeeping. Native programs have no interpreter step or output cap.
+            units. Native programs <a href="verification.html#memory">reclaim unused storage</a>
+            automatically and have no interpreter step or output cap. Keeping more live data can
+            exhaust system memory.
           </p>
           <p>
             <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Current specification</a> · <a href="core.ebnf" download>Grammar</a> ·
@@ -434,6 +552,6 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

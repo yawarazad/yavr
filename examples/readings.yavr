@@ -1,0 +1,32 @@
+# Sum a reading per line. Keep the original text on failure.
+record InvalidLine { number: Int, text: Text }
+
+fn reading(text: Text, line: Int) -> Result<Int, InvalidLine>:
+    match parse_int(text) {
+        Some(value) => { return Ok(value) },
+        None => { return Err(InvalidLine(number: line, text: text)) }
+    }
+
+fn total(rows: List<Text>) -> Result<Int, InvalidLine>:
+    sum = 0
+    line = 0
+    for row in rows:
+        line += 1
+        sum += reading(row, line)?
+    return Ok(sum)
+
+fn report(rows: List<Text>) -> Result<Text, InvalidLine>:
+    return Ok("Total " + str(total(rows)?))
+
+if arg(0) == "stdin":
+    print report(lines())
+else:
+    print report(["10", "12", "20"])
+    print report(["10", "skip", "bad"])
+
+test "valid readings":
+    assert report(["10", "12", "20"]) == Ok("Total 42")
+    assert report([]) == Ok("Total 0")
+
+test "first bad line":
+    assert report(["10", "skip", "bad"]) == Err(InvalidLine(number: 2, text: "skip"))

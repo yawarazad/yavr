@@ -28,6 +28,7 @@ export function compileC(code, output, library = false) {
         ...(library ? ["-shared", "-fPIC"] : []),
         ...(windows ? ["-municode", "-static"] : []),
         file,
+        ...(!library ? ["-lm"] : []),
         "-o",
         binary,
       ],

@@ -1,0 +1,19 @@
+fn frequencies(text):
+    var counts: Map<Text, Int> = {}
+    for word in words(text):
+        match counts.get(word) {
+            Some(n) => { counts = counts.set(word, n + 1) },
+            None => { counts = counts.set(word, 1) }
+        }
+    return counts
+
+totals = frequencies(arg(0, "tea café tea चाय café tea"))
+for key in totals:
+    match totals.get(key) {
+        Some(n) => { print key, n },
+        None => { continue }
+    }
+
+test "count repeated words":
+    assert frequencies("tea café tea") == {"tea": 2, "café": 1}
+    assert frequencies("").get("tea") == None

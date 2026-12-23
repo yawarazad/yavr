@@ -1,9 +1,13 @@
-import { textFunctions } from "./docs/standard.mjs?v=alpha9";
+import { builtins } from "./docs/standard.mjs?v=alpha15";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha9";
-import { portable } from "./docs/portable.mjs?v=alpha9";
-import { prepare } from "./docs/yavr.mjs?v=alpha9";
+import { parameters, variants } from "./docs/check.mjs?v=alpha15";
+import { memoryRuntime } from "./memory.mjs";
+import { mapRuntime } from "./maps.mjs";
+import { decimalRuntime } from "./native-decimal.mjs";
+import { floatRuntime, decimalToFloat } from "./native-float.mjs";
+import { portable } from "./docs/portable.mjs?v=alpha15";
+import { prepare } from "./docs/yavr.mjs?v=alpha15";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -18,32 +22,7 @@ static void fault(int line, const char *message) {
   fprintf(stderr,"%s, line %d: %s\n",source_file,line,message);
   exit(3);
 }
-// Immutable lists and joined strings live until the process exits.
-// Bound the entire arena, including bookkeeping, so loops fail predictably.
-typedef struct allocation {
-  struct allocation *prev;
-  max_align_t data[];
-} allocation;
-static allocation *allocations;
-static size_t remaining=64*1024*1024;
-static void release_all(void) {
-  while(allocations) {
-    allocation *old=allocations;
-    allocations=old->prev;
-    free(old);
-  }
-}
-static void *allocate(size_t bytes, int line) {
-  if (remaining<sizeof(allocation) || bytes>remaining-sizeof(allocation))
-    fault(line,"Allocation limit exceeded");
-  if (!allocations && atexit(release_all)) fault(line,"Cannot register cleanup");
-  remaining-=sizeof(allocation)+bytes;
-  allocation *block=malloc(sizeof(allocation)+bytes);
-  if(!block) fault(line,"Allocation failed");
-  block->prev=allocations;
-  allocations=block;
-  return block->data;
-}
+${memoryRuntime}
 static int arg_count;
 static char **arg_values;
 static const char **all_args;
@@ -52,7 +31,7 @@ static const char *argument(int64_t index,const char *fallback){
 }
 static const char **arguments(int line){
   if(!all_args && arg_count){
-    all_args=allocate(sizeof(*all_args)*(size_t)arg_count,line);
+    all_args=permanent(sizeof(*all_args)*(size_t)arg_count,line);
     for(int i=0;i<arg_count;i++)all_args[i]=arg_values[i];
   }
   return all_args;
@@ -61,7 +40,7 @@ static int64_t line_count;
 static const char **line_values;
 static void read_lines(int line){
   if(line_values)return;
-  char *buf=allocate(65537,line);
+  char *buf=permanent(65537,line);
   size_t size=0;
   int ch;
   while((ch=getchar())!=EOF){
@@ -72,7 +51,7 @@ static void read_lines(int line){
   buf[size]=0;
   size_t count=1;
   for(size_t i=0;i<size;i++)if(buf[i]=='\n')count++;
-  line_values=allocate(count*sizeof(*line_values),line);
+  line_values=permanent(count*sizeof(*line_values),line);
   for(size_t start=0,i=0;i<=size;i++){
     if(i<size && buf[i]!='\n')continue;
     if(start<size){
@@ -340,15 +319,36 @@ export function emitC(source, entry = "main", library = false) {
 export function emitCheckedC(program, entry, exports) {
   const { enums, records, entry: resolveEntry, command } = program;
   const library = !!exports;
-  const functions = library ? exports.selected : program.functions;
+  const functions = library
+    ? exports.selected
+    : new Map([...program.functions].filter(([, f]) => !f.typeParameters));
   const entryName = resolveEntry(entry);
+  if (!library && program.functions.get(entryName)?.typeParameters)
+    abort("Choose a concrete entry function that calls " + entry);
   // Generate inner types first so every union stores complete values.
   const types = new Map(),
     declarations = [];
+  let usesMaps = false;
+  let usesDecimals = false;
+  let usesFloats = false;
   function ctype(t) {
+    if (t === "Decimal") usesDecimals = true;
+    if (t === "Float") {
+      usesFloats = true;
+      return "double";
+    }
     if (t === "Text") return "const char*";
-    if (["Int", "Bool", "Unit"].includes(t) || enums.has(t)) return "int64_t";
+    if (["Int", "Decimal", "Bool", "Unit"].includes(t) || enums.has(t))
+      return "int64_t";
     if (types.has(t)) return types.get(t);
+    if (t.startsWith("Map<")) {
+      if (!usesMaps) declarations.push(mapRuntime);
+      usesMaps = true;
+      const name = "Y" + types.size;
+      types.set(t, name);
+      declarations.push("typedef YMap " + name + ";");
+      return name;
+    }
     if (records.has(t)) {
       const fields = records
         .get(t)
@@ -387,7 +387,52 @@ export function emitCheckedC(program, entry, exports) {
   }
   const caseNumber = (type, tag) =>
     [...variants(type, enums).keys()].indexOf(tag);
-  const listEquality = new Set();
+  // Generate a visitor only for types that can reference heap storage.
+  // Inspect the active variant only. Map branches and list storage can be
+  // shared across arbitrarily many snapshots.
+  const traces = new Map();
+  function tracer(t) {
+    if (t === "Text") return "trace_text";
+    if (enums.has(t) || ["Int", "Decimal", "Float", "Bool", "Unit"].includes(t))
+      return null;
+    if (traces.has(t)) return traces.get(t);
+    const type = ctype(t),
+      body = [];
+    if (records.has(t)) {
+      for (const field of records.get(t).fields) {
+        const trace = tracer(field.type);
+        if (trace) body.push(`${trace}(&v->m${field.slot});`);
+      }
+    } else if (t.startsWith("Map<")) {
+      const item = tracer(parameters(t)[1]);
+      body.push(`trace_nodes(v->root, ${item ?? "NULL"});`);
+    } else if (t.startsWith("List<")) {
+      const item = tracer(parameters(t)[0]);
+      body.push("if (!mark_block(v->items)) return;");
+      if (item)
+        body.push(`for (int64_t i=0;i<v->length;i++) ${item}(&v->items[i]);`);
+    } else {
+      for (const [tag, payload] of variants(t, enums)) {
+        const trace = payload && tracer(payload);
+        if (trace)
+          body.push(
+            `if (v->tag==${caseNumber(t, tag)}) ${trace}(&v->data.p_${tag});`,
+          );
+      }
+    }
+    const name = body.length ? "trace_" + type : null;
+    if (name)
+      declarations.push(`static void ${name}(const void *address) {
+  const ${type} *v = address;
+  ${body.join("\n  ")}
+}`);
+    traces.set(t, name);
+    return name;
+  }
+  const collectionEquality = new Set();
+  function mapItem(t, node) {
+    return `(*(${ctype(t)} const *)${node}->value)`;
+  }
   function equal(t, a, b) {
     if (records.has(t)) {
       const tests = records
@@ -397,10 +442,28 @@ export function emitCheckedC(program, entry, exports) {
         );
       return "(" + tests.join(" && ") + ")";
     }
+    if (t.startsWith("Map<")) {
+      const type = ctype(t),
+        fn = "eq_" + type;
+      if (!collectionEquality.has(type)) {
+        const item = parameters(t)[1];
+        const test = equal(item, mapItem(item, "a"), mapItem(item, "b"));
+        declarations.push(`static int ${fn}_nodes(const YNode *a, YMap other) {
+  if (!a) return 1;
+  const YNode *b = map_find(other, a->key);
+  return b && (${test}) && ${fn}_nodes(a->child[0], other) && ${fn}_nodes(a->child[1], other);
+}
+static int ${fn}(YMap a, YMap b) {
+  return a.root == b.root || (a.length == b.length && ${fn}_nodes(a.root, b));
+}`);
+        collectionEquality.add(type);
+      }
+      return `${fn}(${a},${b})`;
+    }
     if (t.startsWith("List<")) {
       const type = ctype(t),
         fn = "eq_" + type;
-      if (!listEquality.has(type)) {
+      if (!collectionEquality.has(type)) {
         const test = equal(t.slice(5, -1), "a.items[i]", "b.items[i]");
         declarations.push(
           "static int " +
@@ -414,7 +477,7 @@ export function emitCheckedC(program, entry, exports) {
             test +
             "))return 0;} return 1;}",
         );
-        listEquality.add(type);
+        collectionEquality.add(type);
       }
       return fn + "(" + a + "," + b + ")";
     }
@@ -444,40 +507,78 @@ export function emitCheckedC(program, entry, exports) {
     entry !== "main" &&
     (target.params.length !== 1 ||
       target.params[0].type !== "Int" ||
-      !["Int", "Bool", "Text"].includes(target.result) ||
+      !["Int", "Decimal", "Float", "Bool", "Text"].includes(target.result) ||
       target.consoleWrite)
   )
-    abort("Expected a pure function from Int to Int, Bool or Text");
+    abort(
+      "Expected a pure function from Int to Int, Decimal, Float, Bool or Text",
+    );
   const names = new Map([...functions.keys()].map((s, i) => [s, "f" + i]));
+  const hasCaller = (f) => !library && !f.script;
   const signature = ([name, f]) =>
     "static " +
     ctype(f.result) +
     " " +
     names.get(name) +
     "(int depth" +
+    (hasCaller(f) ? ", const YRoot *caller" : "") +
     f.params.map((p) => ", " + ctype(p.type) + " v_" + p.name).join("") +
     ")";
   const out = [];
   let uid = 0;
   const emit = (s) => out.push(s);
   for (const pair of functions) emit(signature(pair) + ";");
+  // The generated stack links are immutable. Restoring this compiler-side
+  // cursor drops a scope on every edge, including break, continue and return.
+  let roots;
+  function root(address, trace) {
+    const name = "root" + uid++;
+    emit(`const YRoot ${name}={${roots},${address},${trace}};`);
+    roots = "&" + name;
+  }
+  function protect(t, name) {
+    if (library) return;
+    const trace = tracer(t);
+    if (trace) root("&" + name, trace);
+  }
+  function poll() {
+    if (!library) emit(`gc_poll(${roots});`);
+  }
   function temp(t, rhs) {
     const name = "t" + uid++;
     emit(ctype(t) + " " + name + " = " + rhs + ";");
+    protect(t, name);
     return name;
   }
-  function display(t, v) {
+  function orderedNodes(v, line) {
+    const nodes = "nodes" + uid++;
+    emit(`const YNode **${nodes}=map_order(${v},${line});`);
+    return nodes;
+  }
+  function display(t, v, line) {
     if (t === "Text") emit("fputs(" + v + ",stdout);");
     else if (t === "Bool") emit("fputs(" + v + ' ? "true" : "false",stdout);');
     else if (t === "Int") emit('printf("%" PRId64,(int64_t)(' + v + "));");
+    else if (t === "Decimal") emit("dec_show(" + v + ");");
+    else if (t === "Float") emit("fp_show(" + v + ");");
     else if (records.has(t)) {
       const record = records.get(t);
       emit('fputs("' + record.name + '(",stdout);');
       for (const { name, type, slot } of record.fields) {
         emit('fputs("' + (slot ? ", " : "") + name + ': ",stdout);');
-        display(type, v + ".m" + slot);
+        display(type, v + ".m" + slot, line);
       }
       emit("putchar(')');");
+    } else if (t.startsWith("Map<")) {
+      const nodes = orderedNodes(v, line),
+        item = parameters(t)[1],
+        i = "i" + uid++;
+      emit(`putchar('{'); for(int64_t ${i}=0;${i}<${v}.length;++${i}){`);
+      emit(
+        `if(${i})fputs(", ",stdout); fputs(${nodes}[${i}]->key,stdout); fputs(": ",stdout);`,
+      );
+      display(item, mapItem(item, `${nodes}[${i}]`), line);
+      emit("} putchar('}');");
     } else if (t.startsWith("List<")) {
       const i = "i" + uid++;
       emit(
@@ -492,7 +593,7 @@ export function emitCheckedC(program, entry, exports) {
           "){",
       );
       emit("if(" + i + ')fputs(", ",stdout);');
-      display(t.slice(5, -1), v + ".items[" + i + "]");
+      display(t.slice(5, -1), v + ".items[" + i + "]", line);
       emit("} putchar(']');");
     } else {
       const subject = enums.has(t) ? v : v + ".tag";
@@ -507,7 +608,7 @@ export function emitCheckedC(program, entry, exports) {
         );
         if (payload) {
           emit("putchar('(');");
-          display(payload, v + ".data.p_" + tag);
+          display(payload, v + ".data.p_" + tag, line);
           emit("putchar(')');");
         }
         emit("break; }");
@@ -522,12 +623,33 @@ export function emitCheckedC(program, entry, exports) {
       .join("") +
     '"';
   if (command) emit(emitCommand(command, sourceName));
+  let returnType;
   function expr(n) {
     if (n.inputIndex !== undefined)
       return (
         "values[" + n.inputIndex + "]." + (n.t === "Text" ? "text" : "number")
       );
     const { op, loc, t } = n;
+    if (n.propagate) {
+      const source = n.propagate.t;
+      const result = temp(source, expr(n.propagate));
+      // Only the error payload has the same type in both Result layouts.
+      emit(
+        `if (${result}.tag == ${caseNumber(source, "Err")}) return (${ctype(returnType)}){.tag=${caseNumber(returnType, "Err")},.data.p_Err=${result}.data.p_Err};`,
+      );
+      return result + ".data.p_Ok";
+    }
+    if (t === "Decimal") usesDecimals = true;
+    if (t === "Float") usesFloats = true;
+    if (
+      n.list ||
+      n.entries ||
+      n.set ||
+      (op === "+" && t === "Text") ||
+      (n.builtin && (t === "Text" || t === "List<Text>")) ||
+      (n.name === "print" && n.args.some((arg) => tracer(arg.t)))
+    )
+      poll();
     if (n.record) {
       // Emit calls in source order. C initializer order alone cannot guarantee it.
       const fields = n.fields.map(({ slot, x }) => ".m" + slot + "=" + expr(x));
@@ -543,10 +665,9 @@ export function emitCheckedC(program, entry, exports) {
       return temp(t, "(" + ctype(t) + "){.tag = " + id + payload + "}");
     }
     if (n.list) {
-      const v = temp(
-        t,
-        "(" + ctype(t) + "){.length=" + n.list.length + ",.items=NULL}",
-      );
+      // A later element may call a function that triggers a collection.
+      // Only the initialized prefix may be traced at that point.
+      const v = temp(t, "(" + ctype(t) + "){0}");
       if (n.list.length)
         emit(
           v +
@@ -558,10 +679,39 @@ export function emitCheckedC(program, entry, exports) {
             loc.line +
             ");",
         );
-      n.list.forEach((node, i) => {
+      n.list.forEach((node) => {
+        const saved = roots;
         const item = expr(node);
-        emit(v + ".items[" + i + "]=" + item + ";");
+        emit(`${v}.items[${v}.length++]=${item};`);
+        roots = saved;
       });
+      return v;
+    }
+    if (n.entries || n.set) {
+      const v = temp(t, n.set ? expr(n.set) : "(YMap){0}");
+      for (const { key, item } of n.entries ?? [
+        { key: n.index, item: n.item },
+      ]) {
+        const saved = roots;
+        const k = expr(key),
+          data = temp(item.t, expr(item));
+        emit(
+          `${v}=map_set(${v},${k},&${data},sizeof(${data}),${key.loc.line});`,
+        );
+        roots = saved;
+      }
+      return v;
+    }
+    if (n.get && n.get.t.startsWith("Map<")) {
+      const map = expr(n.get),
+        key = expr(n.index),
+        node = "node" + uid++;
+      emit(`const YNode *${node}=map_find(${map},${key});`);
+      const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
+      const item = mapItem(parameters(t)[0], node);
+      emit(
+        `if(${node}){ ${v}.tag=${caseNumber(t, "Some")}; ${v}.data.p_Some=${item}; }`,
+      );
       return v;
     }
     if (n.get) {
@@ -593,10 +743,27 @@ export function emitCheckedC(program, entry, exports) {
       return v;
     }
     if (n.builtin) {
-      if (textFunctions.has(n.builtin)) {
+      if (builtins.has(n.builtin)) {
         const [a, b, c] = n.args.map(expr);
         const l = loc.line;
         switch (n.builtin) {
+          case "float":
+            return temp(
+              t,
+              n.args[0].t === "Decimal" ? `fp_decimal(${a})` : `(double)(${a})`,
+            );
+          case "format_float":
+            return temp(t, `fp_fixed(${a},${b},${l})`);
+          case "sqrt":
+            return temp(t, `fp_sqrt(${a},${l})`);
+          case "trunc":
+            return temp(t, `fp_trunc(${a},${l})`);
+          case "decimal":
+            return temp(t, `dec_checked((dec_wide)${a}*1000000,${l})`);
+          case "round":
+            return temp(t, `dec_round(${a},${b},${l})`);
+          case "format_decimal":
+            return temp(t, `dec_string(dec_round(${a},${b},${l}),${b},${l})`);
           case "trim":
             return temp(t, `trim_text(${a},${l})`);
           case "lower":
@@ -624,10 +791,17 @@ export function emitCheckedC(program, entry, exports) {
               `(${ctype(t)}){.length=${parts}.length,.items=${parts}.items}`,
             );
           }
+          case "parse_float":
+          case "parse_decimal":
           case "parse_int": {
+            const parse = {
+              parse_float: "fp_parse",
+              parse_decimal: "dec_parse",
+              parse_int: "read_decimal",
+            }[n.builtin];
             const v = temp(t, `(${ctype(t)}){.tag=${caseNumber(t, "None")}}`);
             emit(
-              `if(read_decimal(${a},&${v}.data.p_Some)==1) ${v}.tag=${caseNumber(t, "Some")};`,
+              `if(${parse}(${a},&${v}.data.p_Some)==1) ${v}.tag=${caseNumber(t, "Some")};`,
             );
             return v;
           }
@@ -660,6 +834,10 @@ export function emitCheckedC(program, entry, exports) {
         return temp("Int", "parse_int(" + v + "," + loc.line + ")");
       if (n.builtin === "str") {
         if (arg.t === "Text") return v;
+        if (arg.t === "Decimal")
+          return temp("Text", `dec_string(${v},-1,${loc.line})`);
+        if (arg.t === "Float")
+          return temp("Text", `fp_string(${v},${loc.line})`);
         return temp(
           "Text",
           arg.t === "Bool"
@@ -672,7 +850,8 @@ export function emitCheckedC(program, entry, exports) {
           "Int",
           arg.t === "Text" ? "text_len(" + v + ",0)" : v + ".length",
         );
-      const sum = temp("Int", "0"),
+      const add = { Int: "add", Decimal: "dec_add", Float: "fp_add" }[t];
+      const sum = temp(t, "0"),
         i = "i" + uid++;
       emit(
         "for(int64_t " +
@@ -685,7 +864,9 @@ export function emitCheckedC(program, entry, exports) {
           i +
           ") " +
           sum +
-          "=add(" +
+          "=" +
+          add +
+          "(" +
           sum +
           "," +
           v +
@@ -702,7 +883,7 @@ export function emitCheckedC(program, entry, exports) {
       if (n.name === "print") {
         args.forEach((v, i) => {
           if (i) emit("putchar(' ');");
-          display(n.args[i].t, v);
+          display(n.args[i].t, v, n.args[i].loc.line);
         });
         emit("putchar(10);");
         return "0";
@@ -711,6 +892,7 @@ export function emitCheckedC(program, entry, exports) {
         t,
         names.get(n.name) +
           "(depth + 1" +
+          (library ? "" : ", " + roots) +
           args.map((x) => ", " + x).join("") +
           ")",
       );
@@ -728,19 +910,28 @@ export function emitCheckedC(program, entry, exports) {
         '"'
       );
     if (typeof n.value === "boolean") return n.value ? "1" : "0";
+    if (typeof n.value === "number") return n.value.toExponential(16);
     if (typeof n.value === "bigint") return "INT64_C(" + n.value + ")";
-    if (n.unary === "-" && n.a.value === 1n << 63n) return "INT64_MIN";
+    if (n.units !== undefined) return "INT64_C(" + n.units + ")";
+    if (n.unary === "-" && (n.a.value ?? n.a.units) === 1n << 63n)
+      return "INT64_MIN";
     const a = expr(n.a);
+    const prefix =
+      t === "Float" ? "fp_" : t === "Decimal" && op !== "%" ? "dec_" : "";
     if (n.unary)
       return temp(
         t,
-        n.unary === "not" ? "!" + a : "sub(0," + a + "," + loc.line + ")",
+        n.unary === "not"
+          ? "!" + a
+          : prefix + "sub(0," + a + "," + loc.line + ")",
       );
     if (op === "and" || op === "or") {
       const v = temp(t, a);
+      const saved = roots;
       emit("if (" + (op === "or" ? "!" : "") + v + "){");
       const b = expr(n.b);
       emit(v + " = " + b + "; }");
+      roots = saved;
       return v;
     }
     const b = expr(n.b);
@@ -753,13 +944,16 @@ export function emitCheckedC(program, entry, exports) {
       "/": "quot",
       "%": "rem",
     }[op];
-    if (helper) return temp(t, helper + "(" + [a, b, loc.line].join(",") + ")");
+    if (helper)
+      return temp(t, prefix + helper + "(" + [a, b, loc.line].join(",") + ")");
     if (op === "==" || op === "!=")
       return temp(t, (op === "!=" ? "!" : "") + equal(n.a.t, a, b));
     return temp(t, a + " " + op + " " + b);
   }
   function block(body, loopEnd) {
+    const outer = roots;
     for (const s of body) {
+      const before = roots;
       const v = "v_" + s.name;
       // A loop guard must recompute all its temporaries on every iteration.
       // Use a label for break because a match emits its own C switch.
@@ -768,6 +962,7 @@ export function emitCheckedC(program, entry, exports) {
         emit("for(;;){");
         const condition = expr(s.x);
         emit("if(!(" + condition + "))break;");
+        roots = before;
         block(s.body, end);
         emit("} " + end + ":;");
         continue;
@@ -781,7 +976,9 @@ export function emitCheckedC(program, entry, exports) {
         case "let":
         case "var":
           emit(ctype(s.x.t) + " " + v + " = " + val + ";");
-          break;
+          roots = before;
+          protect(s.x.t, v);
+          continue;
         case "assign":
           emit(v + " = " + val + ";");
           break;
@@ -789,6 +986,7 @@ export function emitCheckedC(program, entry, exports) {
           emit("return " + val + ";");
           break;
         case "match": {
+          roots = before;
           const type = s.x.t,
             subject = temp(type, val);
           emit("switch (" + subject + (enums.has(type) ? "" : ".tag") + ") {");
@@ -815,6 +1013,7 @@ export function emitCheckedC(program, entry, exports) {
         }
         case "if":
           emit("if (" + val + ") {");
+          roots = before;
           block(s.yes, loopEnd);
           emit("} else {");
           block(s.no, loopEnd);
@@ -828,9 +1027,18 @@ export function emitCheckedC(program, entry, exports) {
           break;
         case "for": {
           const end = "end" + uid++;
+          roots = before;
           if (!s.range) {
             const items = temp(s.x.t, val),
-              i = "i" + uid++;
+              i = "i" + uid++,
+              map = s.x.t.startsWith("Map<");
+            let element = `${items}.items[${i}]`;
+            if (map) {
+              poll();
+              const nodes = orderedNodes(items, s.loc.line);
+              root(nodes, "NULL");
+              element = `${nodes}[${i}]->key`;
+            }
             emit(
               "for(int64_t " +
                 i +
@@ -842,16 +1050,7 @@ export function emitCheckedC(program, entry, exports) {
                 i +
                 "){",
             );
-            emit(
-              ctype(s.x.t.slice(5, -1)) +
-                " " +
-                v +
-                "=" +
-                items +
-                ".items[" +
-                i +
-                "];",
-            );
+            emit(`${ctype(parameters(s.x.t)[0])} ${v}=${element};`);
             block(s.body, end);
             emit("} " + end + ":;");
             break;
@@ -864,10 +1063,14 @@ export function emitCheckedC(program, entry, exports) {
           break;
         }
       }
+      roots = before;
     }
+    roots = outer;
   }
   for (const pair of functions) {
     const f = pair[1];
+    returnType = f.result;
+    roots = hasCaller(f) ? "caller" : "NULL";
     emit(signature(pair) + " {");
     if (!library) emit("source_file=" + sourceName(f.loc.file) + ";");
     emit(
@@ -903,11 +1106,11 @@ int wmain(int argc,wchar_t **wide) {
   SetConsoleOutputCP(CP_UTF8);
   _setmode(_fileno(stdin),_O_BINARY);
   _setmode(_fileno(stdout),_O_BINARY);
-  char **argv=allocate((size_t)argc*sizeof(*argv),1);
+  char **argv=permanent((size_t)argc*sizeof(*argv),1);
   for(int i=0;i<argc;i++){
     int n=WideCharToMultiByte(CP_UTF8,0,wide[i],-1,NULL,0,NULL,NULL);
     if(n<=0)fault(1,"Invalid argument");
-    argv[i]=allocate((size_t)n,1);
+    argv[i]=permanent((size_t)n,1);
     WideCharToMultiByte(CP_UTF8,0,wide[i],-1,argv[i],n,NULL,NULL);
   }
 #else
@@ -917,7 +1120,7 @@ int main(int argc,char **argv) {
     if (command)
       emit("int status=read_inputs(argc,argv); if(status>=0)return status;");
     emit("arg_count=argc-1; arg_values=argv+1;");
-    emit(names.get(entryName) + "(1);");
+    emit(names.get(entryName) + (hasCaller(target) ? "(1, NULL);" : "(1);"));
   } else {
     emit(
       "if(argc!=2) return 2; char *end; errno=0; intmax_t n=strtoimax(argv[1],&end,10);",
@@ -925,13 +1128,25 @@ int main(int argc,char **argv) {
     emit(
       "if(errno || *end || end==argv[1] || n>INT64_MAX || n<INT64_MIN) return 2;",
     );
-    const result = names.get(entryName) + "(1,n)";
+    const result = names.get(entryName) + "(1,NULL,n)";
     if (target.result === "Int")
       emit('printf("%" PRId64 "\\n",' + result + ");");
+    else if (target.result === "Decimal")
+      emit("dec_show(" + result + ");putchar(10);");
+    else if (target.result === "Float")
+      emit("fp_show(" + result + ");putchar(10);");
     else if (target.result === "Bool")
       emit("puts(" + result + ' ? "true" : "false");');
     else emit("puts(" + result + ");");
   }
   emit("return 0; }");
-  return [prelude, arithmetic, ...declarations, ...out].join("\n");
+  return [
+    prelude,
+    arithmetic,
+    ...(usesDecimals ? [decimalRuntime] : []),
+    ...(usesFloats ? [floatRuntime] : []),
+    ...(usesFloats && usesDecimals ? [decimalToFloat] : []),
+    ...declarations,
+    ...out,
+  ].join("\n");
 }

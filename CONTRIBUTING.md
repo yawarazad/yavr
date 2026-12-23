@@ -18,6 +18,48 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+## Reproducing the Alpha 15 checks
+
+1. Run `node --test propagation.test.mjs` with GCC and again with `CC=clang`. Add `-DYAVR_GC_STRESS` to the compiler arguments in the [sanitizer wrapper](#reproducing-the-alpha-12-checks) and repeat with that wrapper as `CC`. Run `node --test` for the complete suite.
+2. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. Verify the checksum, extract the archive and run `./yavr readings.yavr` and `./yavr test readings.yavr` in the extracted directory. The two tests should pass. Run `printf '10\nskip\n20\n' | ./yavr readings.yavr stdin` and expect `Err(InvalidLine(number: 2, text: skip))`.
+3. With Playwright installed, run `python3 toolchain/browser.py --binary /path/to/extracted/yavr --chromium /path/to/chromium`. It compares seven input streams in Chromium, the CLI and a native program. Changing the error type in `report` to `Text` should produce `E102` at the question mark on line 19, column 41.
+4. Repeat the [offline build comparison](#reproducing-the-alpha-10-checks) with the Alpha 15 sources. Compare the CLI and the compressed Linux archive byte for byte.
+
+## Reproducing the Alpha 14 checks
+
+1. Run `node --test generics.test.mjs` with GCC and then with `CC=clang`. Repeat with the [sanitizer wrapper](#reproducing-the-alpha-12-checks) and add `-DYAVR_GC_STRESS` to the compiler arguments in the wrapper. This forces collection at each safe point. Run `node --test` for the full suite.
+2. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. Verify the checksum and extract the archive. Run `./yavr first.yavr`, `./yavr test first.yavr` and `./yavr inspect first.yavr --json` from the extracted directory. Expect four output lines, two passing tests and one declaration of `first` with `typeParameters` set to `["T"]`.
+3. Run `python3 toolchain/browser.py --binary /path/to/extracted/yavr --chromium /path/to/chromium` with Playwright installed. It compares the results with the CLI and native executable. The browser and CLI checks replace `first([42, 7])` with `first(42)` and verify the diagnostic at line 6, column 13.
+4. Repeat the [offline build comparison](#reproducing-the-alpha-10-checks) with the Alpha 14 sources and pinned archives. Check both the CLI and the compressed Linux package.
+
+## Reproducing the Alpha 13 checks
+
+1. Run `node --test float.test.mjs` with GCC, then repeat with `CC=clang` and the [sanitizer wrapper](#reproducing-the-alpha-12-checks). The tests include fixed-place rounding, the smallest positive binary64 value, checked failures and 4,196 text round trips across the exponent range. Run `node --test` for the complete suite.
+2. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. Verify the checksum and extract the archive. From the extracted directory, run `./yavr doctor --verify`, `./yavr measure.yavr` and `./yavr test measure.yavr`. Expect `Diagonal 1.442 m` and two passing tests.
+3. Run `python3 toolchain/browser.py --binary /path/to/extracted/yavr --chromium /path/to/chromium` with Playwright installed. It compares 400 panel diagonals against a high-precision calculation at 3 and 17 decimal places. It also checks the mixed-type diagnostic and runtime errors in Chromium.
+4. Follow the [offline rebuild procedure](#reproducing-the-alpha-10-checks) with the Alpha 13 sources, pinned archives and the same compiler versions. Compare both the executable and the compressed archive.
+
+## Reproducing the Alpha 12 checks
+
+1. Run `node --test decimal.test.mjs` with GCC, then repeat with `CC=clang`. The suite checks the price example, 112 signed products and quotients, range boundaries, invalid text and the portable export restrictions. Run `node --test` for the whole suite.
+2. To check the generated C on Linux, set `CC` to the path of an executable shell script containing `#!/bin/sh` on its first line and `exec cc -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -no-pie "$@"` on its second. Repeat the decimal tests with this compiler.
+3. Run `python3 toolchain/build.py`, `python3 toolchain/package.py` and `python3 toolchain/check.py`. Verify the checksum and extract the Linux archive. From the extracted directory, run `./yavr prices.yavr` and `./yavr test prices.yavr`. Expect `Service 1.01`, `Each 5.53` and two passing tests.
+4. Repeat the [browser and offline checks](#reproducing-the-alpha-10-checks) using the Alpha 12 files. Pass `--binary /path/to/extracted/yavr` to `toolchain/browser.py`. It checks the price example and the mixed-number error on line 2, then compares fees and shares for 401 amounts with Python’s `Decimal`.
+
+## Reproducing the Alpha 11 checks
+
+1. Run `node --test memory.test.mjs` and `node --test`. The short memory cases use `-DYAVR_GC_STRESS` to collect at every safe point. The longer runs use the default threshold. Set `CC=clang` to repeat with Clang.
+2. Run `python3 toolchain/build.py` and `python3 toolchain/check.py`. The latter builds the million-update workload. Use the same [browser and offline checks](#reproducing-the-alpha-10-checks) with the Alpha 11 package.
+3. Reproduce the [native memory check](bench/README.md#native-memory-check) with `python3 bench/memory.py > /tmp/yavr-memory.json`. Keep the original samples unchanged.
+4. Changes to native storage must cover surviving values as well as reclamation. The collector is in `memory.mjs`, map traversal is in `maps.mjs` and `compiler.mjs` generates roots and type-specific visitors. Exercise new storage paths under forced collections, including partially initialized results and callers.
+
+## Reproducing the Alpha 10 checks
+
+1. Run `node --test maps.test.mjs` for map inference, key diagnostics, immutable updates, iteration, native builds and the portable boundary. Run `node --test` for all tests including the downloadable CLI.
+2. Run `python3 toolchain/build.py` and `python3 toolchain/check.py`. Run `.build/yavr examples/frequency.yavr`, then `.build/yavr build examples/frequency.yavr -o .build/frequency` and `.build/frequency`. Both runs should print `tea 3`, `café 2` and `चाय 1`. Pass a quoted phrase as the first argument to change the input.
+3. With Python Playwright available, run `python3 toolchain/browser.py --chromium /path/to/chromium`. This checks both the receipt and word counter, their types and diagnostics, and both portable demos.
+4. In a separate clean copy of the same sources, build again using `--archive` and `--wasm3-archive` with the pinned inputs and the same compilers. Run `python3 toolchain/package.py` there. Compare `.build/yavr` and the Alpha 10 archive in `docs/downloads` against the originals with `cmp`.
+
 ## Reproducing the Alpha 9 checks
 
 1. Run `node --test records.test.mjs` for construction, inference, module identity, errors, source locations, equality, generated C and the portable boundary. Run `node --test` for all regressions and the packaged download.

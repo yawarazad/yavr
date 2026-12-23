@@ -1,8 +1,8 @@
 # YAVR language specification
 
-**0.1.0-alpha.9 · 19 December 2026 · Experimental**
+**0.1.0-alpha.15 · 23 December 2026 · Experimental**
 
-This document describes the behaviour implemented in Alpha 9. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
+This document describes the behaviour implemented in Alpha 15. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
 [Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
@@ -31,22 +31,27 @@ test "half a cent rounds up":
 - Braced blocks are also accepted. Pattern matching uses braces. Use the [grammar](docs/core.ebnf) for the production structure and the examples below for additional constraints.
 - Text uses matching single or double quotes. Escape the matching quote, a backslash, newline, tab or carriage return with a backslash followed by the quote, `\\`, `n`, `t` or `r` respectively. Literal line breaks in a string are invalid.
 - Unsigned decimal digits form an integer literal. Zero stands alone. Avoid leading zeroes. A leading minus is an operator. The literal magnitude 2⁶³ is permitted only under unary minus.
+- A `Decimal` literal has the same whole part as an integer, a dot and one to six ASCII digits. Write `0.5` or `5.0`. Leading zeroes on a multi-digit whole part, exponent notation and digit separators are invalid.
+- A `Float` literal ends in lowercase `f`. After the integer part it can include a dot followed by one or more digits and an exponent starting with `e` or `E`, an optional sign and one or more digits. Examples include `2f`, `0.125f` and `1.2e-8f`. The suffix is required even with an exponent.
 
 ## 3. Values and inference
 
 | Type | Operations and invariants |
 | --- | --- |
 | `Int` | Signed 64-bit whole number from −2⁶³ to 2⁶³−1. Arithmetic is checked. Division truncates toward zero. Remainder has the dividend's sign or is zero. |
+| `Decimal` | A signed 64-bit count of millionths from `-9223372036854.775808` to `9223372036854.775807`. There is one zero. |
+| `Float` | A finite binary64 floating-point number with 53 bits of precision for normal values. Subnormal values are supported. Both signs of zero become zero. |
 | `Bool` | Exactly `true` or `false`. Conditions require this type. |
 | `Text` | A sequence of Unicode code points. Concatenation uses `+`. Equality is exact. No normalization is applied. |
 | `Unit` | The return type of a function without a result. It cannot be compared for equality. |
 | `List<T>` | An ordered list of one element type. A literal such as `[2, 3]` fixes its element type. Give empty lists a type when context is insufficient. |
+| `Map<Text,T>` | A collection of unique text keys with one value type. Iteration visits keys in order of first insertion. |
 | `Option<T>` | Either `Some(value)` or `None`. A missing value needs a known element type. |
 | `Result<T,E>` | Either `Ok(value)` or `Err(error)`. Use a result annotation when the other case cannot be inferred. |
 | Named record | A value with distinct typed fields. Field access, equality and printing use the declaration. |
 | Named enum | A finite set of distinct, unparameterized cases declared with `enum Light { Red, Green }` and constructed with `Light.Red`. |
 
-A function has one static signature in the linked project. Arguments, operations and return expressions constrain inference before execution. Annotate a parameter or result if its type is ambiguous. There is no implicit conversion between numbers, text and booleans. Functions cannot be overloaded.
+An ordinary function has one static signature in the linked project. A generic function has an annotated signature whose type parameters are inferred at each call. Arguments, operations and return expressions constrain inference before execution. Annotate a parameter or result if its type is ambiguous. There is no implicit conversion between numbers, text and booleans. Functions cannot be overloaded.
 
 ### 3.1 Records
 
@@ -63,9 +68,9 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 
 - Declare at least one field. Each field has a name and an explicit type. Records are nominal. Two declarations define distinct types, even with identical fields. Imports and aliases preserve identity. Use `pub record` to share a type and its constructor. All fields of a value are readable.
 - Supply every field by name exactly once. Initializers run once from left to right in the written order. Labels determine where the values go. A field type supplies context for `[]`, `None`, `Ok` and `Err`. Constructors have no defaults or positional form.
-- A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. A list field supports `order.items.get(0)`. The method form `.get(i)` applies to lists. A field called `get` is read without parentheses.
+- A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. Use `order.items.get(0)` for a list field or `order.prices.get("tea")` for a map field. Read fields named `get` or `set` without parentheses.
 - Fields are immutable. A mutable binding can receive a new value of the same record type. Existing copies retain their values. Equality compares each field using its own equality rule. Printing uses the original type name and declaration order, as in `Item(name: Tea, price: 25, count: 2)`. This display form is for people and does not quote strings.
-- Records may contain other records, enums, lists, options and results. Reject `Unit` at any depth and cycles even through a container. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. List length does not affect this count.
+- Records may contain other records, enums, lists, maps, options and results. Reject `Unit` at any depth and cycles even through a container. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. Collection length does not affect this count.
 - Duplicate field names produce `E101`. Unknown, missing or mistyped fields produce `E102`. For example, `tea.prcie` points to `prcie`, and `price: false` points to `false`. Assigning to a field produces `E103`.
 - Native programs store records by value. Record construction itself requires no arena allocation. Operations in an initializer, such as list creation, still follow the normal allocation rules. The layout is internal and has no foreign calling convention.
 
@@ -73,15 +78,105 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 
 [Full receipt example](examples/receipt.yavr) · [Conformance cases](records.test.mjs) · [Native layout check](bench/README.md#record-layout-check)
 
+### 3.2 Maps
+
+```yavr
+prices = {"tea": 25, "café": 30}
+original = prices
+prices = prices.set("tea", 28)
+print original.get("tea"), prices.get("tea"), prices.get("toast")
+for key in prices:
+    print key
+```
+
+This prints `Some(25) Some(28) None` followed by `tea` and `café` on separate lines.
+
+- A literal uses braces around comma-separated `key: value` pairs. Keys are expressions of type `Text`. Compare them exactly, including case, whitespace and Unicode composition. The empty string is a valid key.
+- Infer a single value type from the entries or from the expected type. Every value must match, even when a later entry replaces it. Values can include maps, records, lists, options and results. Reject `Unit` at any depth. Give an empty literal a type when context is insufficient, as in `var counts: Map<Text, Int> = {}`. An initial update such as `{}.set("tea", 1)` also fixes the type.
+- Evaluate each key and then its value exactly once, from left to right. For a repeated key, the last value wins and the key keeps its original position. `len(m)` counts distinct keys.
+- `m.get(key)` returns `Some(value)` for a present key and `None` for an absent key. A stored `None` therefore yields `Some(None)`. A list still takes an integer index.
+- `m.set(key, value)` evaluates the receiver, key and value in that order. It returns a new map with one key added or replaced. Earlier copies retain their contents. Discarding the result, using a non-text key or supplying a value of the wrong type produces `E102`.
+- `for key in m` evaluates `m` once and visits the original keys in order of first insertion. The loop binding is immutable. Printing follows that order and uses the same unquoted text display as records. Equality compares key sets and corresponding values recursively, independent of insertion order.
+- Native updates copy the affected path in a balanced tree and share unchanged branches. The collector preserves branches reachable from any live snapshot. Maps remain outside scalar ABI v1.
+
+**Migrating from Alpha 9** · `Map` introduces the collection type only when followed by `<` in a type annotation. Existing declarations named `Map` still work. Inspection schema 1 spells a map of integers as `Map<Text,Int>` in signatures and fields.
+
+[Word counter](examples/frequency.yavr) · [Map tests](maps.test.mjs)
+
+### 3.3 Decimals
+
+```yavr
+bill = 10.05
+fee = round(bill * 0.10, 2)
+print "Service", format_decimal(fee, 2)
+print "Each", format_decimal((bill + fee) / decimal(2), 2)
+```
+
+The fee is exactly `1.005` before rounding. Rounding it to cents gives `1.01`, so the total is `11.06` and each guest pays `5.53`.
+
+- Both operands must have the same numeric type. `1 / 2` is `0`, `1.0 / 2.0` is `0.5` and `1.0 / 2` fails with `E102`. Use `decimal(n)` to convert an `Int`. Unconstrained arithmetic defaults to `Int`.
+- Addition, subtraction, negation, comparison and remainder use exact millionths. The remainder uses a quotient truncated toward zero, so `-3.1 % 2.0` is `-1.1`. Multiplication and division use the full intermediate value, then round to the nearest millionth. Every tie rounds away from zero, including `-0.000001 / 2.0`, which gives `-0.000001`.
+- Each operation rounds independently. `1.0 / 3.0 * 3.0` gives `0.999999`. Rounding again to fewer places can change a result near a tie. `round` and `format_decimal` use the stored value.
+- Out-of-range literals and more than six fractional digits fail during checking (`E102`). Only unary minus can use the magnitude `9223372036854.775808`. Arithmetic overflow, division or remainder by zero, and overflow during conversion or rounding cause `R001`. For example, `round(9223372036854.775807, 0)` overflows. A precision outside 0 through 6 causes `R003`.
+- `print` and `str` omit trailing fractional zeroes but keep at least one fractional digit. `str(2.000)` is `"2.0"`. `format_decimal(2.0, 2)` is `"2.00"`. A rounded zero never carries a minus sign.
+
+**Migrating from Alpha 11** · Rename existing identifiers called `Decimal`, which is now reserved. User functions still take precedence over built-ins. Existing integer calculations keep their rules. Command input defaults are unchanged. Read a decimal as text and match on `parse_decimal`. Native decimal programs require GCC or Clang with `__int128` support. The portable subset still accepts only integer and boolean calculations.
+
+[Price example](examples/prices.yavr) · [Decimal tests](decimal.test.mjs)
+
+### 3.4 Floating point
+
+```yavr
+fn diagonal(width, height) = sqrt(width * width + height * height)
+print "Diagonal", format_float(diagonal(1.2f, 8e-1f), 3), "m"
+```
+
+This prints `Diagonal 1.442 m`. The calculation retains binary precision until the call to `format_float`. The result of formatting is text.
+
+- Each literal, conversion, addition, subtraction, multiplication, division and square root rounds to the nearest binary64 value. At a tie, the even significand wins. A product rounds before a following addition. Negation reverses the sign except at zero. Remainder uses the quotient truncated toward zero and keeps the dividend’s sign unless the result is zero.
+- Arithmetic and ordered comparisons require matching types. Equality compares the stored values exactly. `0.1f + 0.2f` prints `0.30000000000000004` and is unequal to `0.3f`. To test approximate results, choose bounds in the units of the measurement.
+- The greatest finite magnitude is `1.7976931348623157e308f`. A literal that would produce infinity fails with `E102`. Overflow during calculation, division or remainder by zero and the square root of a negative number stop execution with `R001`. Tiny results may round to zero. NaN and infinities cannot be stored.
+- `print` and `str` produce the shortest decimal representation that reads back to the same value, without the `f` suffix. They use scientific notation for nonzero magnitudes below `1e-6f` or at least `1e21f`. Generated regression tests add the suffix to preserve the type. Zero prints as `0`.
+- `format_float` rounds the stored binary value directly to the requested decimal places, with ties to even. `format_float(0.125f, 2)` returns `"0.12"`. `format_float(2.675f, 2)` returns `"2.67"` because the stored value is slightly below 2.675. A rounded zero has no minus sign.
+
+**Migrating from Alpha 12** · Rename existing identifiers called `Float`. Unsuffixed literals retain their `Int` and `Decimal` meanings. Converting either to `Float` is explicit and may lose precision. For example, `float(9007199254740993)` gives `9007199254740992f`. Input declarations still accept text, integer and flag defaults. Use `parse_float` to validate a measurement supplied as text. Native builds link the system math library. WebAssembly and shared-library exports keep the existing integer and boolean subset.
+
+[Measurement example](examples/measure.yavr) · [Floating-point tests](float.test.mjs)
+
+### 3.5 Generic functions
+
+```yavr
+record Book { title: Text }
+fn first<T>(items: List<T>) -> Option<T> = items.get(0)
+
+print first([42, 7])
+print first(["tea", "coffee"])
+print first([Book(title: "Dune")])
+let empty: Option<Int> = first([])
+print empty
+```
+
+The program prints `Some(42)`, `Some(tea)`, `Some(Book(title: Dune))` and `None`. The element type replaces `T` in both the parameter and the result. The final call gets its element type from the annotated result.
+
+- Declare one or more distinct type parameters after the function name, as in `fn choose<A,B>(left: A, right: B) -> B = right`. Annotate every value parameter and the result. Each type parameter must occur in the signature. It is visible only within the function and cannot shadow a type in scope. The entry function `main` cannot be generic.
+- Call the function by name, for example `choose(1, "tea")`. Each call infers fresh type arguments from its inputs and the surrounding type constraints. The same parameter must have one consistent type throughout a call. Types containing `Unit` are excluded. `first([])` without enough context fails with `E102`. A typed list or an expected result can resolve it.
+- The checker validates the body even when there are no calls. Operations must work for every allowed type. For example, `fn same<T>(a: T, b: T) -> Bool = a == b` is valid. `fn double<T>(x: T) -> T = x + x` fails because some types do not support addition. Type constraints and generic record declarations are outside this release.
+- Type arguments can appear inside `List`, `Option`, `Result` and the value position of `Map`. Local type annotations, calls to other generic functions, recursion, imports, tests and `uses {ConsoleWrite}` follow the ordinary rules. Type checking and specialization preserve argument evaluation order.
+- Each distinct combination of function and concrete type arguments creates one checked instance. The project limit is 256 instances, including those used by tests, and 100,000 copied syntax nodes. Inferred and substituted types are limited to 80 levels of nesting and 8,192 characters. Exceeding these limits gives `E102`.
+
+**Migrating from Alpha 13** · Existing functions keep their signatures. To make a helper generic, add type parameters and annotate its signature. Call sites keep the usual parentheses. Inspection reports the original declaration once, with an optional `typeParameters` array in schema 1. For `call`, `compare`, `--entry` and portable exports, select a concrete function that calls the generic helper.
+
+[First item example](examples/first.yavr) · [Generic function tests](generics.test.mjs)
+
 ## 4. Evaluation and control flow
 
 Expressions evaluate operands and call arguments from left to right. In increasing precedence, the groups are `or`, `and`, comparisons, addition and subtraction, multiplication and division and remainder, then unary `-` and `not`. Binary operators associate left. Use parentheses to group expressions and combine comparisons with `and`. Only the selected side of a short-circuit operation is evaluated after its left operand.
 
-- `+` accepts two integers or two strings. Other arithmetic and ordered comparisons require integers. Integer overflow, division by zero and remainder by zero are runtime faults. Minimum integer divided by −1 overflows. Its remainder by −1 is zero.
-- Equality and inequality compare values of the same type. Lists compare in order and tagged values compare by case and payload. Use `str` to convert an integer or boolean to text.
+- Arithmetic and ordered comparisons require two operands of the same numeric type. `+` also accepts two strings. Integer overflow, division by zero and remainder by zero are runtime faults. Minimum integer divided by −1 overflows. Its remainder by −1 is zero.
+- Equality and inequality compare values of the same type. Lists compare in order and tagged values compare by case and payload. Use `str` to convert an integer, decimal, float or boolean to text.
 - First assignment to a fresh name introduces a mutable variable. A later assignment updates it with a value of the same type. `let` creates an immutable binding and `var` an explicit mutable one. Compound updates apply the corresponding binary operation.
 - A block inherits outer bindings. It can update an outer variable. New locals end at the block boundary. A declaration cannot shadow an in-scope binding. Parameters, loop variables and pattern payloads are immutable.
-- `if`, `else if` and `else` select the first matching branch. A `while` loop evaluates its condition before each iteration. A `for` loop visits list elements in order or counts from zero to the exclusive upper bound in `range(n)`. Evaluate the bound once. Non-positive bounds run zero iterations. `break` exits the nearest loop. `continue` advances it.
+- `if`, `else if` and `else` select the first matching branch. A `while` loop evaluates its condition before each iteration. A `for` loop visits list elements or map keys in order, or counts from zero to the exclusive upper bound in `range(n)`. Evaluate the bound once. Non-positive bounds run zero iterations. `break` exits the nearest loop. `continue` advances it.
 - A function uses an expression after `=` or a block with `return`. Every reachable path in a non-Unit function must return a value. A top-level script cannot use `return`.
 
 ```yavr
@@ -109,6 +204,30 @@ fn first(items: List<Text>) -> Text:
 print first(["lake"])
 ```
 
+### 5.1 Propagating errors
+
+Use postfix `?` to pass a recoverable error back to the caller. The following program prints `Ok(42) Err(bad)`.
+
+```yavr
+fn number(text: Text) -> Result<Int, Text>:
+    match parse_int(text) {
+        Some(n) => { return Ok(n) },
+        None => { return Err(text) }
+    }
+
+fn double(text: Text) -> Result<Int, Text> = Ok(number(text)? * 2)
+print double("21"), double("bad")
+```
+
+- Inside a function returning `Result<U, E>`, an expression `r` of type `Result<T, E>` gives `r?` type `T`. The error types must match exactly. The success types may differ. The enclosing result can be declared or inferred.
+- Evaluate `r` once. For `Ok(value)`, continue with `value`. For `Err(error)`, return `Err(error)` immediately from this function. The caller receives an ordinary result. Earlier effects remain, later arguments and statements are skipped, and the usual short-circuit rules apply. Runtime faults such as division by zero still stop execution.
+- Member access and `?` apply left to right before unary operators. In `row()?.value` the field belongs to the unwrapped row. In `nested()??` each `?` handles one layer. A standalone `r?` statement requires `T` to be `Unit`.
+- The checker reports `E102` for `?` in a top-level script or test body, a function returning a different kind of value, an operand such as `Option`, or incompatible error types. The [portable subset](#91-portable-subset) excludes `Result` and `?`.
+
+**Migrating from Alpha 14** · Existing `match` statements continue to work. Use `?` where an `Err` arm simply returns the same error. Keep `match` to convert errors, supply a fallback or handle a missing `Option` value.
+
+[Readings example](examples/readings.yavr) · [Propagation tests](propagation.test.mjs)
+
 ## 6. Modules, effects and tests
 
 `from math import double as twice` resolves the public declaration `double` in the sibling file `math.yavr`. Use `pub` before a function, enum or record to share it. Declarations are private by default. Each module is linked once. Resolve imports before executing top-level code. Missing files, cycles, inaccessible names, ambiguous aliases and executable statements in imported modules are errors. Imports by path and remote package resolution are outside this version.
@@ -121,7 +240,14 @@ Named tests live beside declarations. `assert` expects a boolean and belongs ins
 
 | Operation | Contract |
 | --- | --- |
-| `len(value)`, `sum(items)` | Count elements or Unicode code points. Sum an integer list using checked addition starting at zero. |
+| `len(value)`, `sum(items)` | Count list elements, map keys or Unicode code points. Sum an integer, decimal or float list in order using checked addition from zero of the element type. `sum([])` defaults to integer zero. |
+| `decimal(n)` | Convert an `Int` to a `Decimal`, checking the scaled result. |
+| `float(x)` | Convert an `Int` or `Decimal` to a `Float` with a single rounding. An otherwise unconstrained argument defaults to `Int`. |
+| `parse_float(text)` | Return `Option<Float>`. Accept an optional sign followed by ASCII digits, an optional fractional part and an optional signed exponent. Leading zeroes are allowed. A suffix, whitespace, invalid input or a nonfinite result gives `None`. |
+| `format_float(x, places)` | Return fixed-point `Text` with 0 through 17 fractional digits. A precision outside this range causes `R003`. |
+| `sqrt(x)`, `trunc(x)` | Take a `Float`. Return its square root as a `Float` or truncate toward zero to an `Int`. Out-of-range integer results cause `R001`. |
+| `parse_decimal(text)` | Return `Option<Decimal>`. Accept an optional sign, one or more ASCII digits including leading zeroes, and an optional dot followed by one to six digits. Invalid or out-of-range input returns `None`. Whitespace is invalid. |
+| `round(x, places)`, `format_decimal(x, places)` | Round a `Decimal` to the nearest value at the requested precision (an `Int` from 0 through 6). Ties go away from zero. Return a `Decimal` or fixed-width fractional `Text` respectively. Zero places omit the dot in text. |
 | `int(text)`, `parse_int(text)` | Parse an optional sign and one or more ASCII decimal digits, without whitespace. Invalid or out-of-range input faults for `int` and returns `None` for `parse_int`. |
 | `trim`, `words`, `lower`, `upper` | Use ASCII whitespace (space and codes 9 through 13) and ASCII letter conversion. Non-ASCII letters are preserved. |
 | `split`, `join`, `replace` | Literal separators. Split preserves empty parts. Replace all non-overlapping occurrences. Split and replace reject an empty separator. |
@@ -155,7 +281,7 @@ An `input` declaration is contextual at the start of a top-level script. It crea
 | Target | Entry and output | Requirements |
 | --- | --- | --- |
 | Interpreter | A script or `main`, named tests or inspection | Playground, standalone CLI or source launcher |
-| Native program | `build FILE -o NAME` creates a Linux executable. `--entry F` selects a pure unary integer function returning Int, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC` |
+| Native program | `build FILE -o NAME` creates a Linux executable. `--entry F` selects a pure function taking one Int and returning Int, Decimal, Float, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC` |
 | WebAssembly | `build FILE --target wasm` creates a self-contained module | No external linker required |
 | Linux library | `build FILE --target lib` creates a shared object | C compiler with shared-library support |
 | C/C++ header | `build FILE --target header -o NAME.h` generates declarations for the same public functions | No C compiler required |
@@ -167,7 +293,8 @@ Output paths must be new. The native executable and library are generated throug
 The two library targets accept the same restricted call graph. The entry file is a declaration-only module with at least one public function. Its public functions are the exports. Other modules' exports and private helpers stay private. Only functions reachable from exports must meet the following restrictions. The whole project still has to pass ordinary type checking.
 
 - Each function accepts zero to 64 `Int` parameters and returns `Int` or `Bool`. The body is pure and uses scalar locals, expressions, calls, conditionals, `while`, `for` over `range`, `break`, `continue` and returns.
-- No recursion or call paths deeper than 100 functions. No records, field reads, collections, text, I/O, match or application runtime built-ins in the reachable graph.
+- Exports must be concrete. A private or imported generic helper is allowed when each reachable specialization satisfies the same restrictions. Direct generic exports fail with `E202`.
+- No recursion or call paths deeper than 100 functions. No decimals, floats, records, field reads, collections, text, I/O, match or application runtime built-ins in the reachable graph.
 - Both interfaces use signed 64-bit values, including 0 for false and 1 for true. Callers must supply values within range. External inputs must be validated by the host. There is no execution step limit for compiled functions.
 - WebAssembly exports retain YAVR names, take `i64` arguments and return `i64`. JavaScript callers use `BigInt`. Arithmetic failures trap. The generated module imports nothing.
 - Linux exports use the prefix `yavr_`. In C, `pub fn tip(bill, percent)` becomes `int32_t yavr_tip(int64_t, int64_t, int64_t *)`. The last argument must point to writable storage. Success writes the value and returns 0. Arithmetic faults return 1 without modifying the output. A null pointer returns 2. The generated header defines `YAVR_SCALAR_ABI` as 1. This version covers only these value types and status codes. The caller owns the result storage. No strings, collections or pointers to YAVR objects cross the interface.
@@ -182,7 +309,7 @@ The [test protocol](spec/cross-target-tests.md) defines the JSON report, exact i
 
 ## 10. Diagnostics and limits
 
-Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums, records and tests. Each record includes its name, visibility, declaration position and an ordered array of fields. Each field has a name, type, line and column. A module qualifier identifies types from a sibling file. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
+Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums, records and tests. Generic functions include an ordered array of type parameter names under `typeParameters`. Other functions omit this field. Each record includes its name, visibility, declaration position and an ordered array of fields. Each field has a name, type, line and column. A module qualifier identifies types from a sibling file. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
 
 | CLI exit | Meaning |
 | --- | --- |
@@ -191,7 +318,19 @@ Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` fo
 | 2 | Usage, syntax, checking, I/O or compilation error, including `E201` for a native build failure, `E202` for unsupported portable code and `E203` for invalid target checks or missing tools |
 | 3 | Interpreter fault including invalid declared input (`R004`), or a compiled call fault (`R005`) |
 
-The preview accepts 50,000 UTF-16 units per source file, 250,000 per project, 32 files, 200 tests, 64 input declarations and 65,536 bytes of standard input for `lines()`. The interpreter budgets 50,000 steps per run or test and 20,000 output units. Call depth is limited to 100. Native programs retain temporary allocations until exit with a 64 MiB cap. Interpreter budgets do not serve as a sandbox for generated code. Use trusted programs.
+The preview accepts 50,000 UTF-16 units per source file, 250,000 per project, 32 files, 200 tests, 64 input declarations and 65,536 bytes of standard input for `lines()`. The interpreter budgets 50,000 steps per run or test and 20,000 output units. Call depth is limited to 100. Interpreter budgets do not serve as a sandbox for generated code. Use trusted programs.
+
+### 10.1 Native memory
+
+Standalone native programs automatically reclaim unreachable storage. A value remains valid when returned from a function, assigned to an outer binding or stored inside another live value. Replacing a binding preserves any earlier copies. During a loop, the original collection remains available for iteration even if its binding changes.
+
+The C backend uses a non-moving mark-and-sweep collector. At compiler-selected points it traces active bindings, intermediate expressions, callers, traversal snapshots and initialized collection elements. It follows record fields and the active payload of a tagged value. Shared nodes are traced once. Text slices can keep an entire source buffer alive. Command arguments and cached standard input remain available until exit.
+
+The initial collection threshold is 512 KiB. After a collection, the next threshold is the retained allocation size plus the greater of that size or 512 KiB. This threshold controls collection frequency. It does not bound process memory. Programs that keep growing their live data can exhaust system memory. A failed allocation raises a native runtime fault when the allocator reports failure.
+
+**Migrating from Alpha 10** · Rebuild native executables to replace the cumulative 64 MiB allocation limit. No source edits are required. This change leaves interpreter limits, scalar libraries and WebAssembly unchanged. The native collector supplies no foreign ownership contract.
+
+[Runtime tests](memory.test.mjs) · [Reproducible measurements](bench/README.md#native-memory-check)
 
 ## 11. Conformance and change policy
 

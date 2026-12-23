@@ -1,0 +1,12 @@
+# Repeat a fixed workload. Keep a snapshot while replacing the same eight keys.
+fn parts(i):
+    return words("entry " + str(i))
+
+steps = int(arg(0, "100"))
+var latest: Map<Text, List<Text>> = {}
+var saved: Map<Text, List<Text>> = {}
+for i in range(steps):
+    latest = latest.set(str(i % 8), parts(i))
+    if i == 7:
+        saved = latest
+print len(latest), saved.get("0"), latest.get("7")

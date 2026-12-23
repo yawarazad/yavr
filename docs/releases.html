@@ -6,7 +6,7 @@
     <title>YAVR Releases — Changes, Examples and Source Code</title>
     <meta
       name="description"
-      content="Get YAVR Alpha 9 for Linux. Try typed records, check a receipt in your browser, build a native program and explore earlier releases."
+      content="Get YAVR Alpha 15 for Linux. Try error propagation in the browser, find the first invalid reading and explore earlier releases."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/releases.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/releases.html" />
     <meta
       property="og:description"
-      content="Get YAVR Alpha 9 for Linux. Try typed records, check a receipt in your browser, build a native program and explore earlier releases."
+      content="Get YAVR Alpha 15 for Linux. Try error propagation in the browser, find the first invalid reading and explore earlier releases."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha6" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -26,14 +26,14 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "name": "YAVR Releases — Changes, Examples and Source Code",
         "url": "https://yawarazad.github.io/yavr/releases.html",
-        "description": "Get YAVR Alpha 9 for Linux. Try typed records, check a receipt in your browser, build a native program and explore earlier releases.",
+        "description": "Get YAVR Alpha 15 for Linux. Try error propagation in the browser, find the first invalid reading and explore earlier releases.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -137,6 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
+          <a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -165,13 +166,149 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha15">0.1.0-alpha.15</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Pass an error back to the caller with <code>?</code>.</strong>
+            Try the <a href="playground.html#readings">readings example</a> in your browser
+            or use the <a href="platforms.html#install">Alpha 15 Linux CLI</a>.
+          </p>
+          <pre>./yavr readings.yavr
+./yavr test readings.yavr
+./yavr build readings.yavr -o readings
+printf '10\nskip\n20\n' | ./readings stdin</pre>
+          <p>
+            The last command prints <code>Err(InvalidLine(number: 2, text: skip))</code>.
+            The parser returns the original line through two functions and skips the remaining
+            readings. See <a href="match.html#propagation">how it works</a> and the
+            <a href="verification.html#propagation">seven input checks</a>.
+          </p>
+          <p>
+            <strong>Upgrading from Alpha 14</strong> · Existing programs need no edits.
+            Replace a <code>match</code> that passes an error through unchanged with <code>?</code>
+            inside a function returning <code>Result</code>. Keep <code>match</code> when you
+            need a fallback or a different error type. Portable exports still use scalar types.
+          </p>
+          <h2 id="alpha14">0.1.0-alpha.14</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Write one function for several types.</strong> Try
+            <a href="playground.html#first">the first item example</a> or run it with the
+            <a href="downloads/yavr-0.1.0-alpha.14-linux-x86_64.tar.xz">Alpha 14 Linux CLI</a>.
+          </p>
+          <pre>./yavr first.yavr
+./yavr test first.yavr
+./yavr inspect first.yavr --json
+./yavr build first.yavr -o first
+./first</pre>
+          <p>
+            <code>first&lt;T&gt;</code> takes a list of integers, text or book records.
+            When the list is empty, an expected result type tells the checker which type to use.
+            Read the <a href="docs.html#generics">generic function guide</a> or see
+            <a href="verification.html#generics">how we checked the example</a>.
+          </p>
+          <p>
+            <strong>Upgrading from Alpha 13</strong> · Existing functions keep their signatures.
+            Add type parameters and annotate all arguments and the result to make a function
+            generic. Inspection schema 1 adds an optional <code>typeParameters</code> array.
+            For WebAssembly and shared libraries, export a concrete wrapper around a portable helper.
+          </p>
+          <h2 id="alpha13">0.1.0-alpha.13</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Use floating point for measurements.</strong>
+            <a href="playground.html#measure">Find a panel’s diagonal</a> or run the example
+            with the <a href="downloads/yavr-0.1.0-alpha.13-linux-x86_64.tar.xz">Alpha 13 Linux CLI</a>.
+          </p>
+          <pre>./yavr measure.yavr
+./yavr test measure.yavr
+./yavr build measure.yavr -o measure
+./measure</pre>
+          <p>
+            The program prints <code>Diagonal 1.442 m</code>. The new <code>Float</code> type supports
+            scientific notation, square roots, parsing and fixed-place formatting. Read the
+            <a href="docs.html#floats">rounding rules</a> or
+            <a href="verification.html#floats">see the 400-panel check</a>.
+          </p>
+          <p>
+            <strong>Upgrading from Alpha 12</strong> · Rename identifiers called <code>Float</code>.
+            Existing integer and decimal literals keep their meaning. Write <code>1.2f</code>
+            for a binary64 value. Converting an integer or decimal with <code>float</code> can
+            lose precision. WebAssembly and shared-library exports still use integers and booleans.
+          </p>
+          <h2 id="alpha12">0.1.0-alpha.12</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Calculate prices with fixed-point decimals.</strong> Try the
+            <a href="playground.html#prices">service charge example</a> or run it with the
+            <a href="downloads/yavr-0.1.0-alpha.12-linux-x86_64.tar.xz">Alpha 12 Linux CLI</a>.
+          </p>
+          <pre>./yavr prices.yavr
+./yavr test prices.yavr
+./yavr build prices.yavr -o prices
+./prices</pre>
+          <p>
+            A 10% charge on 10.05 rounds to 1.01. Each of two guests pays 5.53. The
+            <a href="docs.html#decimals">Decimal type</a> stores six fractional digits.
+            Multiplication and division round at each step. Exact ties round away from zero.
+            Overflow and division by zero stop execution.
+            <a href="verification.html#decimals">See the results for 401 amounts →</a>
+          </p>
+          <p>
+            <strong>Upgrading from Alpha 11</strong> · Rename any identifier called
+            <code>Decimal</code>. Integer arithmetic is unchanged. Convert an integer with
+            <code>decimal(n)</code> or handle invalid text with <code>parse_decimal</code>.
+            WebAssembly and shared-library exports still take integers and return integers or booleans.
+          </p>
+          <h2 id="alpha11">0.1.0-alpha.11</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Native programs now reclaim temporary memory.</strong>
+            Rebuild with the <a href="downloads/yavr-0.1.0-alpha.11-linux-x86_64.tar.xz">Alpha 11 Linux CLI</a> to use the
+            new runtime. Your existing YAVR source needs no changes.
+          </p>
+          <pre>./yavr build memory.yavr -o memory
+./memory 1000000</pre>
+          <p>
+            The program updates eight map entries a million times and prints
+            <code>8 Some([entry, 0]) Some([entry, 999999])</code>. The earlier snapshot still
+            contains the first entry. In <a href="verification.html#memory">three Linux runs</a>,
+            resident memory samples stayed near 2.4 MiB after warm-up.
+          </p>
+          <p>
+            Alpha 11 removes the cumulative 64 MiB limit. Live data can still exhaust system memory.
+            Interpreter limits, WebAssembly and the scalar library interface are unchanged.
+          </p>
+          <h2 id="alpha10">0.1.0-alpha.10</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Maps let you look up values by text key.</strong>
+            <a href="playground.html#frequency">Count words in your browser</a> or
+            <a href="downloads/yavr-0.1.0-alpha.10-linux-x86_64.tar.xz">download Alpha 10 for Linux x86-64</a> and try
+            <code>./yavr frequency.yavr "red blue red"</code>.
+          </p>
+          <pre><code>counts = {"red": 1, "blue": 1}
+counts = counts.set("red", 2)
+print counts.get("red"), counts.get("green")</code></pre>
+          <p>
+            This prints <code>Some(2) None</code>. A repeated key keeps its position and takes
+            the latest value. A loop visits keys in order of first insertion. Saving the result
+            of <code>set</code> leaves earlier copies intact.
+          </p>
+          <p>
+            The interpreter and native compiler support the same <a href="docs.html#maps">map operations</a>.
+            Existing types called <code>Map</code> still work. Inspection schema 1 reports types
+            such as <code>Map&lt;Text,Int&gt;</code>. WebAssembly and Linux library exports remain scalar.
+            Native programs still retain allocations until exit under the 64 MiB cap.
+          </p>
+          <p><a href="playground.html?mode=inspect-json#frequency">Inspect the word counter →</a></p>
           <h2 id="alpha9">0.1.0-alpha.9</h2>
           <p class="date">19 December 2026</p>
           <p>
             <strong>Records bring related values together.</strong> Give a cart item a name, a price
             and a quantity. YAVR checks each field and infers the result of the subtotal function.
             <a href="playground.html#receipt">Try the receipt</a> or
-            <a href="platforms.html#install">install the Linux x86-64 CLI</a>.
+            <a href="downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz">download Alpha 9 for Linux x86-64</a>.
           </p>
           <pre><code>record Item { name: Text, price: Int, count: Int }
 tea = Item(name: "Tea", price: 25, count: 2)
@@ -343,7 +480,7 @@ node --test</pre
           </p>
           <h2 id="roadmap">What comes next</h2>
           <p>
-            Maps are next. General file access and package management are open design questions. Read the
+            Phase 3 continues with JSON, file access and packages. Read the
             <a href="roadmap.html">project roadmap</a> or
             <a href="https://github.com/yawarazad/yavr/issues/new">suggest a use case</a>.
           </p>
@@ -374,6 +511,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

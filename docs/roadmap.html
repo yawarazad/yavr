@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -147,7 +147,7 @@
             when it’s done.
           </p>
           <div class="milestone">
-            <div class="kicker">Alpha 9 · 19 December 2026</div>
+            <div class="kicker">Alpha 15 · 23 December 2026</div>
             <h3>Where can I run YAVR today?</h3>
             <p>
               Use the <a href="playground.html">browser editor</a> or the
@@ -155,7 +155,7 @@
               executables and a subset of functions to Linux libraries or WebAssembly. Other desktop and
               mobile platforms are planned.
             </p>
-            <p><a href="playground.html#receipt">Try records →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
+            <p><a href="playground.html#readings">Find the first bad reading →</a> · <a href="lab.html">Play Signal or split a bill →</a></p>
           </div>
           <h2 id="phase0">0 · Language foundations</h2>
           <p class="phase complete">Complete through Alpha 6</p>
@@ -191,17 +191,46 @@
             memory. Host code supplies the controls in the <a href="lab.html">two demos</a>.
           </p>
           <h2 id="phase3">3 · Everyday programs</h2>
-          <p class="phase">In progress · Records verified</p>
+          <p class="phase">In progress · Records, maps, native memory management, decimals, floats, generic functions and error propagation verified</p>
           <p>
-            <strong>Available in Alpha 9</strong> · Use <a href="docs.html#records">typed records</a> in
-            scripts and native programs. The <a href="playground.html#receipt">receipt</a> prints the
-            same three lines in Chromium, the Linux CLI and its native executable. The
-            <a href="https://github.com/yawarazad/yavr/blob/main/records.test.mjs">record tests</a>
-            check field errors, imports, inference, equality and two million native updates.
+            <strong>New in Alpha 15</strong> · Use <a href="match.html#propagation">a trailing question mark</a>
+            to pass an error back to the caller. The <a href="verification.html#propagation">readings checks</a>
+            verify that the first invalid line reaches the caller with its number and original text.
           </p>
           <p>
-            <strong>Next</strong> · Maps with text keys and checked lookups. More number types, generics,
-            packages, files, JSON, concurrency, networking and memory management remain open.
+            Use a <a href="docs.html#generics">generic function</a>
+            to get the first item from a list of integers, text or records.
+            The <a href="verification.html#generics">checks</a> cover empty lists and incorrect arguments.
+          </p>
+          <p>
+            Use <a href="docs.html#floats">floating point</a>
+            for measurements. The <a href="verification.html#floats">400-panel check</a>
+            compares diagonals in the browser, CLI and native programs.
+          </p>
+          <p>
+            Use <a href="docs.html#decimals">decimals</a>
+            to calculate a service charge and split a bill. The
+            <a href="playground.html#prices">price example</a> checks how positive and
+            negative half cents round.
+          </p>
+          <p>
+            Use <a href="docs.html#maps">maps</a>
+            and <a href="docs.html#records">typed records</a> in scripts and native programs.
+            The <a href="playground.html#frequency">word counter</a> and
+            <a href="playground.html#receipt">receipt</a> produce the same output in Chromium,
+            the Linux CLI and native executables. The
+            <a href="https://github.com/yawarazad/yavr/blob/main/maps.test.mjs">map tests</a>
+            check Unicode keys, missing values, update order, type errors and earlier copies.
+          </p>
+          <p>
+            Native programs reclaim unused storage automatically. The
+            <a href="verification.html#memory">million-update check</a> keeps an old snapshot
+            while replacing eight values.
+          </p>
+          <p>
+            <strong>Next</strong> · Read and write JSON. Report where malformed input fails
+            with a typed <code>Result</code>. External ownership, resource cleanup, packages,
+            files, concurrency and networking remain open.
             This phase ends when a small HTTP service and client handle malformed data and sustained
             load, with memory measured after warm-up and an offline build from locked dependencies.
           </p>
@@ -229,7 +258,7 @@
           <h2 id="spec">Specification and progress</h2>
           <p>
             The
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 9 specification</a> defines
+            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md">Alpha 15 specification</a> defines
             current behaviour. The
             <a href="https://github.com/yawarazad/yavr/blob/main/ROADMAP.md">phase checklist</a> tracks
             remaining work and acceptance tests. Follow <a href="releases.html">shipped changes</a> or read
@@ -262,6 +291,6 @@
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

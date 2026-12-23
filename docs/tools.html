@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -217,10 +217,34 @@ greetings.yavr
           </p>
           <a href="playground.html?mode=inspect-json#welcome">View and copy the complete JSON →</a>
           <p>
-            In Alpha 9, each file also has a <code>records</code> array. Each record includes a name,
+            Since Alpha 9, each file also has a <code>records</code> array. Each record includes a name,
             visibility, position and ordered <code>fields</code>. Read each field’s <code>name</code>,
             <code>type</code>, <code>line</code> and <code>column</code>. Treat the array as empty on
             older versions that omit it. <a href="playground.html?mode=inspect-json#receipt">Inspect a receipt →</a>
+          </p>
+          <p>
+            Alpha 10 reports map types in the same signature and field strings. For example,
+            <a href="playground.html?mode=inspect-json#frequency">inspect the word counter</a> to see
+            <code>Map&lt;Text,Int&gt;</code> as the result of <code>frequencies</code>.
+          </p>
+          <p>
+            In Alpha 12, <a href="playground.html?mode=inspect-json#prices">inspect the service charge</a>.
+            The <code>share</code> function takes a <code>Decimal</code> price and an <code>Int</code>
+            guest count and returns a <code>Decimal</code>. The inspection schema stays at version 1.
+          </p>
+          <p>
+            In Alpha 14, <a href="playground.html?mode=inspect-json#first">inspect the generic lookup</a>.
+            The declaration of <code>first</code> has <code>"typeParameters": ["T"]</code>, a
+            <code>List&lt;T&gt;</code> parameter and an <code>Option&lt;T&gt;</code> result.
+            You get one declaration even when callers use different types. Ordinary functions
+            omit <code>typeParameters</code>.
+          </p>
+          <p>
+            In Alpha 15, <a href="playground.html?mode=inspect-json#readings">inspect the readings parser</a>.
+            The result of <code>total</code> is <code>Result&lt;Int,InvalidLine&gt;</code>.
+            The result of <code>report</code> is <code>Result&lt;Text,InvalidLine&gt;</code>.
+            The shared error type lets <code>report</code> pass an error through with
+            <a href="match.html#propagation"><code>?</code></a>.
           </p>
           <h2 id="check">Check a proposed edit</h2>
           <p>
@@ -376,7 +400,7 @@ fn pages(items) = items / 10 + 1</textarea
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
-    <script type="module" src="review.mjs?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
+    <script type="module" src="review.mjs?v=alpha15"></script>
   </body>
 </html>

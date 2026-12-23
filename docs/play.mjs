@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha9";
-import { textFunctions } from "./standard.mjs?v=alpha9";
-import { examples } from "./examples.mjs?v=alpha9";
+import { execute, prepare } from "./yavr.mjs?v=alpha15";
+import { builtins } from "./standard.mjs?v=alpha15";
+import { examples } from "./examples.mjs?v=alpha15";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -20,7 +20,7 @@ const keywords = new Set(
   ),
 );
 const parts =
-  /(\/\/[^\n]*|#[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+)/g;
+  /(\/\/[^\n]*|#[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+(?:\.[0-9]+)?(?:(?:[eE][+-]?[0-9]+)?f\b)?|\?)/g;
 function paint() {
   const value = editor.value,
     frag = document.createDocumentFragment();
@@ -31,7 +31,7 @@ function paint() {
         ? "comment"
         : part[0] === '"' || part[0] === "'"
           ? "string"
-          : keywords.has(part)
+          : keywords.has(part) || part === "?"
             ? "keyword"
             : /^[A-Z]/.test(part)
               ? "type"
@@ -41,6 +41,7 @@ function paint() {
                       "print",
                       "main",
                       "get",
+                      "set",
                       "range",
                       "sum",
                       "len",
@@ -49,7 +50,7 @@ function paint() {
                       "arg",
                       "args",
                       "lines",
-                    ].includes(part) || textFunctions.has(part)
+                    ].includes(part) || builtins.has(part)
                   ? "function"
                   : "";
     if (!cls) {
@@ -242,7 +243,7 @@ if (lab)
     delete modules[entry];
     const source = files.get(entry);
     try {
-      const { emitWasm } = await import("./wasm.mjs?v=alpha9");
+      const { emitWasm } = await import("./wasm.mjs?v=alpha15");
       const bytes = emitWasm({ source, file: entry, modules });
       if (!WebAssembly.validate(bytes))
         throw Error("This browser could not validate the module.");
@@ -272,7 +273,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha9")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha15")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);

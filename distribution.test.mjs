@@ -35,6 +35,39 @@ test("download page links the current CLI version, checksum and examples", () =>
     assert.ok(readFileSync(file, "utf8").includes(version), file);
 });
 
+test("memory measurements match both archived CLIs, workload and published range", () => {
+  const report = JSON.parse(readFileSync("bench/memory/alpha11.json"));
+  const digest = (path) =>
+    createHash("sha256").update(readFileSync(path)).digest("hex");
+  assert.equal(report.source_sha256, digest("bench/memory/main.yavr"));
+  const samples = [];
+  for (const version of ["alpha.10", "alpha.11"]) {
+    assert.equal(
+      report.builds[version].archive_sha256,
+      digest(`docs/downloads/yavr-0.1.0-${version}-linux-x86_64.tar.xz`),
+    );
+    const runs = report.runs.filter(
+      (r) => r.version === version && r.updates === 1000000,
+    );
+    assert.equal(runs.length, 3);
+    for (const run of runs) {
+      if (version === "alpha.10") {
+        assert.equal(run.status, 3);
+        assert.match(run.stderr, /Allocation limit exceeded/);
+      } else {
+        assert.equal(run.status, 0);
+        assert.equal(run.stdout, "8 Some([entry, 0]) Some([entry, 999999])");
+        const warm = run.samples_ms_kib.filter(([ms]) => ms >= 250);
+        assert.ok(warm.length);
+        samples.push(...warm.map(([, kib]) => kib));
+      }
+    }
+  }
+  const page = readFileSync("docs/verification.html", "utf8");
+  for (const amount of [Math.min(...samples), Math.max(...samples)])
+    assert.ok(page.includes(amount.toLocaleString("en-US")));
+});
+
 test("Linux release archive passes standalone checks and emits the same bytes as the source compiler", (t) => {
   if (process.platform !== "linux" || process.arch !== "x64")
     return t.skip("Linux x86-64 package");
@@ -69,6 +102,12 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "README.txt": "toolchain/README.txt",
     "repeat.yavr": "examples/commands/repeat.yavr",
     "receipt.yavr": "examples/receipt.yavr",
+    "frequency.yavr": "examples/frequency.yavr",
+    "prices.yavr": "examples/prices.yavr",
+    "measure.yavr": "examples/measure.yavr",
+    "first.yavr": "examples/first.yavr",
+    "readings.yavr": "examples/readings.yavr",
+    "memory.yavr": "bench/memory/main.yavr",
     "hello.yavr": "examples/hello.yavr",
     "signal.yavr": "examples/portable/signal.yavr",
     "split.yavr": "examples/portable/split.yavr",
@@ -113,7 +152,9 @@ test("both CLI timing datasets reproduce the reported statistics and match the d
       const versions = task === "cross" ? ["alpha.8"] : ["alpha.7", "alpha.8"];
       assert.deepEqual(Object.keys(job.samples_ns), versions);
       const row = page.split('data-task="' + task + '"')[1].split("</tr>")[0];
-      const shown = [...row.matchAll(/<b>([\d.]+)<\/b>\s*<small>p95 ([\d.]+)<\/small>/g)];
+      const shown = [
+        ...row.matchAll(/<b>([\d.]+)<\/b>\s*<small>p95 ([\d.]+)<\/small>/g),
+      ];
       assert.equal(shown.length, versions.length);
       for (const [index, release] of versions.entries()) {
         const sorted = job.samples_ns[release].toSorted((a, b) => a - b);

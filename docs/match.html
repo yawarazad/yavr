@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -138,7 +138,7 @@
         <aside>
           <div class="kicker">On this page</div>
           <a href="#enum">Themes</a><a href="#missing">Missing cases</a><a href="#option">Safe list access</a
-          ><a href="#result">Errors with Result</a><a href="#run">Run the example</a>
+          ><a href="#result">Errors with Result</a><a href="#propagation">Propagating errors</a><a href="#run">Run the compass</a>
           <hr />
           <a href="docs.html">Getting started</a><a href="text.html">Text and loops</a
           ><a href="projects.html">Projects and input</a><a href="tools.html">AI tools</a
@@ -223,7 +223,45 @@ fn direction(degrees: Int) -&gt; Result&lt;Direction, Text&gt;:
             tells YAVR the types of both cases. The complete example includes a second function that turns
             either answer into text.
           </p>
-          <h2 id="run">Run the example</h2>
+          <h2 id="propagation">Return the first error with ?</h2>
+          <p>
+            Suppose each line contains one integer. If a reading is invalid, the caller needs
+            the line number and original text. In the <a href="playground.html#readings">readings example</a>,
+            <code>reading(row, line)</code> returns either an integer in <code>Ok</code> or
+            an <code>InvalidLine</code> record in <code>Err</code>.
+          </p>
+          <pre><code>fn total(rows: List&lt;Text&gt;) -&gt; Result&lt;Int, InvalidLine&gt;:
+    sum = 0
+    line = 0
+    for row in rows:
+        line += 1
+        sum += reading(row, line)?
+    return Ok(sum)
+
+fn report(rows: List&lt;Text&gt;) -&gt; Result&lt;Text, InvalidLine&gt;:
+    return Ok("Total " + str(total(rows)?))</code></pre>
+          <p>
+            On success, <code>?</code> supplies the integer for the addition. On failure,
+            <code>total</code> returns the error immediately. The second <code>?</code> passes
+            it through <code>report</code> without formatting a total. The success type changes
+            from <code>Int</code> to <code>Text</code>. Both functions use the same error type.
+          </p>
+          <pre><code>print report(["10", "12", "20"])
+print report(["10", "skip", "bad"])</code></pre>
+          <p>The second call stops at line 2. It never tries to parse <code>bad</code>.</p>
+          <pre>Ok(Total 42)
+Err(InvalidLine(number: 2, text: skip))</pre>
+          <p>
+            <a href="playground.html#readings">Try your own input →</a> Open <strong>Program input</strong>,
+            type <code>stdin</code> in <strong>Arguments</strong> and enter one reading per line
+            in <strong>Standard input</strong>. Run again after correcting the first bad line.
+          </p>
+          <p>
+            Only a function that returns <code>Result</code> can use <code>?</code>.
+            Use <code>match</code> to recover locally, change the error type or handle
+            <code>Option</code>. Runtime faults such as division by zero still stop the program.
+          </p>
+          <h2 id="run">Run the compass</h2>
           <pre>
 node yavr examples/compass.yavr
 node yavr test examples/compass.yavr
@@ -258,6 +296,6 @@ node yavr call examples/compass.yavr describe 45</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

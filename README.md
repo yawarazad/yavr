@@ -7,18 +7,63 @@ YAVR is an open-source, general-purpose programming language for people and AI c
 
 Our goal is **write it once, check it everywhere**. Keep the rules of your app, game or service in one language and carry its tests to every platform.
 
-**Alpha 9 adds records.** Give related values a name and type, then use them in lists, functions and tests. The checker catches misspelled fields and wrong values before the program runs. [Print a receipt in the browser](https://yawarazad.github.io/yavr/playground.html#receipt) or build the same program for Linux.
+**Alpha 15 adds `?` for recoverable errors.** Double an integer or return the input that failed to parse.
 
 ```yavr
-record Item { name: Text, price: Int, count: Int }
+fn number(text: Text) -> Result<Int, Text>:
+    match parse_int(text) {
+        Some(n) => { return Ok(n) },
+        None => { return Err(text) }
+    }
 
-fn subtotal(item) = item.price * item.count
-
-tea = Item(name: "Tea", price: 25, count: 2)
-print tea.name, subtotal(tea)
+fn double(text: Text) -> Result<Int, Text> = Ok(number(text)? * 2)
+print double("21"), double("bad")
 ```
 
-This prints `Tea 50`. YAVR infers `subtotal(item: Item) -> Int` from the call and the field types. [Learn about records](https://yawarazad.github.io/yavr/docs.html#records) · [Inspect the example as JSON](https://yawarazad.github.io/yavr/playground.html?mode=inspect-json#receipt)
+This prints `Ok(42) Err(bad)`. On success, `number(text)?` supplies the integer. On failure, `double` returns the original error before multiplying. [Try it on a list of readings](https://yawarazad.github.io/yavr/playground.html#readings) · [Read the rules](SPEC.md#51-propagating-errors)
+
+Use a generic function to get the first item from any list.
+
+```yavr
+fn first<T>(items: List<T>) -> Option<T> = items.get(0)
+
+print first([42, 7])
+print first(["tea", "coffee"])
+let empty: Option<Int> = first([])
+print empty
+```
+
+This prints `Some(42)`, `Some(tea)` and `None`. YAVR infers `T` separately at each call. For the empty list, the result annotation supplies the missing type. [Try it with a list of books](https://yawarazad.github.io/yavr/playground.html#first) · [Read the rules](SPEC.md#35-generic-functions)
+
+Use a `Float` to calculate the diagonal of a panel, then choose how many digits to show.
+
+```yavr
+fn diagonal(width, height) = sqrt(width * width + height * height)
+print "Diagonal", format_float(diagonal(1.2f, 8e-1f), 3), "m"
+```
+
+This prints `Diagonal 1.442 m`. The `f` suffix selects binary64 arithmetic. [Try the measurement](https://yawarazad.github.io/yavr/playground.html#measure) · [Read the floating-point rules](SPEC.md#34-floating-point)
+
+For prices, use fixed-point decimals. A 10% service charge on 10.05 comes to exactly 1.005. Round it to cents before splitting the bill.
+
+```yavr
+bill = 10.05
+fee = round(bill * 0.10, 2)
+print "Service", format_decimal(fee, 2)
+print "Each", format_decimal((bill + fee) / decimal(2), 2)
+```
+
+This prints `Service 1.01` and `Each 5.53`. YAVR stores six fractional digits and rounds ties away from zero. [Run the example](https://yawarazad.github.io/yavr/playground.html#prices) · [Read the arithmetic rules](SPEC.md#33-decimals)
+
+Here’s how an update works. Save the new map under a different name to keep both prices.
+
+```yavr
+prices = {"tea": 25, "café": 30}
+updated = prices.set("tea", 28)
+print prices.get("tea"), updated.get("tea"), updated.get("toast")
+```
+
+This prints `Some(25) Some(28) None`. YAVR infers `Map<Text,Int>`. The original price stays at 25 and the missing key returns `None`. [Learn about maps](https://yawarazad.github.io/yavr/docs.html#maps) · [Inspect the word counter](https://yawarazad.github.io/yavr/playground.html?mode=inspect-json#frequency)
 
 ## See it working
 
@@ -45,20 +90,40 @@ print "Hello, world!"
 
 ### Install on Linux x86-64
 
-[Download 0.1.0-alpha.9](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+[Download 0.1.0-alpha.15](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.9-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.15-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.9-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.9-linux-x86_64
+tar -xf yavr-0.1.0-alpha.15-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.15-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
+./yavr readings.yavr
+./yavr test readings.yavr
+printf '10\nskip\n20\n' | ./yavr readings.yavr stdin
+./yavr first.yavr
+./yavr test first.yavr
+./yavr measure.yavr
+./yavr test measure.yavr
+./yavr prices.yavr
+./yavr test prices.yavr
+./yavr frequency.yavr
+./yavr test frequency.yavr
 ./yavr receipt.yavr
 ./yavr test receipt.yavr
 ./yavr test signal.yavr
 ./yavr build split.yavr --target wasm
 ```
+
+With a C compiler installed, run the native memory example from the extracted folder.
+
+```sh
+./yavr build memory.yavr -o memory
+./memory 1000000
+```
+
+Expect `8 Some([entry, 0]) Some([entry, 999999])`. Rebuild older native programs with Alpha 11 or later to use the collector. In three Alpha 11 runs, resident memory samples after warm-up stayed between 2,472 and 2,480 KiB. [See the workload and measurements](bench/README.md#native-memory-check).
 
 The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0. No separate Node.js or Python installation is needed. This build needs glibc 2.38+ and libstdc++ with GLIBCXX_3.4.29+. Native compilation and cross-target checks require GCC or Clang as `cc` or via `CC`. See the [source build](https://yawarazad.github.io/yavr/platforms.html#source) for a locally linked executable.
 
@@ -89,6 +154,11 @@ In the extracted directory, create a two-file program. Build a native executable
 | Build or learn | Start here |
 | --- | --- |
 | Structured data | [Records and fields](https://yawarazad.github.io/yavr/docs.html#records) · [Receipt source](examples/receipt.yavr) |
+| Decimal arithmetic | [Rounding and formatting](https://yawarazad.github.io/yavr/docs.html#decimals) · [Service charge](examples/prices.yavr) |
+| Floating point | [Measurements and precision](https://yawarazad.github.io/yavr/docs.html#floats) · [Panel diagonal](examples/measure.yavr) |
+| Recoverable errors | [Propagating errors](https://yawarazad.github.io/yavr/match.html#propagation) · [Line readings](examples/readings.yavr) |
+| Generic functions | [Type parameters](https://yawarazad.github.io/yavr/docs.html#generics) · [First item](examples/first.yavr) |
+| Keyed data | [Maps and lookups](https://yawarazad.github.io/yavr/docs.html#maps) · [Word counter](examples/frequency.yavr) |
 | A quick script | [Lists, functions and loops](https://yawarazad.github.io/yavr/docs.html) · [Text processing](https://yawarazad.github.io/yavr/text.html) |
 | A command-line tool | [Typed inputs, generated help and JSON Schema](https://yawarazad.github.io/yavr/platforms.html#inputs) |
 | A multi-file project | [Public functions, imports and tests](https://yawarazad.github.io/yavr/projects.html) |
@@ -109,16 +179,16 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 
 ## Status and next steps
 
-**Phase 3 is underway.** Records work in the browser interpreter, the standalone Linux CLI and native programs. Maps are next. WebAssembly and Linux library exports remain scalar. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
+**Phase 3 is underway.** Error propagation, generic functions, records, maps, decimals and floats work in the browser interpreter, the standalone Linux CLI and native programs. WebAssembly and Linux library exports take integers and return integers or booleans. See the [phase checklist](ROADMAP.md) and [verification results](https://yawarazad.github.io/yavr/verification.html).
 
 | Area | What works today | Next milestone |
 | --- | --- | --- |
-| Language | Inferred types, records, functions, modules, lists, matching, loops and tests | Maps, more numeric types and packages |
+| Language | Inferred types, decimals, floats, records, maps, generic functions, modules, lists, matching, error propagation, loops and tests | JSON parsing and serialization |
 | Toolchain | Standalone Linux x86-64 CLI, browser playground and source launcher | Broader installation coverage and editor support |
 | Web and native | Shared scalar functions, generated C/C++ headers and test replay | Safe text and collection exchange |
 | Apps and games | Working examples with host-provided controls | Graphics, audio, networking, native UI and mobile builds |
 
-Use trusted code. Native programs retain temporary allocations until exit with a 64 MiB cap. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
+Use trusted code. [Native memory management](SPEC.md#101-native-memory) reclaims unused storage automatically. Live data can still exhaust system memory. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
 
 In the [Alpha 9 record check](bench/README.md#record-layout-check), GCC 14.2.0 generated identical Linux executables for a loop written with a two-integer record and the same loop written with two integer variables. The result covers this example and build configuration.
 

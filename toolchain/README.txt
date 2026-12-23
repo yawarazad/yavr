@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.9   ·   Linux x86-64
+YAVR 0.1.0-alpha.15   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
 
 This experimental build uses glibc 2.38 or newer and libstdc++ with
@@ -6,6 +6,23 @@ GLIBCXX_3.4.29 or newer. Use trusted code. Run from the extracted directory.
 
   ./yavr doctor
   ./yavr hello.yavr
+  ./yavr readings.yavr
+  ./yavr test readings.yavr
+  ./yavr inspect readings.yavr --json
+  printf '10\nbad\n20\n' | ./yavr readings.yavr stdin
+  ./yavr first.yavr
+  ./yavr test first.yavr
+  ./yavr inspect first.yavr --json
+  ./yavr measure.yavr
+  ./yavr test measure.yavr
+  ./yavr inspect measure.yavr --json
+  ./yavr prices.yavr
+  ./yavr test prices.yavr
+  ./yavr inspect prices.yavr --json
+  ./yavr frequency.yavr
+  ./yavr frequency.yavr "tea tea coffee"
+  ./yavr test frequency.yavr
+  ./yavr inspect frequency.yavr --json
   ./yavr receipt.yavr
   ./yavr test receipt.yavr
   ./yavr inspect receipt.yavr --json
@@ -22,14 +39,47 @@ The verification command builds a tiny program and checks both targets.
   ./yavr test signal.yavr --targets native,wasm --json
   ./yavr build split.yavr --target header -o split.h
 
+  ./yavr build readings.yavr -o readings
+  ./readings
+  ./yavr build first.yavr -o first
+  ./first
+  ./yavr build measure.yavr -o measure
+  ./measure
+  ./yavr build prices.yavr -o prices
+  ./prices
   ./yavr build receipt.yavr -o receipt
   ./receipt
+  ./yavr build frequency.yavr -o frequency
+  ./frequency
+  ./yavr build memory.yavr -o memory
+  ./memory 1000000
   ./yavr build hello.yavr -o hello
   ./hello
   ./yavr build split.yavr --target lib -o split.so
 
+The readings example prints Ok(Total 42) and the first invalid line.
+Use ? on a Result to extract the Ok value or return the Err unchanged.
+The caller must return a Result with the same error type.
+
+The first example uses one generic function for lists of integers, text
+and records. An empty list with an expected Option<Int> result gives None.
+The inspector shows the declaration and its type parameter T.
+
+The panel example prints Diagonal 1.442 m. Use 1.2f for a binary64 Float
+and 1.2 for a Decimal. Float calculations use round to nearest with even
+ties. Division by zero, overflow and negative square roots stop execution.
+
+The price example prints Service 1.01 and Each 5.53. Decimal stores six
+fractional digits. Multiplication, division and round resolve ties away
+from zero. Native decimal code requires a compiler with __int128 support.
+
+The native memory example keeps eight keys and an earlier snapshot. Its
+million updates should print 8 Some([entry, 0]) Some([entry, 999999]).
+Native executables reclaim unreachable temporary storage. Keeping more
+data can still exhaust system memory. The interpreter retains its step limit.
+
 The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0.
-It runs without separate Node.js or Python installations. Records work in
+It runs without separate Node.js or Python installations. Records, maps, floats and decimals work in
 scripts and native programs. WebAssembly and shared library exports take
 integer arguments and return Int or Bool. See the guide at
 https://yawarazad.github.io/yavr/verification.html for limits and examples.

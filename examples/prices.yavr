@@ -1,0 +1,14 @@
+# Split a bill after rounding a 10% service charge to cents.
+fn service(price) = round(price * 0.10, 2)
+fn share(price, guests) = (price + service(price)) / decimal(guests)
+
+bill = 10.05
+print "Service", format_decimal(service(bill), 2)
+print "Each", format_decimal(share(bill, 2), 2)
+
+test "half cents round away from zero":
+    assert service(10.05) == 1.01
+    assert service(-10.05) == -1.01
+
+test "two guests":
+    assert share(10.05, 2) == 5.53

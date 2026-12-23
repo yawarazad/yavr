@@ -1,0 +1,12 @@
+# Find the diagonal of a rectangular panel, in metres.
+fn diagonal(width, height) = sqrt(width * width + height * height)
+
+width = 1.2f
+height = 8e-1f
+print "Diagonal", format_float(diagonal(width, height), 3), "m"
+
+test "three by four":
+    assert diagonal(3f, 4f) == 5f
+
+test "round the measurement for display":
+    assert format_float(diagonal(1.2f, 0.8f), 3) == "1.442"

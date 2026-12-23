@@ -1,7 +1,8 @@
-import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha9";
+import { execute, compare, prepare } from "./docs/yavr.mjs?v=alpha15";
 import { crossTest } from "./cross.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
-import { emitWasm } from "./docs/wasm.mjs?v=alpha9";
+import { emitWasm } from "./docs/wasm.mjs?v=alpha15";
+const version = "0.1.0-alpha.15";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -31,7 +32,7 @@ export function main(argv, host) {
   )
     argv.splice(1, 0, "main.yavr");
   const [mode, file, ...rest] = argv;
-  const usage = `YAVR 0.1.0-alpha.9
+  const usage = `YAVR ${version}
   yavr FILE.yavr [arguments...]
   yavr new DIRECTORY
   yavr run FILE [--json] [-- arguments...]
@@ -45,7 +46,7 @@ export function main(argv, host) {
 
 Omit FILE for main.yavr in run, test, check, inspect or build.`;
   if (!mode || mode === "--help") return ok(usage + "\n");
-  if (mode === "--version") return ok("0.1.0-alpha.9\n");
+  if (mode === "--version") return ok(version + "\n");
   if (
     mode === "doctor" &&
     file === "--verify" &&
@@ -67,7 +68,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       );
       if (check.code) return check;
       const report = {
-        version: "0.1.0-alpha.9",
+        version,
         platform: host.platform,
         compiler: host.cc,
         found: true,
@@ -95,7 +96,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
   }
   if (mode === "doctor" && !file) {
     const report = {
-      version: "0.1.0-alpha.9",
+      version,
       platform: host.platform,
       compiler: host.cc,
       wasmEngine: host.wasmEngine,

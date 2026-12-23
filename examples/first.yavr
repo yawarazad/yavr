@@ -1,0 +1,19 @@
+# One function works for integers, text and records.
+record Book { title: Text }
+
+fn first<T>(items: List<T>) -> Option<T> = items.get(0)
+
+print first([42, 7])
+print first(["tea", "coffee"])
+print first([Book(title: "Dune")])
+let empty: Option<Int> = first([])
+print empty
+
+test "keep the first value":
+    assert first([42, 7]) == Some(42)
+    assert first(["tea", "coffee"]) == Some("tea")
+    assert first([Book(title: "Dune")]) == Some(Book(title: "Dune"))
+
+test "empty list":
+    let result: Option<Text> = first([])
+    assert result == None

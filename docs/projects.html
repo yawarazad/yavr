@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha9" />
+    <link rel="stylesheet" href="style.css?v=alpha15" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -241,10 +241,24 @@ print &quot;Total&quot;, total</code></pre>
           <p>
             This prints <code>Total 42</code>. <code>int</code> reads a signed decimal integer. The
             interpreter reports <code>R003</code> for invalid text and <code>R001</code> for a number outside
-            the signed 64-bit range. Use <code>str</code> to convert an integer or boolean to text. To pass a
+            the signed 64-bit range. Use <code>str</code> to convert an integer, decimal, float or boolean to text. To pass a
             literal flag such as <code>--json</code>, put <code>--</code> before it.
           </p>
           <a href="playground.html#numbers">Try adding numbers →</a>
+          <p>
+            To accept a price, read the argument as text. Use <code>parse_decimal</code>
+            to handle invalid input before calculating with it.
+          </p>
+          <pre><code>input price
+match parse_decimal(price) {
+    Some(amount) =&gt; { print format_decimal(amount, 2) },
+    None =&gt; { print "Invalid price" }
+}</code></pre>
+          <p>
+            Save this as <code>amount.yavr</code>. Running <code>yavr amount.yavr 1.005</code>
+            prints <code>1.01</code>. Try <code>yavr amount.yavr hello</code> to see the error message.
+            <a href="docs.html#decimals">Read the rounding rules →</a>
+          </p>
           <h2 id="input">Read piped text</h2>
           <p>
             <code>lines()</code> reads standard input through the end of the stream. The program below numbers
@@ -313,6 +327,6 @@ for line in lines():
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha9"></script>
+    <script src="ui.js?v=alpha15"></script>
   </body>
 </html>

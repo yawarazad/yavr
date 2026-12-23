@@ -30,6 +30,27 @@ export const examples = {
       'fn greet(name):\n    print "Hello, " + name + "!"\n\ngreet("Ada")\ngreet("Sam")',
     mode: "run",
   },
+  readings: {
+    source: "# Sum a reading per line. Keep the original text on failure.\nrecord InvalidLine { number: Int, text: Text }\n\nfn reading(text: Text, line: Int) -> Result<Int, InvalidLine>:\n    match parse_int(text) {\n        Some(value) => { return Ok(value) },\n        None => { return Err(InvalidLine(number: line, text: text)) }\n    }\n\nfn total(rows: List<Text>) -> Result<Int, InvalidLine>:\n    sum = 0\n    line = 0\n    for row in rows:\n        line += 1\n        sum += reading(row, line)?\n    return Ok(sum)\n\nfn report(rows: List<Text>) -> Result<Text, InvalidLine>:\n    return Ok(\"Total \" + str(total(rows)?))\n\nif arg(0) == \"stdin\":\n    print report(lines())\nelse:\n    print report([\"10\", \"12\", \"20\"])\n    print report([\"10\", \"skip\", \"bad\"])\n\ntest \"valid readings\":\n    assert report([\"10\", \"12\", \"20\"]) == Ok(\"Total 42\")\n    assert report([]) == Ok(\"Total 0\")\n\ntest \"first bad line\":\n    assert report([\"10\", \"skip\", \"bad\"]) == Err(InvalidLine(number: 2, text: \"skip\"))",
+    args: [],
+    mode: "run",
+  },
+  first: {
+    source: "# One function works for integers, text and records.\nrecord Book { title: Text }\n\nfn first<T>(items: List<T>) -> Option<T> = items.get(0)\n\nprint first([42, 7])\nprint first([\"tea\", \"coffee\"])\nprint first([Book(title: \"Dune\")])\nlet empty: Option<Int> = first([])\nprint empty\n\ntest \"keep the first value\":\n    assert first([42, 7]) == Some(42)\n    assert first([\"tea\", \"coffee\"]) == Some(\"tea\")\n    assert first([Book(title: \"Dune\")]) == Some(Book(title: \"Dune\"))\n\ntest \"empty list\":\n    let result: Option<Text> = first([])\n    assert result == None",
+    mode: "run",
+  },
+  measure: {
+    source: "# Find the diagonal of a rectangular panel, in metres.\nfn diagonal(width, height) = sqrt(width * width + height * height)\n\nwidth = 1.2f\nheight = 8e-1f\nprint \"Diagonal\", format_float(diagonal(width, height), 3), \"m\"\n\ntest \"three by four\":\n    assert diagonal(3f, 4f) == 5f\n\ntest \"round the measurement for display\":\n    assert format_float(diagonal(1.2f, 0.8f), 3) == \"1.442\"",
+    mode: "run",
+  },
+  prices: {
+    source: "# Split a bill after rounding a 10% service charge to cents.\nfn service(price) = round(price * 0.10, 2)\nfn share(price, guests) = (price + service(price)) / decimal(guests)\n\nbill = 10.05\nprint \"Service\", format_decimal(service(bill), 2)\nprint \"Each\", format_decimal(share(bill, 2), 2)\n\ntest \"half cents round away from zero\":\n    assert service(10.05) == 1.01\n    assert service(-10.05) == -1.01\n\ntest \"two guests\":\n    assert share(10.05, 2) == 5.53",
+    mode: "run",
+  },
+  frequency: {
+    source: "fn frequencies(text):\n    var counts: Map<Text, Int> = {}\n    for word in words(text):\n        match counts.get(word) {\n            Some(n) => { counts = counts.set(word, n + 1) },\n            None => { counts = counts.set(word, 1) }\n        }\n    return counts\n\ntotals = frequencies(arg(0, \"tea café tea चाय café tea\"))\nfor key in totals:\n    match totals.get(key) {\n        Some(n) => { print key, n },\n        None => { continue }\n    }\n\ntest \"count repeated words\":\n    assert frequencies(\"tea café tea\") == {\"tea\": 2, \"café\": 1}\n    assert frequencies(\"\").get(\"tea\") == None",
+    mode: "run",
+  },
   receipt: {
     source: "record Item {\n    name: Text,\n    price: Int,\n    count: Int\n}\n\nfn subtotal(item) = item.price * item.count\n\ncart = [\n    Item(name: \"Tea\", price: 25, count: 2),\n    Item(name: \"Toast\", price: 30, count: 1)\n]\n\ntotal = 0\nfor item in cart:\n    print item.name, subtotal(item)\n    total += subtotal(item)\nprint \"Total\", total\n\ntest \"two teas\":\n    order = Item(name: \"Tea\",\n                 price: 25, count: 2)\n    assert subtotal(order) == 50",
     mode: "run",

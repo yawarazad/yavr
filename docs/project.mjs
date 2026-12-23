@@ -102,7 +102,8 @@ export function link(project, parse) {
     const resolve = (name, kind) =>
       symbols.get(name)?.kind === kind ? symbols.get(name).key : name;
     const type = (t) =>
-      t?.replace(/[A-Za-z_]\w*/g, (s) => {
+      t?.replace(/[A-Za-z_]\w*/g, (s, offset) => {
+        if (s === "Map" && t[offset + s.length] === "<") return s;
         const symbol = symbols.get(s);
         return symbol?.kind === "enum" || symbol?.kind === "record"
           ? symbol.key
@@ -147,7 +148,21 @@ export function link(project, parse) {
       }
       if (n.tag) n.tag = tag(n.tag);
       if (n.list) n.list.forEach(walk);
-      for (const k of ["a", "b", "get", "index", "base"]) if (n[k]) walk(n[k]);
+      for (const { key, item } of n.entries ?? []) {
+        walk(key);
+        walk(item);
+      }
+      for (const k of [
+        "a",
+        "b",
+        "get",
+        "set",
+        "index",
+        "item",
+        "base",
+        "propagate",
+      ])
+        if (n[k]) walk(n[k]);
     }
     function body(statements) {
       for (const s of statements) {
@@ -161,6 +176,15 @@ export function link(project, parse) {
       }
     }
     for (const [name, fn] of unit.functions) {
+      for (const parameter of fn.typeParameters ?? []) {
+        const symbol = symbols.get(parameter);
+        if (symbol && symbol.kind !== "fn")
+          unit.fail(
+            "Type parameter " + parameter + " conflicts with a type in scope",
+            fn.loc,
+            "E101",
+          );
+      }
       fn.params.forEach((p) => (p.type = type(p.type)));
       fn.result = type(fn.result);
       body(fn.body);
@@ -212,6 +236,7 @@ export function describeProject(units) {
     })),
     functions: [...unit.functions].map(([name, fn]) => ({
       name,
+      ...(fn.typeParameters ? { typeParameters: fn.typeParameters } : {}),
       ...position(fn.loc),
       public: unit.exports.has(name),
       script: Boolean(fn.script),
@@ -299,6 +324,9 @@ export function formatProject(info) {
               (f.public ? "pub " : "") +
               "fn " +
               f.name +
+              (f.typeParameters
+                ? "<" + f.typeParameters.join(", ") + ">"
+                : "") +
               "(" +
               args +
               ") -> " +
