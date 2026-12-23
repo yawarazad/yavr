@@ -168,7 +168,7 @@ def main():
         nonlocal failures
         good = wanted(got) if callable(wanted) else got == wanted
         failures += not good
-        print(("PASS " if good else "FAIL ") + name + ("" if good else f"\n  got    {got!r}\n  wanted {wanted!r}"),
+        print(("PASS " if good else "FAIL ") + name + ("" if good else f"\n  got    {got!r:.900}\n  wanted {wanted!r:.300}"),
               flush=True)
 
     def program(name, source, encoding="utf-8"):

@@ -1983,7 +1983,10 @@ int main(int argc,char **argv) {
   emit("return 0; }");
   return [
     // Sockets and processes need declarations that strict C11 leaves out.
-    ...(usesHttp || usesFiles ? ["#define _POSIX_C_SOURCE 200809L"] : []),
+    // On macOS the first definition alone would hide some of them.
+    ...(usesHttp || usesFiles
+      ? ["#define _POSIX_C_SOURCE 200809L\n#define _DARWIN_C_SOURCE"]
+      : []),
     prelude,
     arithmetic,
     ...(usesDecimals ? [decimalRuntime] : []),
