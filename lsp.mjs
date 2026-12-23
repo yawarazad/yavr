@@ -1,10 +1,11 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha21";
-import { format } from "./docs/format.mjs?v=alpha21";
-import { variants } from "./docs/check.mjs?v=alpha21";
-import { parameters, showType } from "./docs/types.mjs?v=alpha21";
-import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha21";
-import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha21";
+import { prepare } from "./docs/yavr.mjs?v=alpha22";
+import { format } from "./docs/format.mjs?v=alpha22";
+import { variants } from "./docs/check.mjs?v=alpha22";
+import { parameters, showType } from "./docs/types.mjs?v=alpha22";
+import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha22";
+import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha22";
 import { packageReader } from "./packages.mjs";
+import { messages } from "./wire.mjs";
 // A language server on standard input and output. It uses the same parser and
 // checker as every other command, and never runs the program.
 const keywords =
@@ -116,15 +117,8 @@ export function languageServer(host, version) {
     checked = new Map(),
     reported = new Map();
   let stopping = false;
-  function send(message) {
-    const body = JSON.stringify({ jsonrpc: "2.0", ...message });
-    let size = 0;
-    for (const c of body) {
-      const code = c.codePointAt(0);
-      size += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
-    }
-    host.write(`Content-Length: ${size}\r\n\r\n${body}`);
-  }
+  const wire = messages(host);
+  const send = (message) => wire.send({ jsonrpc: "2.0", ...message });
   // A file inside a package belongs to the project around it.
   function place(uri) {
     const path = toPath(uri);
@@ -584,21 +578,9 @@ export function languageServer(host, version) {
     for (const other of open.keys()) if (other !== uri) check(other);
   }
   for (;;) {
-    let size;
-    for (;;) {
-      const header = host.readLine();
-      if (header === undefined) return 1;
-      const line = header.replace(/\r$/, "");
-      if (line === "") break;
-      size = /^content-length:\s*(\d+)$/i.exec(line)?.[1] ?? size;
-    }
-    if (size === undefined) return 1;
-    const body = host.readExact(Number(size));
-    if (body === null) return 1;
-    let message;
-    try {
-      message = JSON.parse(body);
-    } catch {
+    const message = wire.read();
+    if (message === undefined) return 1;
+    if (message === null) {
       send({ id: null, error: { code: -32700, message: "Invalid JSON" } });
       continue;
     }

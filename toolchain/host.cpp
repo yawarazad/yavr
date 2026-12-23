@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <io.h>
 #else
+#include <poll.h>
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -317,7 +318,8 @@ static int runNative(const string &code,const std::vector<string> &args) {
 #endif
 }
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
-              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact };
+              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact,
+              WriteBytes, ReadBytes, Secret, Pending };
 #include "http.h"
 static bool validText(const string &s);
 [[maybe_unused]] static int files_text(const unsigned char *s,size_t size) {
@@ -553,6 +555,18 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             out.flush();
             return JS_UNDEFINED;
         }
+        // Whether reading would answer at once. The end of input counts too.
+        if (action==Pending) {
+            if (std::cin.rdbuf()->in_avail()>0) return JS_TRUE;
+#ifdef _WIN32
+            DWORD ready=0;
+            const bool open=PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE),nullptr,0,nullptr,&ready,nullptr);
+            return JS_NewBool(ctx,!open || ready>0);
+#else
+            pollfd input{0,POLLIN,0};
+            return JS_NewBool(ctx,poll(&input,1,0)>0);
+#endif
+        }
         if (action==ReadLine) {
             string line;
             if (!std::getline(std::cin,line)) return JS_UNDEFINED;
@@ -595,7 +609,65 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             if (std::cin.bad()) throw runtime_error("Cannot read stdin");
             return js(ctx,data);
         }
+        // Read a private file of this person. The first time, fill it with 32
+        // random bytes.
+        if (action==Secret) {
+#ifdef _WIN32
+            auto dir=setting(L"APPDATA");
+            if (dir.empty()) throw runtime_error("Set APPDATA to keep a signing key.");
+#else
+            const char *config=getenv("XDG_CONFIG_HOME"),*home=getenv("HOME");
+            if (!(config && *config) && !(home && *home)) throw runtime_error("Set HOME to keep a signing key.");
+            fs::path dir=config && *config?fs::path(config):fs::path(home)/".config";
+#endif
+            dir/="yavr";
+            const auto file=dir/fs::u8path(arg(0));
+            const bool made=!fs::exists(file);
+            if (made) {
+                fs::create_directories(dir);
+                std::random_device random;
+                string text;
+                for (int i=0;i<8;i++) {
+                    char part[9];
+                    snprintf(part,sizeof(part),"%08x",unsigned(random()));
+                    text+=part;
+                }
+                text+='\n';
+#ifdef _WIN32
+                writeNew(file,text);
+#else
+                const int fd=open(file.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+                if (fd<0) throw runtime_error("Cannot create "+file.string());
+                const bool good=write(fd,text.data(),text.size())==ssize_t(text.size());
+                if (close(fd) || !good) throw runtime_error("Cannot write "+file.string());
+#endif
+            }
+            std::ifstream in(file,std::ios::binary);
+            string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+            JSValue out=JS_NewObject(ctx);
+            JS_SetPropertyStr(ctx,out,"text",in && validText(text)?js(ctx,text):JS_NULL);
+            JS_SetPropertyStr(ctx,out,"path",js(ctx,file.u8string()));
+            JS_SetPropertyStr(ctx,out,"made",JS_NewBool(ctx,made));
+            return out;
+        }
         const auto path=fs::u8path(arg(0));
+        if (action==ReadBytes) {
+            if (!fs::exists(path)) return JS_UNDEFINED;
+            std::ifstream file(path,std::ios::binary);
+            string data((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
+            if (!file) throw runtime_error("Cannot read "+path.u8string());
+            return JS_NewArrayBufferCopy(ctx,(const uint8_t*)data.data(),data.size());
+        }
+        if (action==WriteBytes) {
+            size_t size=0;
+            uint8_t *data=JS_GetArrayBuffer(ctx,&size,args[1]);
+            if (!data) return JS_EXCEPTION;
+            std::ofstream file(path,std::ios::binary|std::ios::trunc);
+            file.write(reinterpret_cast<char*>(data),std::streamsize(size));
+            file.close();
+            if (!file) throw runtime_error("Cannot write "+path.u8string());
+            return JS_UNDEFINED;
+        }
         if (action==Bytes) {
             size_t size=0;
             uint8_t *data=JS_GetArrayBuffer(ctx,&size,args[1]);
@@ -743,6 +815,9 @@ static int start(int argc, wchar_t **argv) {
 static int start(int argc,char **argv) {
     const bool windows=false;
 #endif
+    // A debugged program looks for new messages between statements, so none may
+    // wait unseen in a buffer.
+    if (argc==2 && fs::path(argv[1])=="dap") std::setvbuf(stdin,nullptr,_IONBF,0);
     const size_t usable=stackSize-stackSize/8;
     JSRuntime *rt=JS_NewRuntime();
     if (!rt) return 2;
@@ -762,12 +837,16 @@ static int start(int argc,char **argv) {
     fn("create",2,Create);
     fn("compile",3,Compile);
     fn("readExact",1,ReadExact);
+    fn("pending",0,Pending);
     fn("runNative",2,RunNative);
 #ifdef __linux__
     fn("targets",4,Targets);
     JS_SetPropertyStr(ctx,api,"wasmEngine",js(ctx,"wasm3 " M3_VERSION));
 #endif
     fn("bytes",2,Bytes);
+    fn("writeBytes",2,WriteBytes);
+    fn("readBytes",1,ReadBytes);
+    fn("secret",1,Secret);
     fn("finish",2,Finish);
     fn("encode",1,Encode);
     fn("readLine",0,ReadLine);

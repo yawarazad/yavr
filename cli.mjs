@@ -1,13 +1,15 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha21";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha22";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
+import { androidApp, isAndroidApp } from "./app-android.mjs";
 import { desktopSource } from "./app-desktop.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha21";
+import { format } from "./docs/format.mjs?v=alpha22";
 import { languageServer } from "./lsp.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha21";
-const version = "0.1.0-alpha.21";
+import { debugAdapter } from "./dap.mjs";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha22";
+const version = "0.1.0-alpha.22";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -51,12 +53,12 @@ export function main(argv, host) {
   yavr call FILE FUNCTION INTEGER [--json]
   yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
   yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
-  yavr build [FILE] --target app|desktop|wasm|lib|header [-o OUTPUT]
+  yavr build [FILE] --target app|android|desktop|wasm|lib|header [-o OUTPUT]
   yavr add FOLDER|GIT_ADDRESS [VERSION]
   yavr install
   yavr remove PACKAGE
   yavr format FILE... [--check]
-  yavr lsp
+  yavr lsp|dap
   yavr doctor [--verify] [--json]
 
 Omit FILE for main.yavr in run, test, check, inspect or build.`;
@@ -87,6 +89,8 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       host.discard();
     }
   }
+  if (mode === "dap" && argv.length === 1 && separator < 0)
+    return { code: debugAdapter(host, project), text: "" };
   if (mode === "lsp" && argv.length === 1 && separator < 0)
     return { code: languageServer(host, version), text: "" };
   if (mode === "format" && file && separator < 0) {
@@ -328,9 +332,15 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         }
         const target = options.get("--target") ?? "native";
         if (
-          !["native", "app", "desktop", "wasm", "lib", "header"].includes(
-            target,
-          ) ||
+          ![
+            "native",
+            "app",
+            "android",
+            "desktop",
+            "wasm",
+            "lib",
+            "header",
+          ].includes(target) ||
           (target !== "native" && options.has("--entry"))
         )
           invalid();
@@ -351,13 +361,15 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
             ? ".h"
             : target === "app"
               ? ".html"
-              : target === "wasm"
-                ? ".wasm"
-                : target === "lib"
-                  ? ".so"
-                  : host.windows
-                    ? ".exe"
-                    : "";
+              : target === "android"
+                ? ".apk"
+                : target === "wasm"
+                  ? ".wasm"
+                  : target === "lib"
+                    ? ".so"
+                    : host.windows
+                      ? ".exe"
+                      : "";
         let dest =
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
@@ -369,6 +381,8 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           !basename(dest).includes(".")
         )
           dest += ".exe";
+        // A phone opens only files whose names end in .apk.
+        if (target === "android" && !/\.apk$/i.test(dest)) dest += ".apk";
         program = warned(prepare(source));
         if (
           program.usesC &&
@@ -381,7 +395,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         const code =
           target === "header"
             ? emitHeader(source)
-            : target === "app"
+            : ["app", "android"].includes(target)
               ? appPage(source)
               : target === "desktop"
                 ? desktopSource(appPage(source), basename(dest))
@@ -392,9 +406,27 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
                       options.get("--entry") ?? "main",
                       target === "lib",
                     );
+        let news = "";
         try {
           if (target === "header") host.create(dest, code);
-          else if (target === "app") {
+          else if (target === "android") {
+            // Replace an app built earlier, and nothing else.
+            const before = host.readBytes(dest);
+            if (before && !isAndroidApp(new Uint8Array(before)))
+              throw Error(`${dest} already exists and is not a YAVR app`);
+            const { text, path, made } = host.secret("android-key.txt");
+            if (!/^[0-9a-f]{64}\s*$/.test(text ?? ""))
+              throw Error(`The signing key in ${path} is damaged`);
+            const key = Uint8Array.from(text.trim().match(/../g), (x) =>
+              parseInt(x, 16),
+            );
+            const name = basename(dest).replace(/\.apk$/i, "");
+            const { data } = androidApp(code, name, key);
+            if (before) host.writeBytes(dest, data.buffer);
+            else host.bytes(dest, data.buffer);
+            if (made)
+              news = `Made your signing key ${path}\nKeep a copy of it. Without it, phones refuse new versions of your apps.\n`;
+          } else if (target === "app") {
             // Replace an app built earlier, and nothing else.
             const before = host.readText(dest);
             if (before === undefined) host.create(dest, code);
@@ -407,7 +439,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         } catch (e) {
           throw Object.assign(Error(e.message), { code: "E201" });
         }
-        output = "Built " + dest + "\n";
+        output = "Built " + dest + "\n" + news;
       } else if (mode === "call" && rest.length === 2)
         output =
           String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";

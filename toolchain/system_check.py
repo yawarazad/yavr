@@ -22,6 +22,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "é 🌱 a&b"
@@ -156,7 +157,8 @@ def main():
     if len(command) == 1:
         command = [str(Path(shutil.which(command[0]) or command[0]).resolve())]
     root = Path(tempfile.mkdtemp(prefix="yavr-check-"))
-    environment = {**os.environ, "XDG_CACHE_HOME": str(root / "cache"), "TZ": "UTC"}
+    environment = {**os.environ, "XDG_CACHE_HOME": str(root / "cache"), "XDG_CONFIG_HOME": str(root / "config"),
+                   "APPDATA": str(root / "config"), "TZ": "UTC"}
     failures = 0
 
     def call(args, cwd=root, data="", before=None, seconds=100):
@@ -240,6 +242,13 @@ def main():
         check("tests", call(["test", str(ROOT / "examples/apps/bounce.yavr")]), lambda r: r[0] == 0 and r[1].count("PASS") > 4)
         check("an app page", call(["build", str(ROOT / "examples/apps/bounce.yavr"), "--target", "app", "-o", "b.html"]),
               (0, "Built b.html\n", ""))
+        for made in (True, False):
+            check("an Android app" + ("" if made else " again with the same key"),
+                  call(["build", str(ROOT / "examples/apps/bounce.yavr"), "--target", "android", "-o", "b.apk"]),
+                  lambda r: r[0] == 0 and r[1].startswith("Built b.apk\n") and ("Made your signing key" in r[1]) == made)
+        with zipfile.ZipFile(root / "b.apk") as package:
+            check("the Android app holds the page", (package.testzip(), package.read("assets/app.html")),
+                  (None, (root / "b.html").read_bytes()))
         check("the same page as the website", (root / "b.html").read_bytes() ==
               (ROOT / "docs/apps/bounce.html").read_bytes().replace(b"\r\n", b"\n"), True)
         if len(ways) > 1:
@@ -277,6 +286,41 @@ def main():
         check("editor service", reply, lambda r: "renameProvider" in r and "\r\r" not in r)
         check("mistakes and other files in an editor", reply, lambda r: "E107" not in r
               and "Unknown name missing" in r and '"uri":"file:///' in r)
+        # A program that never ends must still hear the debugger.
+        program("editor/busy.yavr", "var n = 0\nwhile true:\n    n = (n + 1) % 10\n")
+        busy = str(root / "editor/busy.yavr")
+        if command[0].endswith("wine"):
+            busy = "Z:" + busy.replace("/", "\\")
+        with subprocess.Popen([*command, "dap"], cwd=root, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as session:
+            timer = threading.Timer(60, session.kill)
+            timer.start()
+
+            def ask(name, **given):
+                body = json.dumps({"seq": 1, "type": "request", "command": name, "arguments": given}).encode()
+                session.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+                session.stdin.flush()
+
+            def until(wanted):
+                while head := session.stdout.readline():
+                    session.stdout.readline()
+                    message = json.loads(session.stdout.read(int(head.split()[1])))
+                    if wanted in (message.get("event"), message.get("command")):
+                        return message
+                return {}
+            ask("launch", program=busy)
+            ask("configurationDone")
+            until("configurationDone")
+            time.sleep(1)
+            ask("pause")
+            check("the debugger pauses a busy program", until("stopped").get("body", {}).get("reason"), "pause")
+            ask("stackTrace")
+            frame = (until("stackTrace").get("body", {}).get("stackFrames") or [{}])[0]
+            check("the debugger names the file", frame.get("source", {}).get("path", "").lower(), busy.lower())
+            ask("continue")
+            ask("disconnect")
+            check("the debugger ends a busy program", session.wait(), 0)
+            timer.cancel()
 
     # The groups do not depend on each other.
     with ThreadPoolExecutor() as pool:

@@ -13,7 +13,7 @@
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
-| 5 · Mobile and distribution | Started · The command runs on Windows, macOS and Linux | Install, run, update and debug real builds on all supported target families. |
+| 5 · Mobile and distribution | Started · Windows, macOS, Linux and Android apps | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
 
 ## How we choose what to build
@@ -126,7 +126,9 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 - [ ] Test apps with screen readers and in Firefox and Safari. Offer desktop windows on Windows and macOS.
 - [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
 - [ ] Sign the Windows and macOS downloads, and add Linux and Windows on ARM.
-- [ ] Add Android and iOS projects, touch, permission handling, native APIs and application lifecycle support.
+- [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
+- [ ] Try them on real phones and with TalkBack. Write the format that Google Play needs.
+- [ ] Add iOS apps, permission handling and native APIs.
 - [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Publish a support matrix by OS, architecture and tool version.
 
 Acceptance requires recorded runs on each claimed configuration. Keep experimental targets explicitly labelled until their checks pass.
@@ -139,13 +141,13 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Throughout development
 
-- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). [Renaming](rename.test.mjs) proves that every other name keeps its meaning. Add debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
+- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). [Renaming](rename.test.mjs) proves that every other name keeps its meaning. A [debugger](debug.test.mjs) works since Alpha 22. Measure first-run success, repair attempts and time to a correct program for people and models separately.
 - **Performance** · The goal is the speed of C. [Longer programs](docs/benchmarks.html#heavy) take 1 to 3 times as long as C, and about 7 times for one text task. Each new kind of value gets a C comparison before release. Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
 - **Simplicity** · Try the smallest readable example first. Every new feature needs a motivating program, a defined failure case and a test. Keep platform details in libraries where possible.
 
 ## Current checkpoint and next steps
 
-**Alpha 21 · 23 December 2026** · The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 22 · 23 December 2026** · Apps install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

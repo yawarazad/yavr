@@ -1,6 +1,6 @@
-import { textOperation } from "./standard.mjs?v=alpha21";
-import { decimalOperation } from "./decimal.mjs?v=alpha21";
-import { floatOperation } from "./float.mjs?v=alpha21";
+import { textOperation } from "./standard.mjs?v=alpha22";
+import { decimalOperation } from "./decimal.mjs?v=alpha22";
+import { floatOperation } from "./float.mjs?v=alpha22";
 
 // Compact, validated tokens are the representation. Keep every number digit,
 // escape and member in order. Decode a scalar only on an explicit projection.

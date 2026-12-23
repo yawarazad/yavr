@@ -38,6 +38,8 @@ For a versioned Linux x86-64 distribution, review the version and runtime requir
 
 **Windows and macOS** · `python3 toolchain/build.py --target windows-x86_64 --zig PATH` builds the command for another system on Linux with [Zig](https://ziglang.org/) 0.17.1. The other targets are `macos-aarch64` and `macos-x86_64`. Package each one with `python3 toolchain/package.py --target NAME`. On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
 
+**Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`.
+
 ## Reproducing the Alpha 20 checks
 
 1. Run `node --test`. Repeat `app.test.mjs` and `rename.test.mjs` with `YAVR_CLI=.build/yavr`.

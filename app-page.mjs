@@ -1,4 +1,4 @@
-import { prepareApp } from "./docs/app.mjs?v=alpha21";
+import { prepareApp } from "./docs/app.mjs?v=alpha22";
 import { runtime } from "./app-runtime.mjs";
 // Write an app as one HTML file. It holds the program and everything needed
 // to run it, and its policy lets it load or send nothing.

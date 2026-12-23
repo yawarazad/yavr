@@ -20,13 +20,13 @@
       property="og:description"
       content="Get YAVR Alpha 16 for Linux. Read and write JSON, summarize measurements in your browser and explore earlier releases."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha21" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha22" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha21" />
+    <link rel="stylesheet" href="style.css?v=alpha22" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -166,6 +166,35 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha22">0.1.0-alpha.22</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>Put your apps on an Android phone.</strong> One command turns the same file into an installable app.
+            It takes about a second on Windows, macOS or Linux and needs no Android Studio, Java or account.
+          </p>
+          <pre>./yavr test bounce.yavr
+./yavr build bounce.yavr --target android</pre>
+          <ul>
+            <li>Copy <code>bounce.apk</code> to a phone with Android 10 or later and open it.
+              <a href="docs.html#android">See how it works</a>.</li>
+            <li>Apps have their own icon, follow the light or dark theme and keep their data when you leave, turn the
+              phone or install a new version.</li>
+            <li>They ask for no permissions and cannot use the network.</li>
+            <li>YAVR makes a signing key the first time. Keep a private copy, because phones refuse updates without
+              it.</li>
+            <li>We checked them on an emulator with Android 17. Real phones, TalkBack and Google Play are still to
+              do.</li>
+          </ul>
+          <p>
+            <strong>Pause a program and look inside.</strong> The <a href="tools.html#debug">VS Code extension</a> now has
+            a debugger.
+          </p>
+          <ul>
+            <li>Set breakpoints, step through the code and open any list, map or record to see its parts.</li>
+            <li>A program that goes wrong pauses on that line, with the values that caused it.</li>
+            <li>Tests pause at a failed assertion.</li>
+            <li><code>yavr dap</code> offers the same to other editors with the Debug Adapter Protocol.</li>
+          </ul>
           <h2 id="alpha21">0.1.0-alpha.21</h2>
           <p class="date">23 December 2026</p>
           <p>
@@ -667,6 +696,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha21"></script>
+    <script src="ui.js?v=alpha22"></script>
   </body>
 </html>

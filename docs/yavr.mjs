@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha21";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha21";
+import { timeOperation } from "./time.mjs?v=alpha22";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha22";
 import {
   textFunctions,
   textOperation,
@@ -13,17 +13,17 @@ import {
   timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha21";
-import { Json, jsonOperation } from "./json.mjs?v=alpha21";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha21";
+} from "./standard.mjs?v=alpha22";
+import { Json, jsonOperation } from "./json.mjs?v=alpha22";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha22";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha21";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha21";
-import { validate } from "./check.mjs?v=alpha21";
-import { isFunction } from "./types.mjs?v=alpha21";
+} from "./decimal.mjs?v=alpha22";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha22";
+import { validate } from "./check.mjs?v=alpha22";
+import { isFunction } from "./types.mjs?v=alpha22";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -960,7 +960,8 @@ function prepareProgram(project) {
   } = link(project, parse);
   // Shared pages need a program that always stops. The command line passes
   // unlimited and leaves long loops, deep calls and large text to the user.
-  const { unlimited, write: sink } = options;
+  // A debugger learns about every call and statement before it runs.
+  const { unlimited, write: sink, debug } = options;
   const maxSteps = unlimited ? Infinity : 50000,
     maxText = unlimited ? Infinity : 50000,
     maxOutput = unlimited ? Infinity : 20000,
@@ -1166,7 +1167,7 @@ function prepareProgram(project) {
   // Only cross-target mode observes test calls. Ordinary runs allocate no trace.
   let trace;
   // Target checks compare against this interpreter, so they turn this off.
-  let accelerate = unlimited && options.accelerate;
+  let accelerate = unlimited && !debug ? options.accelerate : undefined;
   function write(text, loc) {
     if (output.length + text.length > maxOutput)
       fail("Output limit exceeded", loc, "R002");
@@ -1234,7 +1235,7 @@ function prepareProgram(project) {
       test: false,
       propagates: false,
     };
-    code.run = bodyOf(f.body, scope);
+    code.run = bodyOf(f.body, scope, code.name);
     code.propagates = scope.propagates;
     code.fast = accelerate?.(functions, code.name, maxDepth)?.run;
     code.blank = blanks(scope.slots.size - f.params.length);
@@ -1251,21 +1252,38 @@ function prepareProgram(project) {
   let returned;
   // Shorter loops finish before a WebAssembly module would be ready.
   const worthwhile = 500;
-  function bodyOf(body, scope) {
+  // Tell the debugger about each call while it runs.
+  function watched(run, title) {
+    return (e) => {
+      debug.enter({ title, e });
+      try {
+        return run(e);
+      } catch (problem) {
+        flush();
+        debug.fault(problem);
+        throw problem;
+      } finally {
+        debug.leave();
+      }
+    };
+  }
+  function bodyOf(body, scope, title = "fn") {
     if (
       unlimited &&
+      !debug &&
       body.length === 1 &&
       body[0].kind === "return" &&
       body[0].x
     )
       return expression(body[0].x, scope);
     const run = block(body, scope);
-    return (e) => {
+    const finish = (e) => {
       if (run(e) !== RETURN) return;
       const v = returned;
       returned = undefined;
       return v;
     };
+    return debug ? watched(finish, title) : finish;
   }
   // The arguments become the start of the new call's frame.
   function call(code, e, loc) {
@@ -1819,15 +1837,27 @@ function prepareProgram(project) {
     }
   }
   // A statement answers nothing, or how it leaves the block around it.
-  function block(body, scope) {
+  function block(body, scope, added = []) {
+    // The debugger shows the names that a statement can use.
+    const outer = debug && (scope.visible ?? new Set(scope.slots.keys()));
+    if (debug) scope.visible = new Set([...outer, ...added]);
     const [a, b, ...more] = body.map((s) => {
-      const run = statement(s, scope);
+      const notify = debug && notifier(s, scope);
+      const run = statement(s, scope, notify);
+      if (debug) {
+        if (["let", "var"].includes(s.kind)) scope.visible.add(s.name);
+        return (e) => {
+          notify();
+          return run(e);
+        };
+      }
       if (unlimited) return run;
       return (e) => {
         step(s.loc);
         return run(e);
       };
     });
+    if (debug) scope.visible = outer;
     if (!a) return () => undefined;
     if (!b) return a;
     if (!more.length) return (e) => a(e) ?? b(e);
@@ -1837,6 +1867,23 @@ function prepareProgram(project) {
         const signal = all[i](e);
         if (signal) return signal;
       }
+    };
+  }
+  function notifier({ loc }, scope) {
+    const names = [...scope.visible].map((name) => [name, slotOf(name, scope)]);
+    return () => {
+      flush();
+      debug.statement(loc, names);
+    };
+  }
+  // A debugger also stops where a loop decides whether to go round again.
+  function turn(s, scope, notify, added) {
+    const run = block(s.body, scope, added);
+    if (!debug) return run;
+    return (e) => {
+      const signal = run(e);
+      if (signal !== BREAK && signal !== RETURN) notify();
+      return signal;
     };
   }
   function condition(x, scope, loc) {
@@ -1866,12 +1913,12 @@ function prepareProgram(project) {
       return true;
     };
   }
-  function statement(s, scope) {
+  function statement(s, scope, notify) {
     const { loc } = s;
     switch (s.kind) {
       case "while": {
         const more = condition(s.x, scope, loc),
-          body = block(s.body, scope),
+          body = turn(s, scope, notify),
           fast = fastLoop(s, scope);
         return (e) => {
           let count = 0;
@@ -1894,7 +1941,7 @@ function prepareProgram(project) {
         const items = expression(s.range ? s.x.args[0] : s.x, scope),
           slot = slotOf(s.name, scope);
         scope.types.delete(s.name);
-        const body = block(s.body, scope);
+        const body = turn(s, scope, notify, [s.name]);
         const fast = s.range && fastLoop(s, scope);
         if (s.range)
           return (e) => {
@@ -1930,7 +1977,11 @@ function prepareProgram(project) {
             scope.types.delete(name);
             return slotOf(name, scope);
           });
-          return { tag: intern(arm.tag), slots, body: block(arm.body, scope) };
+          return {
+            tag: intern(arm.tag),
+            slots,
+            body: block(arm.body, scope, arm.bindings),
+          };
         });
         return (e) => {
           const v = x(e);
@@ -2069,7 +2120,8 @@ function prepareProgram(project) {
             console: false,
             test: true,
           };
-          const run = block(body, scope);
+          const inner = block(body, scope);
+          const run = debug ? watched(inner, title) : inner;
           guard(() => run(blanks(scope.slots.size)));
           results.push({ name: title, passed: true });
           output += "PASS " + title + "\n";
@@ -2135,6 +2187,7 @@ function prepareProgram(project) {
   }
   return {
     functions,
+    tests,
     enums,
     records,
     invoke,

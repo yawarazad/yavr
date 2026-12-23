@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.21 · 23 December 2026 · Experimental**
+**0.1.0-alpha.22 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -614,11 +614,19 @@ Callbacks, structures, byte buffers and functions with a variable number of argu
 
 Renaming changes every use of a name in the open file and in the `.yavr` files beside it. The result is checked before anything changes: the program must still pass, and every name in it must still refer to the same declaration. Otherwise the server refuses and says why. Files with mistakes that may use the name have to be fixed first. Built-in names, packages and the names of C functions keep their names. Renaming an `input` with a default also renames its option.
 
-[Renaming tests](rename.test.mjs) · [Editor tests](editor.test.mjs) · [VS Code extension](editors/vscode)
+`yavr dap` is a debugger for editors that support the Debug Adapter Protocol. It runs the program in the interpreter, so everything that `yavr FILE` can run can be debugged.
+
+- It pauses at breakpoints, on request, and where a fault or a failed assertion happens, while the values are still there. A breakpoint on a line without a statement moves to the next statement.
+- Stepping goes over a statement, into a call or out of one. A loop pauses at its first line again before each round. Functions that come with YAVR are not entered.
+- It shows the calls in progress and every variable in scope. Lists, maps, records and enum values open to show their parts. Watches accept a name followed by fields and positions, such as `order.items[0].price`, not other expressions.
+- `launch` takes `program`, `args`, `input`, `test` and `stopOnEntry`. The editor uses standard input, so the program reads the text in `input` instead. `test` runs the tests in the file.
+- Conditional breakpoints, changing a value, C libraries and built apps are not supported. The tests of an app can be debugged.
+
+[Debugger tests](debug.test.mjs) · [Renaming tests](rename.test.mjs) · [Editor tests](editor.test.mjs) · [VS Code extension](editors/vscode)
 
 ### 9.5 Apps and games
 
-`yavr build FILE --target app` writes one HTML file. It needs no compiler and no server, and it can be opened from disk. `yavr build FILE --target desktop` writes a Linux program that shows the same page in its own window. The entry file has these functions, where `State` is any type:
+`yavr build FILE --target app` writes one HTML file. It needs no compiler and no server, and it can be opened from disk. `yavr build FILE --target desktop` writes a Linux program that shows the same page in its own window, and `--target android` an app for phones. The entry file has these functions, where `State` is any type:
 
 | Function | Purpose |
 | --- | --- |
@@ -651,9 +659,17 @@ After an event the app calls `update`, then `view`, then `save`. Changes made by
 - An app contains the program's source, so do not put secrets in it. Its content policy blocks every network connection.
 - Functions in an app cannot read files, the time of day or the network, and lines after the declarations do not run.
 
+**Android** · `yavr build FILE --target android` writes a signed `.apk` file for Android 10 and later. It works on Windows, macOS and Linux and needs no compiler, Java or Android tools. The app shows the same page full screen, keeps its state when the phone turns, and saves inside its own private storage.
+
+- The app asks for no permissions, so it cannot use the network. Its data is not copied to a cloud backup. Uninstalling the app deletes it.
+- The name of the output file names the app. `bounce.apk` is installed as Bounce with the identity `yavr.app.bounce`. A new version replaces the old one and keeps its data if the name and the key are the same.
+- The first build makes a signing key in `~/.config/yavr/android-key.txt`, or `%APPDATA%\yavr\android-key.txt` on Windows. Keep a private copy. Anybody who has it can replace your apps, and without it nobody can update them.
+- The same program, name and key always give the same file. `E201` reports a damaged key or another file in the way.
+- To install it, copy the file to a phone, open it there and allow apps from that source. With Android's own tools, `adb install bounce.apk` does the same. Google Play needs another file format, which YAVR does not write yet.
+
 **Desktop windows** · Building needs GCC or Clang. Running needs GTK 3 and WebKitGTK 4.1, which many Linux desktops have. `./bounce --install` adds the app to the app menu for the current user and `./bounce --uninstall` removes it. The saved text is `~/.local/share/yavr-apps/bounce/saved.txt`. It is replaced completely or not at all, and uninstalling keeps it. Two apps with the same name share it.
 
-[Task list](examples/apps/tasks.yavr) · [Bounce](examples/apps/bounce.yavr) · [Lamps](examples/portable/lamps.yavr) · [Bill](examples/portable/bill.yavr) · [App tests](app.test.mjs) · [Browser and window check](toolchain/app_check.py)
+[Task list](examples/apps/tasks.yavr) · [Bounce](examples/apps/bounce.yavr) · [Lamps](examples/portable/lamps.yavr) · [Bill](examples/portable/bill.yavr) · [App tests](app.test.mjs) · [Android tests](android.test.mjs) · [Phone check](toolchain/android_check.py) · [Browser and window check](toolchain/app_check.py)
 
 ## 10. Diagnostics and limits
 

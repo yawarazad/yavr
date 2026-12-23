@@ -1,4 +1,4 @@
-import { parse } from "./yavr.mjs?v=alpha21";
+import { parse } from "./yavr.mjs?v=alpha22";
 // Lay out a program the standard way. Only spacing and blank lines change.
 // Line breaks and comments stay where the author put them.
 const token =

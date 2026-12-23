@@ -1,6 +1,7 @@
 // Connects VS Code to `yavr lsp`. It has no dependencies.
 const vscode = require("vscode");
 const { spawn } = require("node:child_process");
+const path = require("node:path");
 
 let client;
 function start() {
@@ -260,6 +261,22 @@ function start() {
     },
   };
 }
+const program = () => vscode.workspace.getConfiguration("yavr").get("path");
+// Start the open file with the debugger, or its tests.
+async function debug(more) {
+  const document = vscode.window.activeTextEditor?.document;
+  if (document?.languageId !== "yavr") return;
+  await vscode.debug.startDebugging(
+    vscode.workspace.getWorkspaceFolder(document.uri),
+    {
+      type: "yavr",
+      request: "launch",
+      name: "Debug YAVR",
+      program: document.fileName,
+      ...more,
+    },
+  );
+}
 exports.activate = (context) => {
   client = start();
   context.subscriptions.push(
@@ -268,18 +285,43 @@ exports.activate = (context) => {
       client.dispose();
       client = start();
     }),
+    vscode.debug.registerDebugAdapterDescriptorFactory("yavr", {
+      createDebugAdapterDescriptor(session) {
+        const cwd =
+          session.workspaceFolder?.uri.fsPath ??
+          path.dirname(session.configuration.program);
+        return new vscode.DebugAdapterExecutable(program(), ["dap"], { cwd });
+      },
+    }),
+    vscode.debug.registerDebugConfigurationProvider("yavr", {
+      resolveDebugConfiguration(folder, given) {
+        // F5 without a launch.json file starts the open file.
+        const document = vscode.window.activeTextEditor?.document;
+        if (!given.type && document?.languageId === "yavr")
+          return {
+            type: "yavr",
+            request: "launch",
+            name: "Debug YAVR",
+            program: document.fileName,
+          };
+        return given;
+      },
+    }),
+    vscode.commands.registerCommand("yavr.debug", () => debug({})),
+    vscode.commands.registerCommand("yavr.debugTests", () =>
+      debug({ name: "Debug YAVR tests", test: true }),
+    ),
     vscode.commands.registerCommand("yavr.run", async () => {
       const document = vscode.window.activeTextEditor?.document;
       if (document?.languageId !== "yavr") return;
       await document.save();
-      const program = vscode.workspace.getConfiguration("yavr").get("path");
       // Arguments go straight to the program, never through a shell.
       const task = new vscode.Task(
         { type: "process" },
         vscode.TaskScope.Workspace,
         "Run",
         "yavr",
-        new vscode.ProcessExecution(program, [document.fileName]),
+        new vscode.ProcessExecution(program(), [document.fileName]),
       );
       task.presentationOptions = { clear: true };
       vscode.tasks.executeTask(task);

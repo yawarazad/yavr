@@ -1,8 +1,8 @@
 {
   "name": "yavr",
   "displayName": "YAVR",
-  "description": "Errors as you type, formatting, completion and types for the YAVR language.",
-  "version": "0.1.21",
+  "description": "Errors as you type, debugging, formatting, completion and types for the YAVR language.",
+  "version": "0.1.22",
   "publisher": "yawarazad",
   "license": "Apache-2.0",
   "repository": {
@@ -14,11 +14,13 @@
   },
   "categories": [
     "Programming Languages",
+    "Debuggers",
     "Formatters"
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:yavr"
+    "onLanguage:yavr",
+    "onDebugResolve:yavr"
   ],
   "contributes": {
     "languages": [
@@ -45,13 +47,33 @@
         "command": "yavr.run",
         "title": "YAVR: Run This File",
         "icon": "$(play)"
+      },
+      {
+        "command": "yavr.debug",
+        "title": "YAVR: Debug This File",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "yavr.debugTests",
+        "title": "YAVR: Debug the Tests in This File"
       }
     ],
     "menus": {
       "editor/title/run": [
         {
           "command": "yavr.run",
-          "when": "resourceLangId == yavr"
+          "when": "resourceLangId == yavr",
+          "group": "1_run@1"
+        },
+        {
+          "command": "yavr.debug",
+          "when": "resourceLangId == yavr",
+          "group": "1_run@2"
+        },
+        {
+          "command": "yavr.debugTests",
+          "when": "resourceLangId == yavr",
+          "group": "1_run@3"
         }
       ]
     },
@@ -71,6 +93,77 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 4
       }
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "yavr"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "yavr",
+        "label": "YAVR",
+        "languages": [
+          "yavr"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The file to run.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments for the program.",
+                "default": []
+              },
+              "input": {
+                "type": "string",
+                "description": "Text that the program reads as its input.",
+                "default": ""
+              },
+              "test": {
+                "type": "boolean",
+                "description": "Run the tests in the file instead of the program.",
+                "default": false
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause before the first statement.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "yavr",
+            "request": "launch",
+            "name": "Debug YAVR",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "YAVR: Debug the open file",
+            "description": "Pause, step and look at values.",
+            "body": {
+              "type": "yavr",
+              "request": "launch",
+              "name": "Debug YAVR",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ]
   }
 }

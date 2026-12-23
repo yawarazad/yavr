@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha21" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha22" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha21" />
+    <link rel="stylesheet" href="style.css?v=alpha22" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -629,9 +629,16 @@ pub fn update(count: Int, event: Event) -&gt; Int:
     return count</code></pre>
           <p>
             Run <code>yavr build counter.yavr --target app</code> with the
-            <a href="platforms.html#install">Linux CLI</a> and open <code>counter.html</code>. The count is still there
+            <a href="platforms.html#install">YAVR command</a> and open <code>counter.html</code>. The count is still there
             tomorrow, because <code>save</code> keeps it in the browser. The page works offline and contains your source
             code, so don’t put secrets in it.
+          </p>
+          <p id="android">
+            <strong>On your Android phone</strong> · <code>yavr build counter.yavr --target android</code> writes
+            <code>counter.apk</code> on Windows, macOS or Linux, with no Android tools. Copy the file to a phone with
+            Android 10 or later, open it and allow the installation. The app needs no permissions and works offline. YAVR
+            signs it with a key that it makes the first time and tells you where it is. Keep a private copy, because
+            phones accept new versions only with the same key.
           </p>
           <p>
             On Linux, <code>yavr build counter.yavr --target desktop -o counter</code> makes a program with its own
@@ -925,6 +932,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha21"></script>
+    <script src="ui.js?v=alpha22"></script>
   </body>
 </html>

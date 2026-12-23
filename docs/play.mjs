@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha21";
-import { builtins } from "./standard.mjs?v=alpha21";
-import { examples } from "./examples.mjs?v=alpha21";
+import { execute, prepare } from "./yavr.mjs?v=alpha22";
+import { builtins } from "./standard.mjs?v=alpha22";
+import { examples } from "./examples.mjs?v=alpha22";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -266,7 +266,7 @@ if (lab)
     delete modules[entry];
     const source = files.get(entry);
     try {
-      const { emitWasm } = await import("./wasm.mjs?v=alpha21");
+      const { emitWasm } = await import("./wasm.mjs?v=alpha22");
       const bytes = emitWasm({ source, file: entry, modules });
       if (!WebAssembly.validate(bytes))
         throw Error("This browser could not validate the module.");
@@ -296,7 +296,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha21")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha22")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {
+  existsSync,
   readFileSync,
   readSync,
   writeFileSync,
@@ -22,12 +23,19 @@ import {
   unlinkSync,
 } from "node:fs";
 import { constants as osConstants, homedir, tmpdir } from "node:os";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { http, serveWorker } from "./toolchain/source-http.mjs";
 import { isUtf8 } from "node:buffer";
 import { writeSync } from "node:fs";
-import { Worker, isMainThread, parentPort } from "node:worker_threads";
+import {
+  MessageChannel,
+  Worker,
+  isMainThread,
+  parentPort,
+  receiveMessageOnPort,
+  workerData,
+} from "node:worker_threads";
 function waiting(action) {
   for (;;) {
     try {
@@ -39,8 +47,42 @@ function waiting(action) {
     }
   }
 }
-const readInput = (buffer) =>
-  waiting(() => readSync(0, buffer, 0, buffer.length, null));
+// The debugger needs to know whether a message is waiting. Node.js cannot ask
+// that of standard input, so the main thread passes the input on.
+const passed = workerData?.input;
+let held = Buffer.alloc(0),
+  closed = false;
+function pending() {
+  if (held.length || closed) return true;
+  const next = receiveMessageOnPort(passed.port);
+  if (!next) return false;
+  if (next.message) held = Buffer.from(next.message);
+  else closed = true;
+  return true;
+}
+function readInput(buffer) {
+  if (!passed)
+    return waiting(() => readSync(0, buffer, 0, buffer.length, null));
+  for (;;) {
+    const seen = Atomics.load(passed.count, 0);
+    if (pending()) break;
+    Atomics.wait(passed.count, 0, seen);
+  }
+  const size = held.copy(buffer);
+  held = held.subarray(size);
+  return size;
+}
+function passInput() {
+  const { port1, port2 } = new MessageChannel();
+  const count = new Int32Array(new SharedArrayBuffer(4));
+  const pass = (chunk) => {
+    port1.postMessage(chunk);
+    Atomics.add(count, 0, 1);
+    Atomics.notify(count, 0);
+  };
+  process.stdin.on("data", pass).on("end", () => pass(null));
+  return { port: port2, count };
+}
 function writeAll(fd, text) {
   let data = Buffer.from(text);
   while (data.length) {
@@ -98,10 +140,11 @@ const execute = () =>
       }
       return bytes.length ? Buffer.from(bytes).toString("utf8") : undefined;
     },
+    pending,
     readExact(size) {
       const data = Buffer.alloc(size);
-      for (let at = 0; at < size; ) {
-        const n = waiting(() => readSync(0, data, at, size - at, null));
+      for (let at = 0; at < size;) {
+        const n = readInput(data.subarray(at));
         if (!n) return null;
         at += n;
       }
@@ -333,6 +376,35 @@ const execute = () =>
     bytes(path, buffer) {
       writeFileSync(path, new Uint8Array(buffer), { flag: "wx" });
     },
+    writeBytes(path, buffer) {
+      writeFileSync(path, new Uint8Array(buffer));
+    },
+    readBytes(path) {
+      if (!existsSync(path)) return undefined;
+      return new Uint8Array(readFileSync(path)).buffer;
+    },
+    // Read a private file of this person. The first time, fill it with 32
+    // random bytes.
+    secret(name) {
+      const { XDG_CONFIG_HOME, APPDATA } = process.env;
+      const dir = join(
+        windows
+          ? APPDATA || homedir()
+          : XDG_CONFIG_HOME || join(homedir(), ".config"),
+        "yavr",
+      );
+      const path = join(dir, name);
+      let made = false;
+      if (!existsSync(path)) {
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        writeFileSync(path, randomBytes(32).toString("hex") + "\n", {
+          flag: "wx",
+          mode: 0o600,
+        });
+        made = true;
+      }
+      return { text: readFileSync(path, "utf8"), path, made };
+    },
     compile: compileC,
   });
 function finish(result) {
@@ -345,12 +417,16 @@ const [first = "", ...others] = process.argv.slice(2);
 const runs =
   (["run", "test"].includes(first) && !others.includes("--targets")) ||
   first.endsWith(".yavr") ||
-  first === "-";
+  first === "-" ||
+  first === "dap";
 if (!isMainThread) parentPort.postMessage(execute());
 else if (!runs) finish(execute());
 else {
+  const input = first === "dap" ? passInput() : undefined;
   const worker = new Worker(new URL(import.meta.url), {
     argv: process.argv.slice(2),
+    workerData: { input },
+    transferList: input ? [input.port] : [],
     resourceLimits: { stackSizeMb: 256, maxOldGenerationSizeMb: 4096 },
   });
   const stopServing = serveWorker(worker);
@@ -358,6 +434,7 @@ else {
     if (message.http) return;
     finish(message);
     stopServing();
+    if (input) process.stdin.destroy();
   });
   worker.on("error", (error) => {
     console.error(error);

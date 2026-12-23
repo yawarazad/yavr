@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app-android.mjs replaces the package and the label for each app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="yavr.app.placeholder" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
+  <application android:label="YAVR LABEL" android:icon="@mipmap/icon"
+      android:theme="@android:style/Theme.DeviceDefault.DayNight"
+      android:allowBackup="false" android:hasCode="true" android:extractNativeLibs="false">
+    <activity android:name="yavr.shell.Main" android:exported="true"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|fontScale|layoutDirection|locale|uiMode"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
