@@ -78,6 +78,7 @@ class Windows:
         self.app, self.user, self.types = app, ctypes.windll.user32, wintypes
         self.c = ctypes
         self.user.FindWindowW.restype = wintypes.HWND
+        self.user.GetForegroundWindow.restype = wintypes.HWND
         self.user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
         self.child = None
 
@@ -101,7 +102,19 @@ class Windows:
         self.user.keybd_event(code, 0, flags, 0)
         self.user.keybd_event(code, 0, flags | 2, 0)
 
+    def front(self):
+        """Something else, such as the Start menu, may cover the app or have the keyboard."""
+        window = self.types.HWND(self.window())
+        self.user.SetWindowPos(window, self.types.HWND(-1), 0, 0, 0, 0, 3)
+        self.user.SetForegroundWindow(window)
+        time.sleep(0.5)
+        if self.user.GetForegroundWindow() == self.window():
+            return True
+        self.key(27)
+        return False
+
     def type(self, text):
+        check("comes to the front", until(self.front, 40))
         area = self.types.RECT()
         self.user.GetWindowRect(self.types.HWND(self.window()), self.c.byref(area))
         # A click on empty space near the bottom gives the page the keyboard.
@@ -155,12 +168,18 @@ def main():
         check(again, done.returncode == 0, done.stdout + done.stderr)
     if not WINDOWS:
         done = subprocess.run(["codesign", "--verify", "--deep", "--strict", "-vvv", str(app)], capture_output=True, text=True)
-        check("macOS accepts its signature", done.returncode == 0, done.stderr)
-        build("macos", "-o", str(root / (NAME + ".zip")))
-        subprocess.run(["ditto", "-x", "-k", str(root / (NAME + ".zip")), str(root / "sent")], check=True)
-        same = subprocess.run(["diff", "-r", str(app), str(root / "sent" / app.name)], capture_output=True, text=True)
-        check("the zip file holds the same app", same.returncode == 0, same.stdout + same.stderr)
-        app = root / "sent" / app.name
+        if not check("macOS accepts its signature", done.returncode == 0, done.stderr):
+            for words in (["codesign", "-dvvv"], ["codesign", "--verify", "-vvv"], ["lipo", "-detailed_info"]):
+                target = app / "Contents/MacOS/app" if words[0] == "lipo" else app
+                done = subprocess.run([*words, str(target)], capture_output=True, text=True)
+                print(words, done.returncode, done.stdout, done.stderr)
+        done = build("macos", "-o", str(root / (NAME + ".zip")))
+        check("writes the zip file", done.returncode == 0, done.stdout + done.stderr)
+        done = subprocess.run(["ditto", "-x", "-k", str(root / (NAME + ".zip")), str(root / "sent")], capture_output=True, text=True)
+        if check("macOS opens the zip file", done.returncode == 0, done.stderr):
+            same = subprocess.run(["diff", "-r", str(app), str(root / "sent" / app.name)], capture_output=True, text=True)
+            check("it holds the same app", same.returncode == 0, same.stdout + same.stderr)
+            app = root / "sent" / app.name
     window = (Windows if WINDOWS else Mac)(app)
     try:
         for again, task in enumerate(("Buy tea", "Call Ada")):

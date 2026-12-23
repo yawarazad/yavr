@@ -91,7 +91,9 @@ export function crc32(data) {
 }
 // Files are stored as they are, each starting at a multiple of four. Programs
 // for macOS also need their permissions.
-export function zip(files, permissions) {
+// Android wants every file to start at a multiple of four. The filler for that
+// is not a valid field, and the tools of macOS refuse it.
+export function zip(files, { permissions, aligned = false } = {}) {
   const parts = [],
     list = [];
   let at = 0;
@@ -102,7 +104,7 @@ export function zip(files, permissions) {
       u32(crc32(data), data.length, data.length),
       u16(title.length),
     ];
-    const space = -(at + 30 + title.length) & 3;
+    const space = aligned ? -(at + 30 + title.length) & 3 : 0;
     const head = joined(
       u32(0x04034b50),
       ...about,

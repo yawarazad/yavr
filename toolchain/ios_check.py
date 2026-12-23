@@ -76,7 +76,8 @@ def main():
     (root / "counter.yavr").write_text(COUNTER)
     done = run(yavr, "build", "counter.yavr", "--target", "ios", "--id", ID, "--version", "2", cwd=root)
     check("writes the project", done.returncode == 0, done.stdout + done.stderr)
-    shutil.unpack_archive(root / "counter-ios.zip", root)
+    done = run("ditto", "-x", "-k", root / "counter-ios.zip", root)
+    check("macOS opens the zip file", done.returncode == 0, done.stderr)
     # Any iPhone that this Mac can simulate.
     phones = json.loads(simctl("list", "devices", "available", "-j").stdout)["devices"]
     phone = next(d["udid"] for system, list_ in sorted(phones.items(), reverse=True) if "iOS" in system

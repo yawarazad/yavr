@@ -72,7 +72,7 @@ test("the package holds the page and a signature over every byte", () => {
   assert.equal(id, "yavr.app.bounce");
   assert.deepEqual(androidApp(page, "bounce", key).data, data);
   assert.ok(isAndroidApp(data));
-  const { files, list, end } = unzip(apk);
+  const { files, list, end } = unzip(apk, { aligned: true });
   assert.equal(files.get("assets/app.html").toString(), page);
   assert.deepEqual(
     [...files.keys()].sort(),
@@ -134,7 +134,9 @@ test("different names never share an app, and any name works", () => {
   assert.equal(new Set(ids).size, names.length);
   for (const id of ids) assert.match(id, /^yavr\.app\.[a-z][a-z0-9_]*$/);
   for (const name of names) {
-    const { files } = unzip(Buffer.from(androidApp("x", name, key).data));
+    const { files } = unzip(Buffer.from(androidApp("x", name, key).data), {
+      aligned: true,
+    });
     assert.ok(files.get("AndroidManifest.xml").length > 1000);
   }
   assert.notEqual(letterPath("A"), letterPath("B"));
@@ -252,6 +254,7 @@ test("names and versions for Google Play are checked", () => {
     Buffer.from(
       androidApp(page, "a", key, { id: "com.example.a", version: 70000 }).data,
     ),
+    { aligned: true },
   );
   assert.ok(
     files.get("AndroidManifest.xml").includes(Buffer.from([0x70, 0x11, 1, 0])),

@@ -43,6 +43,11 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/system_check.py ${{ matrix.only }} --archive "docs/downloads/yavr-$version-${{ matrix.file }}"
+      # A new Windows covers the desktop with its privacy settings.
+      - name: Close the first-start page
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
       # Use an app in its own window. The Linux window needs a desktop session.
       - name: Check an app window
         if: runner.os != 'Linux'
@@ -54,7 +59,7 @@ jobs:
           python toolchain/window_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}" --pictures pictures
       # Build an iPhone project with Xcode and use the app on a simulated phone.
       - name: Check an iPhone app
-        if: matrix.os == 'macos-latest'
+        if: ${{ !cancelled() && matrix.os == 'macos-latest' }}
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/ios_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}" --pictures pictures

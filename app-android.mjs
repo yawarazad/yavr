@@ -152,7 +152,7 @@ export function androidApp(html, name, secret, given = {}) {
         : data,
     ]);
   }
-  return { data: signed(zip(files), secret), id };
+  return { data: signed(zip(files, { aligned: true }), secret), id };
 }
 export function isAndroidApp(data) {
   const start = data.subarray(0, 30 + page.length);

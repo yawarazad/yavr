@@ -127,7 +127,7 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 - [ ] Listen to apps with real screen readers, TalkBack included, and try Safari itself.
 - [ ] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. They are built. [One check](toolchain/window_check.py), which types, closes and reopens an app, still has to pass on real computers.
 - [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
-- [x] Add downloads for Linux and Windows on ARM. The Linux one passes every check on an emulated processor.
+- [x] Add downloads for Linux and Windows on ARM. Both pass their checks on real machines, except native programs on Windows ARM, which are not checked yet.
 - [ ] Sign the Windows and macOS downloads. This needs paid certificates.
 - [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
 - [x] Write the [format that Google Play needs](SPEC.md#95-apps-and-games). Google's bundletool accepts it, and the app it makes runs on an emulator.

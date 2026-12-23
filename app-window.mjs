@@ -283,8 +283,9 @@ export function macApp(html, name) {
   let at = align;
   for (const [cpu, model, data] of kinds) {
     const room = Math.ceil(data.length / align) * align;
-    const last = programs.length === kinds.length - 1;
     parts.push(big(cpu, model, at, data.length, 14));
+    // macOS refuses a file that goes on after the last program.
+    const last = cpu === kinds.at(-1)[0];
     programs.push(data, new Uint8Array(last ? 0 : room - data.length));
     at += room;
   }
@@ -307,7 +308,10 @@ export const isMacInfo = (text) => text.includes(macMark);
 export function macZip(files, folder) {
   const packed = zip(
     files.map(([file, data]) => [`${folder}/${file}`, data]),
-    (file) => (file.endsWith("/" + macProgram) ? 0o100755 : 0o100644),
+    {
+      permissions: (file) =>
+        file.endsWith("/" + macProgram) ? 0o100755 : 0o100644,
+    },
   );
   return joined(packed.body, packed.list, zipEnd(packed, packed.body.length));
 }

@@ -76,6 +76,8 @@ test("a Mac app is signed the way macOS checks it", () => {
   const both = files.get("Contents/MacOS/app");
   assert.equal(both.readUInt32BE(0), 0xcafebabe);
   assert.equal(both.readUInt32BE(4), 2);
+  // macOS refuses anything after the last program.
+  assert.equal(both.readUInt32BE(36) + both.readUInt32BE(40), both.length);
   for (const at of [8, 28]) {
     const [cpu, , offset, size, align] = [0, 4, 8, 12, 16].map((n) =>
       both.readUInt32BE(at + n),
