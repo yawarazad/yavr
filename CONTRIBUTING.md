@@ -36,6 +36,8 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+**Windows and macOS** · `python3 toolchain/build.py --target windows-x86_64 --zig PATH` builds the command for another system on Linux with [Zig](https://ziglang.org/) 0.17.1. The other targets are `macos-aarch64` and `macos-x86_64`. Package each one with `python3 toolchain/package.py --target NAME`. On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
+
 ## Reproducing the Alpha 20 checks
 
 1. Run `node --test`. Repeat `app.test.mjs` and `rename.test.mjs` with `YAVR_CLI=.build/yavr`.

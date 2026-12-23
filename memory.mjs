@@ -161,8 +161,13 @@ static inline void gc_poll(const YRoot *roots) {
 // Calls may nest until the stack is nearly full. Programs ask for up to 64 MiB
 // and keep a quarter of what they get for the C library and the collector.
 export const stackRuntime = String.raw`
+// The YAVR command links Windows programs with a stack this large.
 #ifndef YAVR_STACK
+#ifdef _WIN32
+#define YAVR_STACK (1024 * 1024)
+#else
 #define YAVR_STACK (64 * 1024 * 1024)
+#endif
 #endif
 static uintptr_t stack_floor;
 #define GUARD(line) \
@@ -170,9 +175,10 @@ static uintptr_t stack_floor;
 static void stack_init(void) {
   uintptr_t here = (uintptr_t)__builtin_frame_address(0);
   size_t size = YAVR_STACK;
-#ifdef _WIN32
-  size = 1024 * 1024;
-#elif !defined(__wasm__)
+#ifdef __APPLE__
+  // The size is fixed before a program starts.
+  size = pthread_get_stacksize_np(pthread_self());
+#elif !defined(_WIN32) && !defined(__wasm__)
   struct rlimit limit;
   if (getrlimit(RLIMIT_STACK, &limit)) size = 4 * 1024 * 1024;
   else {

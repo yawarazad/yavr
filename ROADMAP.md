@@ -13,7 +13,7 @@
 | 2 · Web and native | Scalar targets verified | Build the same module for two targets and verify results and errors using one command. |
 | 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
-| 5 · Mobile and distribution | Planned | Install, run, update and debug real builds on all supported target families. |
+| 5 · Mobile and distribution | Started · The command runs on Windows, macOS and Linux | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
 
 ## How we choose what to build
@@ -124,7 +124,8 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 
 - [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
 - [ ] Test apps with screen readers and in Firefox and Safari. Offer desktop windows on Windows and macOS.
-- [ ] Package the CLI for Linux, macOS and Windows with signed or verifiable downloads, update instructions and an uninstall path. Track CPU architectures separately.
+- [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
+- [ ] Sign the Windows and macOS downloads, and add Linux and Windows on ARM.
 - [ ] Add Android and iOS projects, touch, permission handling, native APIs and application lifecycle support.
 - [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Publish a support matrix by OS, architecture and tool version.
 
@@ -144,7 +145,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
-**Alpha 20 · 23 December 2026** · A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 21 · 23 December 2026** · The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

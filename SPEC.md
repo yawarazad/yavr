@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.20 · 23 December 2026 · Experimental**
+**0.1.0-alpha.21 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -439,7 +439,7 @@ match next_request(8080) {
 - The program never sees a malformed request. The service answers 400 for bad syntax, a `..` path segment or content that is not UTF-8 text, 408 for a timeout, 413 for a body over 1 MiB, 431 for headers over 16 KiB and 501 for a chunked body.
 - Only programs on the same computer can connect. Put a web server such as nginx or Caddy in front to add HTTPS and serve other computers. YAVR does not check who is asking.
 - Requests go through the installed `curl` program, which verifies certificates and follows the proxy environment variables. Its options travel through a pipe, so headers stay out of the process list. A request can take 30 seconds and a response can hold 16 MiB of UTF-8 text. Without curl the result is `Err("Install curl to use HTTP")`.
-- HTTP works in the command line and native programs on Linux. The browser playground returns `Err("HTTP is unavailable here")`.
+- HTTP works in the command line and native programs. The browser playground returns `Err("HTTP is unavailable here")`.
 
 [Notes service](examples/service/main.yavr) · [Its rules and tests](examples/service/notes.yavr) · [Its client](examples/service/client.yavr) · [Link checker](examples/programs/links.yavr) · [HTTP tests](http.test.mjs)
 
@@ -471,7 +471,7 @@ match list_folder("notes") {
 - `FileInfo` is a built-in record with `name: Text`, `kind: Text`, `size: Int` and `modified: Int`. The kind is `"file"`, `"folder"`, `"link"` or `"other"`. The size is in bytes and is zero except for files. The time is in [seconds since 1970](#75-dates-and-time).
 - Links are never followed when listing, moving or deleting, so a walk through folders always ends.
 - `make_folder`, `move_file` and `delete_file` return `Result<Unit,Text>`. The check for an existing file and the move are two steps, so another program could still create the file in between.
-- Only the entry script can use these functions. They work in the command line and native programs on Linux. The browser returns `Err("Files are unavailable here")`.
+- Only the entry script can use these functions. They work in the command line and native programs. On Windows, `/` and `\` both separate folders. The browser returns `Err("Files are unavailable here")`.
 
 [Folder organiser](examples/programs/organise.yavr) · [Folder and time tests](files.test.mjs)
 
@@ -544,15 +544,15 @@ An `input` declaration is contextual at the start of a top-level script. It crea
 | Target | Entry and output | Requirements |
 | --- | --- | --- |
 | Interpreter | A script or `main`, named tests or inspection | Playground, standalone CLI or source launcher |
-| Native program | `build FILE -o NAME` creates a Linux executable. `--entry F` selects a pure function taking one Int and returning Int, Decimal, Float, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC` |
-| Native run | `yavr --native FILE [arguments...]` builds the program if needed and runs it. The option comes before the file. | Linux with GCC or Clang for the first run |
+| Native program | `build FILE -o NAME` creates an executable for the system it runs on. On Windows a name without an ending gets `.exe`. `--entry F` selects a pure function taking one Int and returning Int, Decimal, Float, Bool or Text. | GCC or Clang as `cc` or the executable named by `CC`. On Windows, MinGW-w64 GCC as `gcc` or `CC` |
+| Native run | `yavr --native FILE [arguments...]` builds the program if needed and runs it. The option comes before the file. | The same compiler for the first run |
 | WebAssembly | `build FILE --target wasm` creates a self-contained module | No external linker required |
 | Linux library | `build FILE --target lib` creates a shared object | C compiler with shared-library support |
 | C/C++ header | `build FILE --target header -o NAME.h` generates declarations for the same public functions | No C compiler required |
 
-A native run keeps the program and its generated C in `$XDG_CACHE_HOME/yavr` or `~/.cache/yavr`. It uses a kept program only when the generated C is identical, and keeps the newest 100. It behaves like a program from `build`, including its fault messages. It is safe to delete the folder.
+A native run keeps the program and its generated C in `$XDG_CACHE_HOME/yavr` or `~/.cache/yavr`, and on Windows in `%LOCALAPPDATA%\yavr`. It uses a kept program only when the generated C is identical, and keeps the newest 100. It behaves like a program from `build`, including its fault messages. It is safe to delete the folder.
 
-Output paths must be new. The native executable and library are generated through C11 with compiler overflow builtins. WebAssembly bytes come directly from the checked representation. Browser controls are JavaScript. The Linux x86-64 CLI embeds the shared frontend as precompiled QuickJS bytecode. The source launcher uses Node.js 22 or 24.
+Output paths must be new. The native executable and library are generated through C11 with compiler overflow builtins. WebAssembly bytes come directly from the checked representation. Browser controls are JavaScript. The standalone command for Windows, macOS and Linux embeds the shared frontend as precompiled QuickJS bytecode. The source launcher uses Node.js 22 or 24.
 
 ### 9.1 Portable subset
 

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { format } from "./docs/format.mjs";
 import { execute } from "./docs/yavr.mjs";
+import { languageServer } from "./lsp.mjs";
 
 const cli = process.env.YAVR_CLI
   ? [process.env.YAVR_CLI]
@@ -362,4 +363,36 @@ test("files inside a package resolve from the project root", async (t) => {
   assert.deepEqual(e.problems.get(uri), []);
   e.child.stdin.end();
   assert.equal(await e.exited, 1);
+});
+
+test("Windows addresses lead to the files beside them", () => {
+  const page = "file:///c%3A/my%20tea/main.yavr";
+  const input = [
+    ["textDocument/didOpen", { text: "from tea import cups\nprint cups()\n" }],
+    ["textDocument/definition", {}, { line: 1, character: 7 }],
+    ["exit", {}],
+  ].map(([method, document, position], id) =>
+    JSON.stringify({
+      ...(position && { id }),
+      method,
+      params: { textDocument: { uri: page, ...document }, position },
+    }),
+  );
+  const lines = input.flatMap((m) => [`Content-Length: ${m.length}\r`, "\r"]);
+  let sent = "";
+  const read = (path) =>
+    path === "c:/my tea/tea.yavr" ? "pub fn cups() = 2\n" : undefined;
+  languageServer(
+    {
+      windows: true,
+      write: (text) => (sent += text),
+      readLine: () => lines.shift(),
+      readExact: () => input.shift(),
+      read,
+      readText: read,
+    },
+    "test",
+  );
+  assert.doesNotMatch(sent, /E107/);
+  assert.match(sent, /"uri":"file:\/\/\/c%3A\/my%20tea\/tea\.yavr"/);
 });

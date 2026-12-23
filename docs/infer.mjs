@@ -1,5 +1,5 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha20";
-import { parameters, showType } from "./types.mjs?v=alpha20";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha21";
+import { parameters, showType } from "./types.mjs?v=alpha21";
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );

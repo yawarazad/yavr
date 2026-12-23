@@ -6,22 +6,22 @@ import {
   timeFunctions,
   httpFunctions,
   collectionFunctions,
-} from "./docs/standard.mjs?v=alpha20";
+} from "./docs/standard.mjs?v=alpha21";
 import { jsonRuntime } from "./native-json.mjs";
 import { httpRuntime, httpValues } from "./native-http.mjs";
 import { filesRuntime, filesValues, timeRuntime } from "./native-files.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha20";
-import { parameters, isFunction } from "./docs/types.mjs?v=alpha20";
+import { variants } from "./docs/check.mjs?v=alpha21";
+import { parameters, isFunction } from "./docs/types.mjs?v=alpha21";
 import { memoryRuntime, stackRuntime } from "./memory.mjs";
 import { collectionRuntime, textRuntime } from "./native-collections.mjs";
 import { mapRuntime } from "./maps.mjs";
 import { foreignRuntime } from "./native-foreign.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha20";
-import { prepare } from "./docs/yavr.mjs?v=alpha20";
+import { portable } from "./docs/portable.mjs?v=alpha21";
+import { prepare } from "./docs/yavr.mjs?v=alpha21";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -33,6 +33,9 @@ const prelude = String.raw`
 #include <string.h>
 #if !defined(_WIN32) && !defined(__wasm__)
 #include <sys/resource.h>
+#endif
+#ifdef __APPLE__
+#include <pthread.h>
 #endif
 static const char *source_file="main.yavr";
 static _Noreturn void fault(int line, const char *message) {
@@ -53,6 +56,23 @@ static const char **arguments(int line){
   }
   return all_args;
 }
+// Names are UTF-8 everywhere. Windows needs them as wide text.
+#ifdef _WIN32
+__declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int,unsigned long,const char *,int,wchar_t *,int);
+static FILE *open_file(const char *name,const char *mode){
+  wchar_t kind[8]={0};
+  for(int i=0;i<7 && mode[i];i++)kind[i]=(wchar_t)mode[i];
+  int size=MultiByteToWideChar(65001,0,name,-1,NULL,0);
+  wchar_t *wide=size>0?malloc((size_t)size*sizeof(*wide)):NULL;
+  if(!wide)return NULL;
+  MultiByteToWideChar(65001,0,name,-1,wide,size);
+  FILE *file=_wfopen(wide,kind);
+  free(wide);
+  return file;
+}
+#else
+#define open_file fopen
+#endif
 static int64_t line_count;
 static const char **line_values;
 // Read to the end of a file. The result always has room for a final NUL.
@@ -1923,6 +1943,7 @@ static void visit_E${id}(const void *address) {
 #include <io.h>
 int wmain(int argc,wchar_t **wide) {
   SetConsoleOutputCP(CP_UTF8);
+  SetConsoleCP(CP_UTF8);
   _setmode(_fileno(stdin),_O_BINARY);
   _setmode(_fileno(stdout),_O_BINARY);
   char **argv=permanent((size_t)argc*sizeof(*argv),1);

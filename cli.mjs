@@ -1,13 +1,13 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha20";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha21";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
 import { desktopSource } from "./app-desktop.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha20";
+import { format } from "./docs/format.mjs?v=alpha21";
 import { languageServer } from "./lsp.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha20";
-const version = "0.1.0-alpha.20";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha21";
+const version = "0.1.0-alpha.21";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -358,11 +358,26 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
                   : host.windows
                     ? ".exe"
                     : "";
-        const dest =
+        let dest =
           options.get("-o") || basename(file).replace(/\.yavr$/, "") + ext;
         if (!dest || dest === "-" || (!options.has("-o") && file === "-"))
           invalid();
+        // Windows starts only programs whose names end in .exe.
+        if (
+          host.windows &&
+          target === "native" &&
+          !basename(dest).includes(".")
+        )
+          dest += ".exe";
         program = warned(prepare(source));
+        if (
+          program.usesC &&
+          target === "native" &&
+          !host.platform.startsWith("linux")
+        )
+          throw Object.assign(Error("C libraries currently need Linux."), {
+            code: "E201",
+          });
         const code =
           target === "header"
             ? emitHeader(source)
@@ -405,8 +420,10 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           const failed = (e) => {
             throw Object.assign(Error(e.message), { code: "E201" });
           };
+          if (program.usesC && !host.platform.startsWith("linux"))
+            failed(Error("C libraries currently need Linux."));
           if (!host.runNative)
-            failed(Error("Native programs need Linux. Use build instead."));
+            failed(Error("Native programs cannot start here. Use build."));
           // The kept program is used again only for exactly the same code.
           const code = `/* YAVR ${version} with ${host.cc} */\n${emitC(source)}`;
           try {

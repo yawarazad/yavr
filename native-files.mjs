@@ -7,15 +7,139 @@ static void files_free(y_file *items, size_t count) {
   free(items);
 }
 #ifdef _WIN32
-static int files_info(const char *path, y_file *out) { (void)path; (void)out; return 1; }
-static int files_list(const char *path, y_file **out, size_t *count) {
-  (void)path; *out = NULL; *count = 0;
-  return 1;
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <windows.h>
+static wchar_t *files_wide(const char *path) {
+  int size = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+  wchar_t *out = (wchar_t *)malloc((size_t)(size > 0 ? size : 1) * sizeof(wchar_t));
+  if (!out) { fputs("Allocation failed\n", stderr); exit(3); }
+  if (size > 0) MultiByteToWideChar(CP_UTF8, 0, path, -1, out, size);
+  else out[0] = 0;
+  return out;
 }
-static int files_make(const char *path) { (void)path; return 1; }
-static int files_move(const char *from, const char *to) { (void)from; (void)to; return 1; }
-static int files_delete(const char *path) { (void)path; return 1; }
-static void files_sleep(int64_t seconds) { (void)seconds; }
+// NULL means that a name is not proper Unicode.
+static char *files_narrow(const wchar_t *text) {
+  int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, NULL, 0, NULL, NULL);
+  if (size <= 0) return NULL;
+  char *out = (char *)malloc((size_t)size);
+  if (!out) { fputs("Allocation failed\n", stderr); exit(3); }
+  WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1, out, size, NULL, NULL);
+  return out;
+}
+static void files_describe(DWORD flags, DWORD tag, FILETIME time, DWORD high, DWORD low, y_file *out) {
+  int link = (flags & FILE_ATTRIBUTE_REPARSE_POINT) &&
+             (tag == IO_REPARSE_TAG_SYMLINK || tag == IO_REPARSE_TAG_MOUNT_POINT);
+  int folder = (flags & FILE_ATTRIBUTE_DIRECTORY) != 0;
+  out->kind = link ? "link" : folder ? "folder" : "file";
+  out->size = link || folder ? 0 : (int64_t)(((uint64_t)high << 32) | low);
+  int64_t ticks = (int64_t)(((uint64_t)time.dwHighDateTime << 32) | time.dwLowDateTime);
+  ticks -= INT64_C(116444736000000000);
+  out->modified = ticks / 10000000 - (ticks % 10000000 < 0);
+}
+static int files_info(const char *path, y_file *out) {
+  wchar_t *wide = files_wide(path);
+  WIN32_FILE_ATTRIBUTE_DATA found;
+  DWORD tag = 0;
+  int ok = *path && GetFileAttributesExW(wide, GetFileExInfoStandard, &found);
+  if (ok && (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    WIN32_FIND_DATAW item;
+    HANDLE search = FindFirstFileW(wide, &item);
+    if (search != INVALID_HANDLE_VALUE) { tag = item.dwReserved0; FindClose(search); }
+  }
+  free(wide);
+  if (!ok) return 1;
+  files_describe(found.dwFileAttributes, tag, found.ftLastWriteTime, found.nFileSizeHigh, found.nFileSizeLow, out);
+  size_t end = strlen(path);
+#define SLASH(c) ((c) == '/' || (c) == '\\')
+  while (end > 1 && SLASH(path[end-1])) end--;
+  size_t start = end;
+  while (start && !SLASH(path[start-1])) start--;
+  if (start == end) start = 0;
+  out->name = (char *)malloc(end - start + 1);
+  if (!out->name) { fputs("Allocation failed\n", stderr); exit(3); }
+  memcpy(out->name, path + start, end - start);
+  out->name[end - start] = 0;
+  return 0;
+}
+static int files_order(const void *a, const void *b) {
+  return strcmp(((const y_file *)a)->name, ((const y_file *)b)->name);
+}
+static int files_list(const char *path, y_file **out, size_t *count) {
+  size_t size = strlen(path), room = 0;
+  char *pattern = (char *)malloc(size + 3);
+  int problem = 0;
+  *out = NULL;
+  *count = 0;
+  if (!pattern) { fputs("Allocation failed\n", stderr); exit(3); }
+  if (!size) { free(pattern); return 1; }
+  memcpy(pattern, path, size);
+  memcpy(pattern + size, "/*", 3);
+  wchar_t *wide = files_wide(pattern);
+  free(pattern);
+  WIN32_FIND_DATAW item;
+  HANDLE search = FindFirstFileW(wide, &item);
+  free(wide);
+  if (search == INVALID_HANDLE_VALUE) return 1;
+  do {
+    if (!wcscmp(item.cFileName, L".") || !wcscmp(item.cFileName, L"..")) continue;
+    char *name = files_narrow(item.cFileName);
+    if (!name) { problem = 2; break; }
+    if (*count == room) {
+      y_file *more = (y_file *)realloc(*out, (room = room ? room * 2 : 32) * sizeof(y_file));
+      if (!more) { fputs("Allocation failed\n", stderr); exit(3); }
+      *out = more;
+    }
+    y_file *next = *out + (*count)++;
+    next->name = name;
+    files_describe(item.dwFileAttributes, item.dwReserved0, item.ftLastWriteTime, item.nFileSizeHigh, item.nFileSizeLow, next);
+  } while (FindNextFileW(search, &item));
+  if (!problem && GetLastError() != ERROR_NO_MORE_FILES) problem = 1;
+  FindClose(search);
+  if (problem) { files_free(*out, *count); *out = NULL; *count = 0; return problem; }
+  if (*count) qsort(*out, *count, sizeof(y_file), files_order);
+  return 0;
+}
+static int files_make(const char *path) {
+  wchar_t *wide = files_wide(path);
+  for (wchar_t *at = wide; *at; at++)
+    if (SLASH(*at)) {
+      wchar_t kept = *at;
+      *at = 0;
+      if (*wide) CreateDirectoryW(wide, NULL);
+      *at = kept;
+    }
+  if (*wide) CreateDirectoryW(wide, NULL);
+  DWORD flags = GetFileAttributesW(wide);
+  free(wide);
+  return flags == INVALID_FILE_ATTRIBUTES || !(flags & FILE_ATTRIBUTE_DIRECTORY);
+}
+static int files_move(const char *from, const char *to) {
+  wchar_t *a = files_wide(from), *b = files_wide(to);
+  int code = GetFileAttributesW(a) == INVALID_FILE_ATTRIBUTES ? 1
+           : GetFileAttributesW(b) != INVALID_FILE_ATTRIBUTES ? 2 : !MoveFileW(a, b);
+  free(a);
+  free(b);
+  return code;
+}
+static int files_delete(const char *path) {
+  wchar_t *wide = files_wide(path);
+  DWORD flags = GetFileAttributesW(wide);
+  int code = flags == INVALID_FILE_ATTRIBUTES ? 1
+           : !((flags & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(wide) : DeleteFileW(wide));
+  free(wide);
+  return code;
+}
+#undef SLASH
+static void files_sleep(int64_t seconds) {
+  while (seconds > 0) {
+    int64_t part = seconds > 1000000 ? 1000000 : seconds;
+    Sleep((DWORD)(part * 1000));
+    seconds -= part;
+  }
+}
 #else
 #include <dirent.h>
 #include <sys/stat.h>

@@ -28,7 +28,7 @@ static void http_request_free(y_request *r) {
   http_pairs_free(r->headers, r->header_count);
   memset(r, 0, sizeof(*r));
 }
-#if defined(_WIN32) || defined(__wasm__)
+#if defined(__wasm__)
 static const char *http_next(int64_t port, y_request *out) {
   (void)port; (void)out;
   return "HTTP is unavailable here";
@@ -47,6 +47,35 @@ static void http_fetch_all(const char *const *urls, size_t count, y_response *ou
   for (size_t i = 0; i < count; i++) problems[i] = strdup("HTTP is unavailable here");
 }
 #else
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <wchar.h>
+#define poll WSAPoll
+#define MSG_NOSIGNAL 0
+#define SHUT_WR SD_SEND
+#define strcasecmp _stricmp
+typedef ULONG nfds_t;
+static int http_interrupted(void) { return WSAGetLastError() == WSAEINTR; }
+static int http_again(void) { return WSAGetLastError() == WSAEWOULDBLOCK; }
+static void http_close(int fd) { closesocket((SOCKET)fd); }
+static void http_prepare(int fd) {
+  u_long on = 1;
+  ioctlsocket((SOCKET)fd, FIONBIO, &on);
+  SetHandleInformation((HANDLE)(SOCKET)fd, HANDLE_FLAG_INHERIT, 0);
+}
+static int http_sockets(void) {
+  static int ready;
+  WSADATA about;
+  if (!ready) ready = !WSAStartup(MAKEWORD(2, 2), &about);
+  return ready;
+}
+#else
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -57,6 +86,15 @@ static void http_fetch_all(const char *const *urls, size_t count, y_response *ou
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+static int http_interrupted(void) { return errno == EINTR; }
+static int http_again(void) { return errno == EAGAIN || errno == EWOULDBLOCK; }
+static void http_close(int fd) { close(fd); }
+static void http_prepare(int fd) {
+  fcntl(fd, F_SETFD, FD_CLOEXEC);
+  fcntl(fd, F_SETFL, O_NONBLOCK);
+}
+static int http_sockets(void) { return 1; }
+#endif
 enum { HTTP_CONNECTIONS = 64, HTTP_HEAD = 16384, HTTP_BODY = 1048576, HTTP_FIELDS = 100,
        HTTP_SECONDS = 10, HTTP_TOGETHER = 8 };
 typedef struct {
@@ -71,9 +109,13 @@ static int http_listener = -1, http_pending = -1, http_headless;
 static int64_t http_port;
 
 static double http_now(void) {
+#ifdef _WIN32
+  return (double)GetTickCount64() / 1000;
+#else
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+#endif
 }
 static void *http_memory(void *old, size_t size) {
   void *p = realloc(old, size ? size : 1);
@@ -226,12 +268,15 @@ static int http_parse(const char *data, size_t size, y_request *out) {
 static void http_send_all(int fd, const char *data, size_t size) {
   double deadline = http_now() + HTTP_SECONDS;
   while (size) {
-    ssize_t n = send(fd, data, size, MSG_NOSIGNAL);
+    ptrdiff_t n = send(fd, data, size > 1048576 ? 1048576 : (int)size, MSG_NOSIGNAL);
     if (n > 0) { data += n; size -= (size_t)n; continue; }
-    if (n < 0 && errno == EINTR) continue;
+    if (n < 0 && http_interrupted()) continue;
     double left = deadline - http_now();
-    if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK) || left <= 0) return;
-    struct pollfd wait = {fd, POLLOUT, 0};
+    if (n == 0 || !http_again() || left <= 0) return;
+    struct pollfd wait;
+    memset(&wait, 0, sizeof(wait));
+    wait.fd = fd;
+    wait.events = POLLOUT;
     poll(&wait, 1, (int)(left * 1000) + 1);
   }
 }
@@ -255,7 +300,7 @@ static void http_forget(size_t i) {
   memmove(&http_open[i], &http_open[i + 1], (http_count - i) * sizeof(*http_open));
 }
 static void http_drop(size_t i) {
-  close(http_open[i].fd);
+  http_close(http_open[i].fd);
   http_forget(i);
 }
 // Refuse a request, then read what the client is still sending for a moment.
@@ -270,18 +315,23 @@ static void http_refuse(size_t i, int status) {
   c->deadline = http_now() + 1;
 }
 static int http_setup(int64_t port) {
-  int fd = socket(AF_INET, SOCK_STREAM, 0), on = 1;
+  if (!http_sockets()) return 0;
+  int fd = (int)socket(AF_INET, SOCK_STREAM, 0), on = 1;
   if (fd < 0) return 0;
   struct sockaddr_in address;
   memset(&address, 0, sizeof(address));
   address.sin_family = AF_INET;
   address.sin_port = htons((uint16_t)port);
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  fcntl(fd, F_SETFD, FD_CLOEXEC);
-  fcntl(fd, F_SETFL, O_NONBLOCK);
+  http_prepare(fd);
+#ifdef _WIN32
+  // Here SO_REUSEADDR would let another program take the same port.
+  setsockopt(fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&on, sizeof(on));
+#else
   setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+#endif
   if (bind(fd, (struct sockaddr *)&address, sizeof(address)) || listen(fd, 128)) {
-    close(fd);
+    http_close(fd);
     return 0;
   }
   http_listener = fd;
@@ -293,9 +343,9 @@ static int http_read(size_t i, y_request *out) {
   y_connection *c = &http_open[i];
   for (int turn = 0; turn < 64; turn++) {
     char chunk[16384];
-    ssize_t n = recv(c->fd, chunk, sizeof(chunk), 0);
-    if (n < 0 && errno == EINTR) continue;
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 0;
+    ptrdiff_t n = recv(c->fd, chunk, sizeof(chunk), 0);
+    if (n < 0 && http_interrupted()) continue;
+    if (n < 0 && http_again()) return 0;
     if (n <= 0) { http_drop(i); return 0; }
     if (c->draining) continue;
     if (c->room - c->size < (size_t)n)
@@ -317,7 +367,7 @@ static const char *http_reply(int64_t status, const char *type, const char *body
   for (size_t i = 0; i < size; i++) if (type[i] < 32 || type[i] > 126) valid = 0;
   if (!valid) return "Use a content type such as text/plain";
   http_write(http_pending, status, type, body, http_headless);
-  close(http_pending);
+  http_close(http_pending);
   http_pending = -1;
   return NULL;
 }
@@ -356,10 +406,9 @@ static const char *http_next(int64_t port, y_request *out) {
     if (poll(watch, (nfds_t)count + 1, (int)((wake - now) * 1000) + 1) < 0) continue;
     if (watch[count].revents)
       while (http_count < HTTP_CONNECTIONS) {
-        int fd = accept(http_listener, NULL, NULL);
+        int fd = (int)accept(http_listener, NULL, NULL);
         if (fd < 0) break;
-        fcntl(fd, F_SETFD, FD_CLOEXEC);
-        fcntl(fd, F_SETFL, O_NONBLOCK);
+        http_prepare(fd);
         y_connection *c = &http_open[http_count++];
         memset(c, 0, sizeof(*c));
         c->fd = fd;
@@ -391,7 +440,79 @@ static void http_option(FILE *file, const char *name, const char *value) {
 }
 // curl supplies certificates, proxies and HTTP/2. Its options travel through a
 // pipe, which keeps tokens out of the process list.
-typedef struct { pid_t pid; int fd; char *data; size_t used, room, which; } y_transfer;
+#ifdef _WIN32
+typedef HANDLE y_process;
+#else
+typedef pid_t y_process;
+#endif
+typedef struct { y_process pid; int fd; char *data; size_t used, room, which; } y_transfer;
+// Start curl with a pipe to its input and one from its output.
+static FILE *http_curl(y_transfer *out) {
+#ifdef _WIN32
+  HANDLE in[2], back[2];
+  wchar_t program[MAX_PATH + 16], command[] = L"curl -q -K -";
+  UINT size = GetSystemDirectoryW(program, MAX_PATH);
+  // Windows has its own curl. A program in the current folder is never used.
+  if (!size || size >= MAX_PATH) return NULL;
+  wcscpy(program + size, L"\\curl.exe");
+  if (!CreatePipe(&in[0], &in[1], NULL, 0)) return NULL;
+  if (!CreatePipe(&back[0], &back[1], NULL, 0)) { CloseHandle(in[0]); CloseHandle(in[1]); return NULL; }
+  SECURITY_ATTRIBUTES shared = {sizeof(shared), NULL, TRUE};
+  HANDLE quiet = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &shared, OPEN_EXISTING, 0, NULL);
+  SetHandleInformation(in[0], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+  SetHandleInformation(back[1], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+  STARTUPINFOW start;
+  PROCESS_INFORMATION made;
+  memset(&start, 0, sizeof(start));
+  start.cb = sizeof(start);
+  start.dwFlags = STARTF_USESTDHANDLES;
+  start.hStdInput = in[0];
+  start.hStdOutput = back[1];
+  start.hStdError = quiet;
+  BOOL ok = CreateProcessW(program, command, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &start, &made);
+  CloseHandle(in[0]); CloseHandle(back[1]); CloseHandle(quiet);
+  if (!ok) { CloseHandle(in[1]); CloseHandle(back[0]); return NULL; }
+  CloseHandle(made.hThread);
+  out->pid = made.hProcess;
+  out->fd = _open_osfhandle((intptr_t)back[0], _O_RDONLY | _O_BINARY);
+  return _fdopen(_open_osfhandle((intptr_t)in[1], _O_BINARY), "wb");
+#else
+  int in[2], back[2];
+  if (pipe(in)) return NULL;
+  if (pipe(back)) { close(in[0]); close(in[1]); return NULL; }
+  for (int i = 0; i < 2; i++) { fcntl(in[i], F_SETFD, FD_CLOEXEC); fcntl(back[i], F_SETFD, FD_CLOEXEC); }
+  fflush(NULL);
+  pid_t pid = fork();
+  if (!pid) {
+    int quiet = open("/dev/null", O_WRONLY);
+    dup2(in[0], 0); dup2(back[1], 1); dup2(quiet, 2);
+    signal(SIGPIPE, SIG_DFL);
+    execlp("curl", "curl", "-q", "-K", "-", (char *)NULL);
+    _exit(127);
+  }
+  close(in[0]); close(back[1]);
+  if (pid < 0) { close(in[1]); close(back[0]); return NULL; }
+  out->pid = pid;
+  out->fd = back[0];
+  return fdopen(in[1], "w");
+#endif
+}
+// The exit code of curl, or -1.
+static int http_finished(y_transfer *t) {
+#ifdef _WIN32
+  DWORD code = 1;
+  _close(t->fd);
+  WaitForSingleObject(t->pid, INFINITE);
+  GetExitCodeProcess(t->pid, &code);
+  CloseHandle(t->pid);
+  return (int)code;
+#else
+  int status;
+  close(t->fd);
+  while (waitpid(t->pid, &status, 0) < 0 && errno == EINTR) {}
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+}
 static const char *http_begin(const char *method, const char *url, const y_pair *headers,
                               size_t count, const char *body, y_transfer *out) {
   memset(out, 0, sizeof(*out));
@@ -410,26 +531,16 @@ static const char *http_begin(const char *method, const char *url, const y_pair 
       if ((unsigned char)*s < 32 || *s == 127) return "Check the values of the request headers";
     if (!strcasecmp(headers[i].name, "content-type")) typed = 1;
   }
-  int in[2], back[2];
-  if (pipe(in)) return http_about("Cannot reach ", url, "");
-  if (pipe(back)) { close(in[0]); close(in[1]); return http_about("Cannot reach ", url, ""); }
-  for (int i = 0; i < 2; i++) { fcntl(in[i], F_SETFD, FD_CLOEXEC); fcntl(back[i], F_SETFD, FD_CLOEXEC); }
-  fflush(NULL);
-  pid_t pid = fork();
-  if (!pid) {
-    int quiet = open("/dev/null", O_WRONLY);
-    dup2(in[0], 0); dup2(back[1], 1); dup2(quiet, 2);
-    signal(SIGPIPE, SIG_DFL);
-    execlp("curl", "curl", "-q", "-K", "-", (char *)NULL);
-    _exit(127);
-  }
-  close(in[0]); close(back[1]);
-  if (pid < 0) { close(in[1]); close(back[0]); return http_about("Cannot reach ", url, ""); }
+#ifndef _WIN32
   struct sigaction ignore, before;
   memset(&ignore, 0, sizeof(ignore));
   ignore.sa_handler = SIG_IGN;
+#endif
+  FILE *config = http_curl(out);
+  if (!config) return http_about("Cannot reach ", url, "");
+#ifndef _WIN32
   sigaction(SIGPIPE, &ignore, &before);
-  FILE *config = fdopen(in[1], "w");
+#endif
   fputs("silent\ngloboff\nproto = \"=http,https\"\nproto-redir = \"=http,https\"\nconnect-timeout = 10\n"
         "max-time = 30\nmax-filesize = 16777216\nheader = \"Expect:\"\n"
         "write-out = \"\\n%{http_code} %{content_type}\"\n", config);
@@ -452,26 +563,23 @@ static const char *http_begin(const char *method, const char *url, const y_pair 
     http_option(config, "data-raw", body);
   }
   fclose(config);
+#ifndef _WIN32
   sigaction(SIGPIPE, &before, NULL);
-  out->pid = pid;
-  out->fd = back[0];
+#endif
   return NULL;
 }
 // Read what has arrived. Answer 0 once everything has.
 static int http_more(y_transfer *t) {
   if (t->room - t->used < 4096)
     t->data = (char *)http_memory(t->data, t->room = t->room ? t->room * 2 : 16384);
-  ssize_t n = read(t->fd, t->data + t->used, t->room - t->used - 1);
+  ptrdiff_t n = read(t->fd, t->data + t->used, t->room - t->used - 1);
   if (n > 0) t->used += (size_t)n;
   return n > 0 || (n < 0 && errno == EINTR);
 }
 static const char *http_end(const char *url, y_transfer *t, y_response *out) {
   char *data = t->data;
   size_t used = t->used;
-  int status;
-  close(t->fd);
-  while (waitpid(t->pid, &status, 0) < 0 && errno == EINTR) {}
-  int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  int code = http_finished(t);
   const char *problem = NULL;
   size_t tail = used;
   while (tail && data[tail-1] != '\n') tail--;
@@ -512,6 +620,16 @@ static void http_fetch_all(const char *const *urls, size_t count, y_response *ou
       if (!problem) active[busy++].which = next;
       next++;
     }
+#ifdef _WIN32
+    // Pipes cannot be watched together here. The others keep running while one
+    // is read.
+    if (!busy) continue;
+    while (http_more(&active[0])) {}
+    size_t done = active[0].which;
+    const char *failed = http_end(urls[done], &active[0], &out[done]);
+    if (failed) problems[done] = http_copy(failed, strlen(failed));
+    active[0] = active[--busy];
+#else
     struct pollfd fds[HTTP_TOGETHER];
     for (size_t i = 0; i < busy; i++) {
       fds[i].fd = active[i].fd;
@@ -526,6 +644,7 @@ static void http_fetch_all(const char *const *urls, size_t count, y_response *ou
       if (problem) problems[k] = http_copy(problem, strlen(problem));
       active[i] = active[--busy];
     }
+#endif
   }
 }
 #endif

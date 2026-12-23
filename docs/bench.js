@@ -15,7 +15,7 @@ function make(tag, text) {
   return e;
 }
 try {
-  const data = await (await fetch("alpha6.json?v=alpha20")).json();
+  const data = await (await fetch("alpha6.json?v=alpha21")).json();
   function render() {
     const k = task.value;
     const rows = Object.entries(data.languages)

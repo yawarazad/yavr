@@ -15,3 +15,29 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node --test
       - run: node yavr run examples/hello.yavr
+  # Run the published downloads on real machines.
+  systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, file: windows-x86_64.zip }
+          - { os: macos-latest, file: macos-aarch64.tar.xz }
+          - { os: macos-15-intel, file: macos-x86_64.tar.xz }
+          - { os: ubuntu-latest, file: linux-x86_64.tar.xz }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      # Windows would otherwise change the line endings of the examples.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check the download
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
+          python toolchain/system_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}"

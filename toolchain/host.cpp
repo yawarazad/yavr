@@ -12,10 +12,11 @@
 #include <string>
 #include <vector>
 #ifdef _WIN32
+#define NOMINMAX
+#include <winsock2.h>
+#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
-#include <process.h>
-#include <windows.h>
 #else
 #include <pthread.h>
 #include <sys/stat.h>
@@ -29,6 +30,7 @@ namespace fs = std::filesystem;
 using std::string;
 using std::runtime_error;
 static int result = 2;
+#include "web.hpp"
 #ifdef __linux__
 #include "targets.hpp"
 #endif
@@ -44,19 +46,26 @@ static string utf8(JSContext *ctx, JSValueConst v) {
     JS_FreeCString(ctx, p);
     return s;
 }
-static string compiler() {
-    const char *cc = std::getenv("CC");
-    if (cc && *cc) return cc;
 #ifdef _WIN32
+static fs::path setting(const wchar_t *name) {
+    const wchar_t *value = _wgetenv(name);
+    return value ? fs::path(value) : fs::path();
+}
+#endif
+static string compiler() {
+#ifdef _WIN32
+    const auto cc = setting(L"CC").u8string();
+    if (!cc.empty()) return cc;
     return "gcc";
 #else
-    return "cc";
+    const char *cc = std::getenv("CC");
+    return cc && *cc ? cc : "cc";
 #endif
 }
-static fs::path findCompiler() {
-    auto cc = fs::u8path(compiler());
+// Programs come only from PATH, never from the current folder.
+static fs::path findProgram(fs::path cc) {
 #ifdef _WIN32
-    if (cc.extension().empty()) cc += ".exe";
+    if (cc.extension() != ".exe") cc += ".exe";
     const char sep = ';';
 #else
     const char sep = ':';
@@ -71,8 +80,12 @@ static fs::path findCompiler() {
 #endif
     };
     if (cc.has_parent_path()) return usable(cc) ? fs::absolute(cc) : fs::path{};
+#ifdef _WIN32
+    const string dirs = setting(L"PATH").u8string();
+#else
     const char *path = std::getenv("PATH");
-    string dirs = path ? path : "";
+    const string dirs = path ? path : "";
+#endif
     for (size_t start=0; start<dirs.size();) {
         size_t end=dirs.find(sep, start);
         auto dir=dirs.substr(start, end-start);
@@ -85,6 +98,70 @@ static fs::path findCompiler() {
     }
     return {};
 }
+static fs::path findCompiler() { return findProgram(fs::u8path(compiler())); }
+
+#ifdef _WIN32
+// Quote one word the way that Windows programs read their command line.
+static std::wstring quoted(const std::wstring &word) {
+    std::wstring out=L"\"";
+    size_t slashes=0;
+    for (wchar_t c:word) {
+        if (c==L'\\') {slashes++;continue;}
+        out.append(c==L'"'?slashes*2+1:slashes,L'\\');
+        slashes=0;
+        out+=c;
+    }
+    return out.append(slashes*2,L'\\')+L"\"";
+}
+static BOOL WINAPI keepWaiting(DWORD event) { return event==CTRL_C_EVENT || event==CTRL_BREAK_EVENT; }
+// Run a program and wait. With a string, collect its output and hide its messages.
+static DWORD launch(const fs::path &program,const std::vector<std::wstring> &args,string *output=nullptr) {
+    std::wstring line=quoted(program.wstring());
+    for (const auto &arg:args) line+=L" "+quoted(arg);
+    STARTUPINFOW start{};
+    PROCESS_INFORMATION made{};
+    start.cb=sizeof(start);
+    HANDLE out[2]{},quiet=nullptr;
+    if (output) {
+        SECURITY_ATTRIBUTES shared{sizeof(shared),nullptr,TRUE};
+        if (!CreatePipe(&out[0],&out[1],nullptr,0)) throw runtime_error("Cannot start "+program.u8string());
+        SetHandleInformation(out[1],HANDLE_FLAG_INHERIT,HANDLE_FLAG_INHERIT);
+        quiet=CreateFileW(L"NUL",GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,&shared,OPEN_EXISTING,0,nullptr);
+        start.dwFlags=STARTF_USESTDHANDLES;
+        start.hStdInput=start.hStdError=quiet;
+        start.hStdOutput=out[1];
+    } else {
+        // Pass on redirected files and pipes as well as the console.
+        start.dwFlags=STARTF_USESTDHANDLES;
+        HANDLE *own[]={&start.hStdInput,&start.hStdOutput,&start.hStdError};
+        const DWORD names[]={STD_INPUT_HANDLE,STD_OUTPUT_HANDLE,STD_ERROR_HANDLE};
+        for (int i=0;i<3;i++) {
+            *own[i]=GetStdHandle(names[i]);
+            SetHandleInformation(*own[i],HANDLE_FLAG_INHERIT,HANDLE_FLAG_INHERIT);
+        }
+        // Ctrl+C belongs to the program. Its exit code still comes back.
+        SetConsoleCtrlHandler(keepWaiting,TRUE);
+    }
+    const BOOL ok=CreateProcessW(program.c_str(),line.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&start,&made);
+    if (output) {CloseHandle(out[1]);CloseHandle(quiet);}
+    DWORD code=1;
+    if (ok) {
+        if (output) {
+            char chunk[16384];
+            DWORD n=0;
+            while (ReadFile(out[0],chunk,sizeof(chunk),&n,nullptr) && n) output->append(chunk,n);
+        }
+        WaitForSingleObject(made.hProcess,INFINITE);
+        GetExitCodeProcess(made.hProcess,&code);
+        CloseHandle(made.hThread);
+        CloseHandle(made.hProcess);
+    }
+    if (output) CloseHandle(out[0]);
+    else SetConsoleCtrlHandler(keepWaiting,FALSE);
+    if (!ok) throw runtime_error("Cannot start "+program.u8string());
+    return code;
+}
+#endif
 
 struct Scratch {
     fs::path dir;
@@ -103,7 +180,7 @@ struct Scratch {
     }
     ~Scratch() {
         std::error_code ec;
-        fs::remove_all(dir,ec);
+        if (!dir.empty()) fs::remove_all(dir,ec);
     }
 };
 static void writeNew(const fs::path &path, const string &text) {
@@ -130,11 +207,8 @@ static void compile(const string &code, const fs::path &output, bool library) {
     // The compiler receives an argument vector, never a shell command.
 #ifdef _WIN32
     const auto target=temp.dir/"program.exe";
-    auto quote=[](const fs::path &p){return L"\""+p.wstring()+L"\"";};
-    int status=_wspawnl(_P_WAIT,cc.c_str(),quote(cc).c_str(),L"-std=c11",L"-O3",
-                       L"-static",L"-municode",quote(source).c_str(),L"-lm",L"-o",
-                       quote(target).c_str(),(const wchar_t *)nullptr);
-    if (status!=0) throw runtime_error("C compilation failed. Use MinGW-w64 GCC.");
+    if (launch(cc,{L"-std=c11",L"-O3",L"-static",L"-municode",L"-DYAVR_STACK=67108864",
+                   L"-Wl,--stack,67108864",source.wstring(),L"-lm",L"-lws2_32",L"-o",target.wstring()})) throw runtime_error("C compilation failed. Use MinGW-w64 GCC.");
 #else
     const auto target=temp.dir/"program";
     pid_t pid=fork();
@@ -147,7 +221,11 @@ static void compile(const string &code, const fs::path &output, bool library) {
         if (library)
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3","-shared","-fPIC",source.c_str(),"-o",target.c_str(),(char*)nullptr);
         else
+#ifdef __APPLE__
+            execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-Wl,-stack_size,0x4000000","-o",target.c_str(),(char*)nullptr);
+#else
             execl(cc.c_str(),cc.c_str(),"-std=c11","-O3",source.c_str(),"-lm","-ldl","-o",target.c_str(),(char*)nullptr);
+#endif
         _exit(127);
     }
 #ifdef __linux__
@@ -163,28 +241,45 @@ static void compile(const string &code, const fs::path &output, bool library) {
     fs::copy_file(target,output);
 }
 
-#ifndef _WIN32
-// Build a program once, keep it in the user's cache and become it.
-static void runNative(const string &code,const std::vector<string> &args) {
+// Build a program once, keep it in the user's cache and become it. Windows
+// cannot replace a running program, so there it runs beside this one.
+static int runNative(const string &code,const std::vector<string> &args) {
+#ifdef _WIN32
+    const auto base=setting(L"LOCALAPPDATA");
+    if (base.empty()) throw runtime_error("Set LOCALAPPDATA to run a native program.");
+    const fs::path dir=base/"yavr";
+    const string ending=".exe";
+    const auto pid=GetCurrentProcessId();
+    auto runnable=[](const fs::path &p){std::error_code e;return fs::is_regular_file(p,e);};
+#else
+    const string ending;
+    const auto pid=getpid();
+    auto runnable=[](const fs::path &p){return access(p.c_str(),X_OK)==0;};
     const char *cache=getenv("XDG_CACHE_HOME"),*home=getenv("HOME");
     if (!(cache && *cache) && !(home && *home)) throw runtime_error("Set HOME to run a native program.");
     const fs::path dir=(cache && *cache?fs::path(cache):fs::path(home)/".cache")/"yavr";
+#endif
     std::error_code ec;
+#ifdef _WIN32
+    fs::create_directories(dir,ec);
+    if (!fs::is_directory(dir)) throw runtime_error("Cannot create "+dir.u8string());
+#else
     fs::create_directories(dir.parent_path(),ec);
     if (::mkdir(dir.c_str(),0700) && errno!=EEXIST) throw runtime_error("Cannot create "+dir.string());
+#endif
     // The name only has to find the program. The kept source decides.
     uint64_t a=UINT64_C(14695981039346656037),b=UINT64_C(88172645463325252);
     for (unsigned char c:code) {a=(a^c)*UINT64_C(1099511628211);b=(b+c)*UINT64_C(6364136223846793005)+1;}
     char name[33];
     snprintf(name,sizeof(name),"%016llx%016llx",(unsigned long long)a,(unsigned long long)b);
-    const auto program=dir/name,kept=dir/(string(name)+".c");
+    const auto program=dir/(name+ending),kept=dir/(string(name)+".c");
     auto slurp=[](const fs::path &path){
         std::ifstream file(path,std::ios::binary);
         return string((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
     };
-    if (access(program.c_str(),X_OK) || slurp(kept)!=code) {
-        const string own=".new-"+std::to_string(getpid());
-        const auto binary=dir/(name+own),source=dir/(name+own+".c");
+    if (!runnable(program) || slurp(kept)!=code) {
+        const string own=".new-"+std::to_string(pid);
+        const auto binary=dir/(name+own+ending),source=dir/(name+own+".c");
         fs::remove(binary,ec);fs::remove(source,ec);
         try {
             compile(code,binary,false);
@@ -205,26 +300,30 @@ static void runNative(const string &code,const std::vector<string> &args) {
         std::sort(all.rbegin(),all.rend());
         for (size_t i=100;i<all.size();i++) {
             fs::remove(all[i].second,ec);
-            fs::remove(all[i].second.parent_path()/all[i].second.stem(),ec);
+            fs::remove(all[i].second.parent_path()/(all[i].second.stem().string()+ending),ec);
         }
     }
+    std::cout.flush();std::cerr.flush();
+#ifdef _WIN32
+    std::vector<std::wstring> words;
+    for (const auto &arg:args) words.push_back(fs::u8path(arg).wstring());
+    return int(launch(program,words));
+#else
     std::vector<char*> argv{const_cast<char*>(program.c_str())};
     for (const auto &arg:args) argv.push_back(const_cast<char*>(arg.c_str()));
     argv.push_back(nullptr);
-    std::cout.flush();std::cerr.flush();
     execv(program.c_str(),argv.data());
     throw runtime_error("Cannot start "+program.string());
-}
 #endif
+}
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
               ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact };
 #include "http.h"
 static bool validText(const string &s);
-static int files_text(const unsigned char *s,size_t size) {
+[[maybe_unused]] static int files_text(const unsigned char *s,size_t size) {
     return validText(string(reinterpret_cast<const char*>(s),size));
 }
 #include "files.h"
-#ifdef __linux__
 // Run a compiler-produced module in this process. A trap answers undefined.
 struct Loaded { std::vector<uint8_t> bytes; std::unique_ptr<targets::Web> web; };
 static std::vector<Loaded> loaded;
@@ -253,7 +352,6 @@ static JSValue loadModule(JSContext *ctx,JSValueConst,int,JSValueConst *args) {
     loaded.push_back(std::move(item));
     return JS_NewCFunctionData(ctx,runLoaded,0,0,1,&which);
 }
-#endif
 enum FolderAction { FolderInfo, FolderList, FolderMake, FolderMove, FolderDelete, FolderSleep };
 static JSValue folders(JSContext *ctx,JSValueConst,int,JSValueConst *args,int action) {
     if (action==FolderSleep) {
@@ -437,7 +535,6 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             compile(arg(0),fs::u8path(arg(1)),JS_ToBool(ctx,args[2]));
             return JS_UNDEFINED;
         }
-#ifndef _WIN32
         if (action==RunNative) {
             std::vector<string> list;
             JSValue length=JS_GetPropertyStr(ctx,args[1],"length");
@@ -448,9 +545,8 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
                 list.push_back(utf8(ctx,item));
                 JS_FreeValue(ctx,item);
             }
-            runNative(arg(0),list);
+            return JS_NewInt32(ctx,runNative(arg(0),list));
         }
-#endif
         if (action==Write || action==Warn) {
             auto &out=action==Write?std::cout:std::cerr;
             out<<arg(0);
@@ -564,15 +660,21 @@ static JSValue files(JSContext *ctx,JSValueConst,int argc,JSValueConst *args,int
             temporaryFolders.clear();
             return JS_UNDEFINED;
         }
-#ifdef _WIN32
-        return JS_NULL;
-#else
         if (action==Temporary) {
+#ifdef _WIN32
+            Scratch made;
+            const string name=made.dir.u8string();
+            made.dir.clear();
+            temporaryFolders.push_back(fs::u8path(name));
+            return js(ctx,name);
+        }
+#else
             string name=(fs::temp_directory_path()/"yavr-git-XXXXXX").string();
             if (!mkdtemp(name.data())) throw runtime_error("Cannot create a temporary folder");
             temporaryFolders.push_back(name);
             return js(ctx,name);
         }
+#endif
         JSValue length=JS_GetPropertyStr(ctx,args[0],"length");
         int32_t count=0;
         JS_ToInt32(ctx,&count,length);
@@ -582,6 +684,16 @@ static JSValue files(JSContext *ctx,JSValueConst,int argc,JSValueConst *args,int
             words.push_back(utf8(ctx,word));
             JS_FreeValue(ctx,word);
         }
+#ifdef _WIN32
+        const auto git=findProgram("git");
+        if (git.empty()) return JS_NULL;
+        SetEnvironmentVariableW(L"GIT_TERMINAL_PROMPT",L"0");
+        SetEnvironmentVariableW(L"GIT_ALLOW_PROTOCOL",L"https:ssh:file");
+        std::vector<std::wstring> wide;
+        for (size_t i=1;i<words.size();i++) wide.push_back(fs::u8path(words[i]).wstring());
+        string data;
+        const int code=int(launch(git,wide,&data));
+#else
         std::vector<char*> argv;
         for (auto &word:words) argv.push_back(word.data());
         argv.push_back(nullptr);
@@ -613,11 +725,11 @@ static JSValue files(JSContext *ctx,JSValueConst,int argc,JSValueConst *args,int
         while (waitpid(pid,&status,0)<0 && errno==EINTR) {}
         const int code=WIFEXITED(status)?WEXITSTATUS(status):1;
         if (code==127) return JS_NULL;
+#endif
         JSValue reply=JS_NewObject(ctx);
         JS_SetPropertyStr(ctx,reply,"code",JS_NewInt32(ctx,code));
         JS_SetPropertyStr(ctx,reply,"out",validText(data)?js(ctx,data):JS_NULL);
         return reply;
-#endif
     } catch (const std::exception &e) {
         return JS_ThrowInternalError(ctx,"%s",e.what());
     }
@@ -627,12 +739,11 @@ static const size_t stackSize=sizeof(void*)>4?size_t(512)<<20:size_t(64)<<20;
 #ifdef _WIN32
 static int start(int argc, wchar_t **argv) {
     const bool windows=true;
-    const size_t usable=3*1024*1024;
 #else
 static int start(int argc,char **argv) {
     const bool windows=false;
-    const size_t usable=stackSize-stackSize/8;
 #endif
+    const size_t usable=stackSize-stackSize/8;
     JSRuntime *rt=JS_NewRuntime();
     if (!rt) return 2;
     JS_SetMaxStackSize(rt,usable);
@@ -651,9 +762,7 @@ static int start(int argc,char **argv) {
     fn("create",2,Create);
     fn("compile",3,Compile);
     fn("readExact",1,ReadExact);
-#ifndef _WIN32
     fn("runNative",2,RunNative);
-#endif
 #ifdef __linux__
     fn("targets",4,Targets);
     JS_SetPropertyStr(ctx,api,"wasmEngine",js(ctx,"wasm3 " M3_VERSION));
@@ -686,9 +795,7 @@ static int start(int argc,char **argv) {
     netFn("fetch",4,HttpFetch);
     netFn("fetchAll",1,HttpFetchAll);
     JS_SetPropertyStr(ctx,api,"http",net);
-#ifdef __linux__
     JS_SetPropertyStr(ctx,api,"load",JS_NewCFunction(ctx,loadModule,"load",1));
-#endif
     JSValue dirs=JS_NewObject(ctx);
     auto dirFn=[&](const char *name,int n,FolderAction action){
         JS_SetPropertyStr(ctx,dirs,name,JS_NewCFunctionMagic(ctx,folders,name,n,JS_CFUNC_generic_magic,action));
@@ -723,10 +830,25 @@ static int start(int argc,char **argv) {
     return result;
 }
 #ifdef _WIN32
+struct Command { int argc; wchar_t **argv; };
 int wmain(int argc, wchar_t **argv) {
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     for (auto stream:{stdin,stdout,stderr}) _setmode(_fileno(stream),_O_BINARY);
-    return start(argc,argv);
+    Command command{argc,argv};
+    auto run=[](void *data)->DWORD {
+        auto *c=static_cast<Command*>(data);
+        start(c->argc,c->argv);
+        return 0;
+    };
+    HANDLE thread=CreateThread(nullptr,stackSize,run,&command,STACK_SIZE_PARAM_IS_A_RESERVATION,nullptr);
+    if (!thread) {
+        std::cerr<<"YAVR: Cannot reserve a stack\n";
+        return 2;
+    }
+    WaitForSingleObject(thread,INFINITE);
+    std::cout.flush();
+    return result;
 }
 #else
 struct Command { int argc; char **argv; };

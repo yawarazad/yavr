@@ -110,15 +110,26 @@ print "Hello, world!"
 
 [Run it now](https://yawarazad.github.io/yavr/playground.html#hello). No account or install required.
 
-### Install on Linux x86-64
+### Install
 
-[Download 0.1.0-alpha.20](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+| System | Download |
+| --- | --- |
+| Windows 10 and 11, x86-64 | [yavr-0.1.0-alpha.21-windows-x86_64.zip](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-windows-x86_64.zip) |
+| macOS 11 or later, Apple silicon | [yavr-0.1.0-alpha.21-macos-aarch64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-macos-aarch64.tar.xz) |
+| macOS 11 or later, Intel | [yavr-0.1.0-alpha.21-macos-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-macos-x86_64.tar.xz) |
+| Linux x86-64 | [yavr-0.1.0-alpha.21-linux-x86_64.tar.xz](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz) |
 
-Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
+Extract the folder and run `yavr` in it. [First steps, checksums and what works on each system](https://yawarazad.github.io/yavr/platforms.html#install). Desktop windows and C libraries still need Linux.
+
+### More to try on Linux
+
+[Download 0.1.0-alpha.21](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz) · [SHA-256 checksum](https://yawarazad.github.io/yavr/downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz.sha256) · [Installation instructions](https://yawarazad.github.io/yavr/platforms.html#install)
+
+Save both files in a new directory and check the archive with `sha256sum -c yavr-0.1.0-alpha.21-linux-x86_64.tar.xz.sha256`. After it prints `OK`, run the following commands.
 
 ```sh
-tar -xf yavr-0.1.0-alpha.20-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.20-linux-x86_64
+tar -xf yavr-0.1.0-alpha.21-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.21-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr todo.yavr add "Buy tea"
@@ -217,9 +228,9 @@ Use compiler facts to guide edits. Inspect a project for imports, inferred types
 | Area | What works today | Next milestone |
 | --- | --- | --- |
 | Language | Inferred types, decimals, floats, records, maps, generic functions, modules, lists, matching, error propagation, JSON, loops and tests | [The next programs](ROADMAP.md#how-we-choose-what-to-build) |
-| Toolchain | Standalone Linux x86-64 CLI, browser playground, formatter, language server and VS Code extension | Broader installation coverage and a debugger |
+| Toolchain | Standalone command for Windows, macOS and Linux, browser playground, formatter, language server and VS Code extension | Desktop windows on Windows and macOS, and a debugger |
 | Web and native | Shared scalar functions, generated C/C++ headers and test replay | [Whole programs on the web through C](spec/wasm-from-c.md) |
-| Apps and games | Working examples with host-provided controls | Graphics, audio, native UI and mobile builds |
+| Apps and games | Apps and games as offline pages and Linux windows | Android and iOS |
 
 Use trusted code. [Native memory management](SPEC.md#101-native-memory) reclaims unused storage automatically. Live data can still exhaust system memory. WebAssembly and Linux library builds use the [portable subset](SPEC.md#91-portable-subset). The language and calling conventions can change during alpha.
 

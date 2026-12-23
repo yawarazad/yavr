@@ -146,7 +146,7 @@ static int valid_text(const unsigned char *s, size_t size) {
   return 1;
 }
 static int read_file(const char *path, const char **out, int line) {
-  FILE *file = fopen(path, "rb");
+  FILE *file = open_file(path, "rb");
   if (file) {
     size_t size, ok;
     char *data = read_all(file, &size, line);
@@ -164,7 +164,7 @@ static int read_file(const char *path, const char **out, int line) {
   return 0;
 }
 static int write_file(const char *path, const char *text, const char **out, int line) {
-  FILE *file = fopen(path, "wb");
+  FILE *file = open_file(path, "wb");
   if (file) {
     size_t size = strlen(text);
     int ok = fwrite(text, 1, size, file) == size;

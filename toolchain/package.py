@@ -1,4 +1,8 @@
-"""Package the Linux x86-64 CLI for YAVR's download page without build paths or timestamps."""
+"""Package the YAVR command for the download page without build paths or timestamps.
+
+Without --target this packages the Linux x86-64 build.
+"""
+import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -6,23 +10,37 @@ from pathlib import Path
 import platform
 import subprocess
 import tarfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/downloads"
 BIN = ROOT / ".build/yavr"
+TARGETS = ("windows-x86_64", "macos-aarch64", "macos-x86_64")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", choices=TARGETS)
+    target = parser.parse_args().target
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        raise SystemExit("The current download targets Linux x86-64 only.")
+        raise SystemExit("Package on Linux x86-64.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
     if version != json.loads((ROOT / "package.json").read_text())["version"]:
         raise SystemExit("Build the current version with toolchain/build.py before packaging.")
-    name = f"yavr-{version}-linux-x86_64"
+    system = target or "linux-x86_64"
+    windows = system.startswith("windows")
+    program = "yavr.exe" if windows else "yavr"
+    binary = ROOT / ".build" / target / program if target else BIN
+    frozen = ROOT / ".build" / (target or "") / "bundle.h"
+    # Both hold the same frontend after their first line, the platform name.
+    if frozen.read_text().split("\n", 1)[1] != (ROOT / ".build/bundle.h").read_text().split("\n", 1)[1]:
+        raise SystemExit(f"Build {system} from the current sources before packaging.")
+    readme = "README" + (f"-{system.split('-')[0]}" if target else "") + ".txt"
+    name = f"yavr-{version}-{system}"
     OUT.mkdir(exist_ok=True)
-    archive = OUT / (name + ".tar.xz")
+    archive = OUT / (name + (".zip" if windows else ".tar.xz"))
     contents = {
-        "yavr": BIN,
+        program: binary,
         "LICENSE": ROOT / "LICENSE",
         "QuickJS-LICENSE.txt": ROOT / "toolchain/QuickJS-LICENSE.txt",
         "Wasm3-LICENSE.txt": ROOT / "toolchain/Wasm3-LICENSE.txt",
@@ -50,15 +68,23 @@ def main():
         "split.yavr": ROOT / "examples/portable/split.yavr",
         "signal.yavr": ROOT / "examples/portable/signal.yavr",
         "repeat.yavr": ROOT / "examples/commands/repeat.yavr",
-        "README.txt": ROOT / "toolchain/README.txt",
+        "README.txt": ROOT / "toolchain" / readme,
     }
-    with tarfile.open(archive, "w:xz", format=tarfile.USTAR_FORMAT) as package:
-        for member, path in contents.items():
-            data = path.read_bytes()
-            info = tarfile.TarInfo(name + "/" + member)
-            info.size = len(data)
-            info.mode = 0o755 if member == "yavr" else 0o644
-            package.addfile(info, BytesIO(data))
+    if windows:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as package:
+            for member, path in contents.items():
+                info = zipfile.ZipInfo(name + "/" + member)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                package.writestr(info, path.read_bytes())
+    else:
+        with tarfile.open(archive, "w:xz", format=tarfile.USTAR_FORMAT) as package:
+            for member, path in contents.items():
+                data = path.read_bytes()
+                info = tarfile.TarInfo(name + "/" + member)
+                info.size = len(data)
+                info.mode = 0o755 if member == program else 0o644
+                package.addfile(info, BytesIO(data))
     digest = sha256(archive.read_bytes()).hexdigest()
     manifest = f"{digest}  {archive.name}\n"
     (OUT / (archive.name + ".sha256")).write_text(manifest, encoding="ascii")

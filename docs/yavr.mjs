@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha20";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha20";
+import { timeOperation } from "./time.mjs?v=alpha21";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha21";
 import {
   textFunctions,
   textOperation,
@@ -13,17 +13,17 @@ import {
   timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha20";
-import { Json, jsonOperation } from "./json.mjs?v=alpha20";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha20";
+} from "./standard.mjs?v=alpha21";
+import { Json, jsonOperation } from "./json.mjs?v=alpha21";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha21";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha20";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha20";
-import { validate } from "./check.mjs?v=alpha20";
-import { isFunction } from "./types.mjs?v=alpha20";
+} from "./decimal.mjs?v=alpha21";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha21";
+import { validate } from "./check.mjs?v=alpha21";
+import { isFunction } from "./types.mjs?v=alpha21";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),

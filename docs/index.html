@@ -6,7 +6,7 @@
     <title>YAVR — A General-Purpose Programming Language for People and AI</title>
     <meta
       name="description"
-      content="Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap."
+      content="Write simple, typed YAVR programs, run tests, and build apps for Windows, macOS, Linux and the web. Play a game, try the editor or explore the roadmap."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,22 +18,22 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/" />
     <meta
       property="og:description"
-      content="Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap."
+      content="Write simple, typed YAVR programs, run tests, and build apps for Windows, macOS, Linux and the web. Play a game, try the editor or explore the roadmap."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha21" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha20" />
+    <link rel="stylesheet" href="style.css?v=alpha21" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "name": "YAVR — A General-Purpose Programming Language for People and AI",
         "url": "https://yawarazad.github.io/yavr/",
-        "description": "Write simple, typed YAVR programs, run tests, and compile functions for Linux and WebAssembly. Play a game, try the editor or explore the roadmap.",
+        "description": "Write simple, typed YAVR programs, run tests, and build apps for Windows, macOS, Linux and the web. Play a game, try the editor or explore the roadmap.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -43,7 +43,7 @@
           "codeRepository": "https://github.com/yawarazad/yavr",
           "license": "https://github.com/yawarazad/yavr/blob/main/LICENSE",
           "programmingLanguage": "JavaScript",
-          "version": "0.1.0-alpha.20"
+          "version": "0.1.0-alpha.21"
         }
       }
     </script>
@@ -129,7 +129,7 @@
         <div class="wrap columns">
           <div class="intro">
             <a class="version" href="releases.html"
-              ><span>v0.1.0-alpha.20</span> New in YAVR
+              ><span>v0.1.0-alpha.21</span> New in YAVR
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -143,7 +143,7 @@
             ></a>
             <h1>YAVR<span class="sr"> programming language</span></h1>
             <p class="lead">One language. <span>Every platform.</span></p>
-            <p>YAVR is a general-purpose language for people and AI coding tools. Start with one line. Grow it into tested code that runs on Linux and the web.</p>
+            <p>YAVR is a general-purpose language for people and AI coding tools. Start with one line. Grow it into tested code that runs on Windows, macOS, Linux and the web.</p>
             <div class="actions">
               <a href="docs.html" class="primary"
                 >Get started
@@ -172,7 +172,7 @@
                 Playground</a
               >
             </div>
-            <div class="hero-links"><a href="platforms.html#install">Download for Linux</a><span>·</span><a href="roadmap.html">See the roadmap</a></div>
+            <div class="hero-links"><a href="platforms.html#install">Download for Windows, macOS or Linux</a><span>·</span><a href="roadmap.html">See the roadmap</a></div>
           </div>
           <div class="hero-code">
             <section class="editor" id="play" aria-label="Run YAVR in the browser">
@@ -418,9 +418,9 @@ for n in [1, 2, 3]:
         <h2>Write it once. Check it everywhere.</h2>
         <p>Our goal is one simple language for web apps, games, desktop, mobile, servers and everyday scripts. Keep your functions and tests when you move between them.</p>
         <div class="stage-grid">
-          <a href="platforms.html"><small>Available now</small><h3>Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. Try the standalone Linux tool.</p><b>Build your first module →</b></a>
+          <a href="platforms.html"><small>Available now</small><h3>Windows, macOS, Linux and the browser</h3><p>Run scripts, create native programs or export integer functions to a web page. One small folder, nothing to install.</p><b>Build your first module →</b></a>
           <a href="playground.html#calculator"><small>Everyday programs</small><h3>Programs you can finish</h3><p>Write a to-do list that saves to a file, a sales report or a calculator. Lists grow, enums carry values and functions can be passed around.</p><b>Try the calculator →</b></a>
-          <a href="roadmap.html#phase4"><small>Planned</small><h3>Apps and games</h3><p>Follow the plans for storage, graphics, sound, accessible controls and mobile packaging.</p><b>Explore all phases →</b></a>
+          <a href="apps/bounce.html"><small>Available now</small><h3>Apps and games</h3><p>Write an app as a few functions. Build one page that works offline, with drawings, sound, touch and saving.</p><b>Play Bounce →</b></a>
         </div>
       </div></section>
       <section class="wrap paths">
@@ -582,7 +582,7 @@ greetings.yavr
                 <pre><code>PASS greetings.yavr / greeting</code></pre>
               </div>
               <div data-panel="build" hidden>
-                <span>Linux with GCC or Clang</span>
+                <span>macOS or Linux with GCC or Clang</span>
                 <pre><code>node yavr build examples/hello_app/main.yavr -o hello
 ./hello Ada</code></pre>
                 <span>Output</span>
@@ -646,8 +646,8 @@ Hello, Ada!</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha20"></script>
-    <script type="module" src="play.mjs?v=alpha20"></script>
-    <script type="module" src="signal.mjs?v=alpha20"></script>
+    <script src="ui.js?v=alpha21"></script>
+    <script type="module" src="play.mjs?v=alpha21"></script>
+    <script type="module" src="signal.mjs?v=alpha21"></script>
   </body>
 </html>

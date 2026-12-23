@@ -20,13 +20,13 @@
       property="og:description"
       content="Get YAVR Alpha 16 for Linux. Read and write JSON, summarize measurements in your browser and explore earlier releases."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha21" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha20" />
+    <link rel="stylesheet" href="style.css?v=alpha21" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -166,6 +166,25 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha21">0.1.0-alpha.21</h2>
+          <p class="date">23 December 2026</p>
+          <p>
+            <strong>YAVR runs on Windows and macOS.</strong>
+            <a href="platforms.html#install">Download one folder</a>, extract it and run your programs. Nothing is
+            installed and no other software is needed.
+          </p>
+          <pre>.\yavr todo.yavr add "Buy tea"
+.\yavr build bounce.yavr --target app</pre>
+          <ul>
+            <li>Files, folders, dates, web requests, web services, packages, tests, app pages and the VS Code
+              extension work the same on all three systems.</li>
+            <li>With a C compiler, <code>build</code> and <code>--native</code> make fast native programs there too.</li>
+            <li><a href="https://github.com/yawarazad/yavr/blob/main/toolchain/system_check.py">One check</a> runs the
+              published downloads on real Windows, Mac and Linux machines.</li>
+            <li>Desktop windows, C libraries, shared libraries and native test replay still need Linux.</li>
+            <li>The builds are not signed by a paid publisher, so Windows and macOS ask before the first start.
+              <a href="platforms.html#windows">Check the checksum first</a>.</li>
+          </ul>
           <h2 id="alpha20">0.1.0-alpha.20</h2>
           <p class="date">23 December 2026</p>
           <p>
@@ -648,6 +667,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha20"></script>
+    <script src="ui.js?v=alpha21"></script>
   </body>
 </html>

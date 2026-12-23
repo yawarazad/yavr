@@ -1,9 +1,9 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha20";
-import { format } from "./docs/format.mjs?v=alpha20";
-import { variants } from "./docs/check.mjs?v=alpha20";
-import { parameters, showType } from "./docs/types.mjs?v=alpha20";
-import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha20";
-import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha20";
+import { prepare } from "./docs/yavr.mjs?v=alpha21";
+import { format } from "./docs/format.mjs?v=alpha21";
+import { variants } from "./docs/check.mjs?v=alpha21";
+import { parameters, showType } from "./docs/types.mjs?v=alpha21";
+import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha21";
+import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha21";
 import { packageReader } from "./packages.mjs";
 // A language server on standard input and output. It uses the same parser and
 // checker as every other command, and never runs the program.
@@ -37,9 +37,15 @@ const methods = {
   Text: ["slice"],
 };
 const plain = (t) => showType(t ?? "").replace(/[$\w/]+::/g, "");
-const toPath = (uri) => decodeURIComponent(uri.replace(/^file:\/\//, ""));
+// A Windows path such as c:/tea has one more slash in an address.
+const toPath = (uri) =>
+  decodeURIComponent(uri.replace(/^file:\/\//, "")).replace(
+    /^\/(?=[A-Za-z]:\/)/,
+    "",
+  );
 const toUri = (path) =>
-  "file://" + path.split("/").map(encodeURIComponent).join("/");
+  (path.startsWith("/") ? "file://" : "file:///") +
+  path.split("/").map(encodeURIComponent).join("/");
 const range = (line, from, to) => ({
   start: { line, character: from },
   end: { line, character: to },

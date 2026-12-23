@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Install YAVR on Linux and Build WebAssembly Modules</title>
+    <title>Install YAVR on Windows, macOS and Linux</title>
     <meta
       name="description"
-      content="Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+      content="Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/platforms.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -14,26 +14,26 @@
     <meta name="author" content="Yawar Azad" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="YAVR" />
-    <meta property="og:title" content="Install YAVR on Linux and Build WebAssembly Modules" />
+    <meta property="og:title" content="Install YAVR on Windows, macOS and Linux" />
     <meta property="og:url" content="https://yawarazad.github.io/yavr/platforms.html" />
     <meta
       property="og:description"
-      content="Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+      content="Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha20" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha21" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha20" />
+    <link rel="stylesheet" href="style.css?v=alpha21" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "Install YAVR on Linux and Build WebAssembly Modules",
+        "name": "Install YAVR on Windows, macOS and Linux",
         "url": "https://yawarazad.github.io/yavr/platforms.html",
-        "description": "Get the standalone YAVR Linux CLI. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C.",
+        "description": "Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C.",
         "inLanguage": "en",
         "author": {
           "@type": "Person",
@@ -129,7 +129,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#install">Linux x86-64</a><a href="#inputs">Command inputs</a
+          <a href="#install">Download</a><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#inputs">Command inputs</a
           ><a href="#web">Build WebAssembly</a><a href="#native">Build for Linux</a
           ><a href="#limits">Portable functions</a><a href="#source">Build from source</a>
           <hr />
@@ -142,28 +142,92 @@
           <h1>Install YAVR</h1>
           <p>
             Try the <a href="playground.html#split">browser editor</a> without installing anything, or run the
-            same code from a Linux terminal. The standalone tool includes the precompiled frontend, QuickJS and wasm3.
+            same code from a terminal on Windows, macOS or Linux. The standalone tool includes the precompiled frontend, QuickJS and wasm3.
             It runs without a separate Node.js or Python installation.
           </p>
-          <h2 id="install">Linux x86-64</h2>
+          <h2 id="install">Download</h2>
+          <ul>
+            <li><a download href="downloads/yavr-0.1.0-alpha.21-windows-x86_64.zip">Windows 10 and 11, x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.21-windows-x86_64.zip.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.21-macos-aarch64.tar.xz">macOS 11 or later, Apple silicon</a> · <a download href="downloads/yavr-0.1.0-alpha.21-macos-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.21-macos-x86_64.tar.xz">macOS 11 or later, Intel</a> · <a download href="downloads/yavr-0.1.0-alpha.21-macos-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz">Linux x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
+          </ul>
+          <p>
+            Every download is one folder with the command, examples and a README. Nothing is installed, so
+            deleting the folder removes YAVR. To update, use the folder of a newer version instead.
+          </p>
+          <table>
+            <thead><tr><th>What works</th><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead>
+            <tbody>
+              <tr><td>Run, check, test and format programs</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Files, folders, dates, HTTP and web services</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Packages and editor support</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>App pages and WebAssembly</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Native programs</td><td>With MinGW-w64 GCC</td><td>With Apple’s command line tools</td><td>With GCC or Clang</td></tr>
+              <tr><td>Desktop windows, C libraries, shared libraries, native test replay</td><td>Not yet</td><td>Not yet</td><td>Yes</td></tr>
+            </tbody>
+          </table>
+          <p>
+            <a href="https://github.com/yawarazad/yavr/blob/main/toolchain/system_check.py">One check</a> runs
+            these downloads on real Windows, Apple silicon, Intel Mac and Linux machines
+            <a href="https://github.com/yawarazad/yavr/actions">at every change</a>.
+          </p>
+          <h2 id="windows">Windows</h2>
+          <p>
+            In PowerShell, compare the checksum with the downloaded one, then extract the folder and start a
+            program. These builds are not signed by a paid publisher, so Windows may say that it protected your PC.
+            Once the checksum matches, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
+          </p>
+          <pre>
+Get-FileHash yavr-0.1.0-alpha.21-windows-x86_64.zip
+Expand-Archive yavr-0.1.0-alpha.21-windows-x86_64.zip .
+cd yavr-0.1.0-alpha.21-windows-x86_64
+.\yavr hello.yavr
+.\yavr todo.yavr add "Buy tea"
+.\yavr build bounce.yavr --target app</pre
+          >
+          <p>
+            To use <code>yavr</code> in every folder, search the Start menu for <strong>Edit environment variables for
+            your account</strong> and add the folder to <code>Path</code>. For native programs install MinGW-w64 GCC, for
+            example with <code>winget install BrechtSanders.WinLibs.POSIX.UCRT</code>.
+          </p>
+          <h2 id="macos">macOS</h2>
+          <p>
+            Choose the Intel download on a Mac with an Intel processor. macOS may refuse a file from a browser because
+            these builds are not signed by a registered Apple developer. Once the checksum matches,
+            <code>xattr</code> allows this one file.
+          </p>
+          <pre>
+shasum -a 256 -c yavr-0.1.0-alpha.21-macos-aarch64.tar.xz.sha256
+tar -xf yavr-0.1.0-alpha.21-macos-aarch64.tar.xz
+cd yavr-0.1.0-alpha.21-macos-aarch64
+xattr -d com.apple.quarantine yavr
+./yavr hello.yavr
+./yavr build bounce.yavr --target app</pre
+          >
+          <p>
+            <code>No such xattr</code> means that the file was never blocked. For native programs run
+            <code>xcode-select --install</code> once.
+          </p>
+          <h2 id="linux">Linux</h2>
           <p>
             This is an experimental build for trusted programs. The prebuilt command requires glibc 2.38 or
             later and libstdc++ with GLIBCXX_3.4.29 or later. On older systems,
             <a href="#source">build locally</a>.
           </p>
           <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz"
+            <a class="primary" download href="downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz"
               >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
+            ><a download href="downloads/yavr-0.1.0-alpha.21-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
           </div>
           <p>
             Save both downloads in a fresh directory. In that directory, check the archive before extracting
             it. Continue if the check prints <code>OK</code>.
           </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.20-linux-x86_64.tar.xz.sha256</pre>
+          <pre>sha256sum -c yavr-0.1.0-alpha.21-linux-x86_64.tar.xz.sha256</pre>
           <pre>
-tar -xf yavr-0.1.0-alpha.20-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.20-linux-x86_64
+tar -xf yavr-0.1.0-alpha.21-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.21-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr measurements.yavr
@@ -412,6 +476,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha20"></script>
+    <script src="ui.js?v=alpha21"></script>
   </body>
 </html>

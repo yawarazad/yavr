@@ -74,6 +74,8 @@ for (const file of [
   "docs/platforms.html",
   "docs/index.html",
   "toolchain/README.txt",
+  "toolchain/README-windows.txt",
+  "toolchain/README-macos.txt",
 ])
   update(file, (s) => s.replace(/0\.1\.0-alpha\.\d+/g, version));
 

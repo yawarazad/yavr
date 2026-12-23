@@ -10,21 +10,32 @@ const version = JSON.parse(readFileSync("package.json")).version;
 const name = "yavr-" + version + "-linux-x86_64";
 const archive = "docs/downloads/" + name + ".tar.xz";
 
+const downloads = [
+  "linux-x86_64.tar.xz",
+  "macos-aarch64.tar.xz",
+  "macos-x86_64.tar.xz",
+  "windows-x86_64.zip",
+].map((system) => "yavr-" + version + "-" + system);
+
 function verifyDigest() {
-  const digest = createHash("sha256")
-    .update(readFileSync(archive))
-    .digest("hex");
-  assert.equal(
-    readFileSync(archive + ".sha256", "utf8"),
-    digest + "  " + name + ".tar.xz\n",
-  );
+  for (const file of downloads) {
+    const path = "docs/downloads/" + file;
+    const digest = createHash("sha256")
+      .update(readFileSync(path))
+      .digest("hex");
+    assert.equal(
+      readFileSync(path + ".sha256", "utf8"),
+      digest + "  " + file + "\n",
+    );
+  }
 }
 
 test("download page links the current CLI version, checksum and examples", () => {
   verifyDigest();
   const html = readFileSync("docs/platforms.html", "utf8");
-  for (const extension of [".tar.xz", ".tar.xz.sha256"])
-    assert.ok(html.includes('href="downloads/' + name + extension + '"'));
+  for (const file of downloads)
+    for (const extension of ["", ".sha256"])
+      assert.ok(html.includes('href="downloads/' + file + extension + '"'));
   for (const file of [
     "docs/releases.html",
     "docs/llms.txt",
