@@ -1,5 +1,5 @@
-import { builtinRecords } from "./standard.mjs?v=alpha18";
-import { showType } from "./types.mjs?v=alpha18";
+import { builtinRecords } from "./standard.mjs?v=alpha19";
+import { showType } from "./types.mjs?v=alpha19";
 // One project loader is shared by the browser, the CLI and the C backend.
 // Only the host decides where files come from. Imports are sibling identifiers.
 const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);

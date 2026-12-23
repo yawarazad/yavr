@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.18 · 23 December 2026 · Experimental**
+**0.1.0-alpha.19 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -600,9 +600,23 @@ Callbacks, structures, byte buffers and functions with a variable number of argu
 
 [Expense tracker](examples/database/expenses.yavr) · [SQLite module](examples/database/sqlite.yavr) · [Tests](foreign.test.mjs)
 
+### 9.4 Formatting and editors
+
+`yavr format FILE...` rewrites files in the standard layout. `--check` changes nothing, lists the files that need formatting and exits with 1 if there are any. `-` reads standard input and prints the result.
+
+- Each level is indented by four spaces. Operators have a space on both sides. Blocks, records and enums have spaces inside their braces, and maps do not. Two spaces come before a comment at the end of a line.
+- Line breaks, comments and single blank lines stay where they are. Several blank lines become one. Lines are never split or joined.
+- A file is written only if the result parses to the same program. A file with a syntax error is left alone and exits with 2.
+
+`yavr lsp` is a language server on standard input and output. It supports diagnostics, hover, definitions, completion, document symbols and formatting for files on disk. Unsaved changes count in every open file that imports them. It never runs the program.
+
+[Editor tests](editor.test.mjs) · [VS Code extension](editors/vscode)
+
 ## 10. Diagnostics and limits
 
 `W001` reports a variable that no code reads, as in `Unused variable totl. Did you mean total?` An assignment to a misspelled name creates a new variable, and this warning is how the checker catches it. Start a name with an underscore to silence it. Warnings go to standard error and never change the exit code. `check --json` lists them under `warnings`.
+
+A program with several mistakes gets one line for each, in source order and up to 20. Mistakes that only follow from another are left out: a statement is reported once, and a name whose value is wrong is not reported where it is used. Syntax errors come first, because types are checked only when every line can be read. With `--json`, the usual fields describe the first mistake the checker met and `errors` lists all of them when there are several.
 
 Use `yavr check FILE --json` for static checks and `yavr inspect FILE --json` for declarations, source positions and signatures. Neither runs the script. Inspection schema 1 contains an entry filename and files with imports, functions, enums, records and tests. Generic functions include an ordered array of type parameter names under `typeParameters`. Other functions omit this field. Each record includes its name, visibility, declaration position and an ordered array of fields. Each field has a name, type, line and column. A module qualifier identifies types from a sibling file. Locations, when present, are one-based. Text columns count UTF-16 code units. JSON diagnostics go to standard error and successful results to standard output. A test failure can include a list of test results.
 

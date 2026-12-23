@@ -1,0 +1,48 @@
+{
+  "scopeName": "source.yavr",
+  "patterns": [
+    { "name": "comment.line.yavr", "match": "(#|//).*$" },
+    {
+      "name": "string.quoted.yavr",
+      "match": "\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'"
+    },
+    {
+      "match": "\\b(fn)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.yavr" },
+        "2": { "name": "entity.name.function.yavr" }
+      }
+    },
+    {
+      "match": "\\b(record|enum|type)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.yavr" },
+        "2": { "name": "entity.name.type.yavr" }
+      }
+    },
+    {
+      "name": "keyword.control.yavr",
+      "match": "\\b(if|else|for|in|while|break|continue|match|return|assert|with(?=\\s+\\w+\\s*=)|from|import|as)\\b"
+    },
+    {
+      "name": "keyword.declaration.yavr",
+      "match": "\\b(pub|fn|test|uses|let|var|extern(?=\\s*[\"'])|closes)\\b"
+    },
+    { "name": "keyword.operator.word.yavr", "match": "\\b(and|or|not)\\b" },
+    { "name": "constant.language.yavr", "match": "\\b(true|false|None)\\b" },
+    {
+      "name": "support.type.yavr",
+      "match": "\\b(Int32|Int|Decimal|Float|Bool|Text|Unit|List|Map|Option|Result|Json|Pointer)\\b"
+    },
+    { "name": "entity.name.type.yavr", "match": "\\b[A-Z]\\w*\\b" },
+    {
+      "name": "constant.numeric.yavr",
+      "match": "\\b\\d+(\\.\\d+)?([eE][+-]?\\d+)?f?\\b"
+    },
+    {
+      "name": "entity.name.function.call.yavr",
+      "match": "\\b[a-z_]\\w*(?=\\()"
+    },
+    { "name": "keyword.operator.yavr", "match": "=>|->|[+*/%=<>!-]=?|\\?" }
+  ]
+}

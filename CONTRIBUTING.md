@@ -36,6 +36,14 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 For a versioned Linux x86-64 distribution, review the version and runtime requirements before running `python3 toolchain/package.py`. This writes the release archive and its checksum in docs/downloads. Run the distribution tests on a supported machine before publishing. Rebuild in a clean directory and compare checksums using the same toolchain. Treat each versioned download as immutable once published.
 
+## Reproducing the Alpha 19 checks
+
+1. Run `node --test`. Repeat `editor.test.mjs` with the standalone build as `YAVR_CLI=.build/yavr node --test editor.test.mjs`. It respaces every program in the repository at random and expects the formatter to recover it.
+2. Run `python3 toolchain/extension.py` to pack the VS Code extension. The same sources give the same bytes.
+3. Follow the Alpha 18 steps below with the Alpha 19 sources.
+
+The checker runs normally until the first mistake. Then `mistakes` in `docs/yavr.mjs` runs it again with a list to fill. Throw `quiet` in `docs/check.mjs` where a value is unknown only because of an earlier mistake.
+
 ## Reproducing the Alpha 18 checks
 
 1. Run `node --test`. Repeat `packages.test.mjs` with the standalone build as `YAVR_CLI=.build/yavr node --test packages.test.mjs`. The tests make their own git repositories and need no network.

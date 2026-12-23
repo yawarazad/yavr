@@ -4,20 +4,20 @@ import {
   builtinRecords,
   hostFunctions,
   orderable,
-} from "./standard.mjs?v=alpha18";
+} from "./standard.mjs?v=alpha19";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=alpha18";
-import { inferSignatures } from "./infer.mjs?v=alpha18";
-import { recordRules } from "./records.mjs?v=alpha18";
+} from "./types.mjs?v=alpha19";
+import { inferSignatures } from "./infer.mjs?v=alpha19";
+import { recordRules } from "./records.mjs?v=alpha19";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha18";
+} from "./generics.mjs?v=alpha19";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -77,7 +77,26 @@ export function validate(
   scopes,
   records,
   warnings = [],
+  found,
 ) {
+  // Once a mistake is known, whatever depends on it stays quiet.
+  const quiet = Symbol("quiet");
+  const unknown = () => {
+    throw quiet;
+  };
+  // Without a list the first mistake stops the check.
+  function attempt(action, after) {
+    if (!found) return action();
+    try {
+      return action();
+    } catch (e) {
+      if (e !== quiet) {
+        if (!e.code) throw e;
+        found.push(e);
+      }
+      return after?.();
+    }
+  }
   if (!functions.size && !tests.size && !enums.size && !records.size)
     fail('Try a first line like print "Hello, world!"');
   // Shared by all modules. User declarations alone appear in project inspection.
@@ -120,7 +139,7 @@ export function validate(
       fail("Unknown type " + t, loc, "E102");
   }
   const rules = recordRules(records, enums, parameters, declared, fail);
-  inferSignatures(functions, tests, fail, enums, rules);
+  inferSignatures(functions, tests, fail, enums, rules, found);
   function needsContext(n) {
     if (n.list) return n.list.every(needsContext);
     if (n.entries) return n.entries.every(({ item }) => needsContext(item));
@@ -137,6 +156,7 @@ export function validate(
     return n.tag === "None" || (["Ok", "Err"].includes(n.name) && !!n.args);
   }
 
+  const known = (f) => !found || (f.result && f.params.every((p) => p.type));
   function requireType(got, want, loc, field) {
     if (want && got !== want)
       fail(
@@ -206,6 +226,7 @@ export function validate(
       const { loc, name, op } = n;
       function infer() {
         if (n.lambda) {
+          if (found && (!n.type || n.params.some((p) => !p.type))) unknown();
           const scope = new Map(env);
           for (const p of n.params) {
             declared(p.type, p.loc, fn.typeParameters);
@@ -223,6 +244,7 @@ export function validate(
         }
         if (n.fnref) {
           const f = functions.get(n.fnref);
+          if (!known(f)) unknown();
           if (f.foreign)
             fail(
               "Wrap the C function to pass it on, as in fn(x) = " +
@@ -270,6 +292,7 @@ export function validate(
           return t;
         }
         if (n.propagate) {
+          if (found && !fn.lambda && !fn.test && !fn.result) unknown();
           if (fn.lambda)
             fail(
               "Use ? in a named function. A short function cannot return early.",
@@ -439,7 +462,7 @@ export function validate(
             return result;
           }
           if (name === "print") {
-            if (!fn.consoleWrite)
+            if (!fn.consoleWrite && !fn.unsure)
               fail(
                 fn.lambda
                   ? "A function value cannot print. Return the text instead."
@@ -607,7 +630,7 @@ export function validate(
           if (f?.script)
             fail("A script cannot be called as a function", loc, "E101");
           if (!f) fail("Unknown function " + name, loc, "E101");
-          if (f.consoleWrite && !fn.consoleWrite)
+          if (f.consoleWrite && !fn.consoleWrite && !fn.unsure)
             fail(name + " needs uses {ConsoleWrite}", loc, "E105");
           if (n.args.length !== f.params.length)
             fail(
@@ -615,7 +638,12 @@ export function validate(
               loc,
               "E102",
             );
+          if (!known(f)) {
+            n.args.forEach((arg, i) => expr(arg, f.params[i].type));
+            unknown();
+          }
           if (f.typeParameters) {
+            if (found && n.typeArguments?.every(Boolean) !== true) unknown();
             for (const type of n.typeArguments) {
               if (/\bUnit\b/.test(type))
                 fail("A type argument cannot contain Unit", loc, "E102");
@@ -632,6 +660,7 @@ export function validate(
         }
         if (name) {
           const cell = lookup(name, loc);
+          if (!cell.type) unknown();
           if (!n.update) cell.read = true;
           return cell.type;
         }
@@ -683,10 +712,49 @@ export function validate(
       if (!isFunction(type)) noFunctions(type, loc);
       return (n.t = requireType(type, want, loc, field));
     }
-    let returns = false;
+    let returns = false,
+      broken = false;
     for (const s of body) {
+      if (returns)
+        attempt(
+          () => fail("Unreachable statement", s.loc, "E106"),
+          () => (returns = false),
+        );
+      attempt(
+        () => statement(s),
+        () => {
+          broken = true;
+          recover(s);
+        },
+      );
+    }
+    // Look inside a statement whose first line is wrong, and let later lines
+    // use the names it introduces.
+    function recover(s) {
+      let type = s.type;
+      if (
+        type &&
+        !attempt(() => declared(type, s.loc, fn.typeParameters) ?? true)
+      )
+        type = undefined;
+      const cell = { type, mutable: true, read: true, loc: s.loc };
+      if (["let", "var", "assign"].includes(s.kind) && !env.has(s.name))
+        env.set(s.name, cell);
+      const loop = inLoop || s.kind === "for" || s.kind === "while";
+      const inner = new Map(env);
+      if (s.kind === "for" || s.kind === "with")
+        inner.set(s.name, { ...cell, type: undefined });
+      for (const child of [s.body, s.yes, s.no])
+        if (child) block(child, inner, fn, loop);
+      for (const arm of s.arms ?? []) {
+        const scope = new Map(env);
+        for (const name of arm.bindings)
+          scope.set(name, { ...cell, type: undefined });
+        block(arm.body, scope, fn, inLoop);
+      }
+    }
+    function statement(s) {
       const { kind, name, x, loc } = s;
-      if (returns) fail("Unreachable statement", loc, "E106");
       switch (kind) {
         case "let":
         case "var":
@@ -814,7 +882,7 @@ export function validate(
       }
     }
     for (const cell of introduced) if (!cell.read) unused(cell, env);
-    return returns;
+    return returns || broken;
   }
   function checkForeign(name, fn) {
     const handle = (t) => Boolean(records.get(t)?.closes);
@@ -873,25 +941,36 @@ export function validate(
       });
   }
   for (const fn of functions.values()) {
-    if (fn.typeParameters) checkTypeParameters(fn, fail);
-    declared(fn.result, fn.loc, fn.typeParameters);
-    for (const p of fn.params) declared(p.type, fn.loc, fn.typeParameters);
+    if (fn.typeParameters) attempt(() => checkTypeParameters(fn, fail));
+    for (const part of [fn, ...fn.params]) {
+      const key = part === fn ? "result" : "type";
+      if (found && !part[key]) continue;
+      attempt(
+        () => declared(part[key], fn.loc, fn.typeParameters),
+        () => (part[key] = undefined),
+      );
+    }
   }
-  for (const [name, fn] of functions) {
-    if (name === "main" && (fn.params.length || fn.result !== "Unit"))
+  for (const [name, fn] of functions) attempt(() => checkFunction(name, fn));
+  function checkFunction(name, fn) {
+    if (
+      name === "main" &&
+      fn.result &&
+      (fn.params.length || fn.result !== "Unit")
+    )
       fail("Expected main() -> Unit", fn.loc, "E102");
     const scope = new Map();
     for (const param of fn.params)
       bind(scope, param.name, param.type, false, fn.loc);
     if (fn.foreign) checkForeign(name, fn);
-    else if (!block(fn.body, scope, fn) && fn.result !== "Unit")
+    else if (!block(fn.body, scope, fn) && fn.result && fn.result !== "Unit")
       fail(
         name + " must return " + fn.result + " on every path",
         fn.loc,
         "E106",
       );
   }
-  markForeign();
+  attempt(markForeign);
   for (const body of tests.values()) block(body, new Map(), { test: true });
-  specialize(functions, roots, fail);
+  if (!found) specialize(functions, roots, fail);
 }

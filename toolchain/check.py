@@ -182,6 +182,7 @@ def check(binary):
         # The C library is on every Linux computer.
         (root / "c.yavr").write_text('extern "libc.so.6" { fn atoi(text: Text) -> Int32 }\nprint atoi("42 cups")\n')
         assert run("c.yavr", cc=True) == "42\n"
+        assert run("format", "-", data="print   1+2") == "print 1 + 2\n"
         # Folders, dates and waiting.
         mess = root / "mess"
         mess.mkdir()

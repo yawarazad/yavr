@@ -1,9 +1,11 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha18";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha19";
 import { crossTest } from "./cross.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha18";
-const version = "0.1.0-alpha.18";
+import { format } from "./docs/format.mjs?v=alpha19";
+import { languageServer } from "./lsp.mjs";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha19";
+const version = "0.1.0-alpha.19";
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -51,6 +53,8 @@ export function main(argv, host) {
   yavr add FOLDER|GIT_ADDRESS [VERSION]
   yavr install
   yavr remove PACKAGE
+  yavr format FILE... [--check]
+  yavr lsp
   yavr doctor [--verify] [--json]
 
 Omit FILE for main.yavr in run, test, check, inspect or build.`;
@@ -80,6 +84,37 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     } finally {
       host.discard();
     }
+  }
+  if (mode === "lsp" && argv.length === 1 && separator < 0)
+    return { code: languageServer(host, version), text: "" };
+  if (mode === "format" && file && separator < 0) {
+    const only = argv.includes("--check");
+    const files = argv.slice(1).filter((word) => word !== "--check");
+    if (!files.length || files.some((name) => name.startsWith("--")))
+      return { code: 2, text: usage + "\n" };
+    let text = "",
+      code = 0;
+    for (const name of files)
+      try {
+        const stdin = name === "-";
+        const source = stdin ? host.stdin(200000) : host.read(name, false);
+        if (source === null) throw Error("Source limit is 50,000 characters");
+        const result = format(source, basename(name));
+        if (stdin && !only) text += result;
+        else if (result === source) continue;
+        else if (only) {
+          text += name + " needs formatting\n";
+          code ||= 1;
+        } else if (host.writeText(name, result))
+          text += "Formatted " + name + "\n";
+        else throw Error("Cannot write " + name);
+      } catch ({ code: kind = "E001", message, line = 1, column = 1 }) {
+        host.warn(`${name}:${line}:${column} ${kind} ${message}\n`);
+        code = 2;
+      }
+    // Finish prints failures on standard error, so say this part first.
+    if (code && text) host.write(text);
+    return { code, text: code ? "" : text };
   }
   if (
     mode === "doctor" &&
@@ -362,12 +397,33 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     const report = result || { output };
     if (program?.warnings.length) report.warnings = program.warnings;
     return ok(JSON.stringify(report) + "\n");
-  } catch ({ code = "E001", message, line, column, side, tests, file: unit }) {
+  } catch (problem) {
+    const { code = "E001", message, line, column, side, tests } = problem;
     const path = side === "after" ? rest[0] : file;
-    const origin =
+    const place = (unit) =>
       unit && path && unit !== basename(path) ? sibling(path, unit) : path;
+    const origin = place(problem.file);
+    const errors = (problem.errors ?? []).map((e) => ({
+      ...e,
+      file: place(e.file),
+    }));
+    if (errors.length > 1 && !json) {
+      const shown = errors
+        .slice(0, 20)
+        .map((e) => `${e.file}:${e.line}:${e.column} ${e.code} ${e.message}\n`);
+      if (errors.length > 20) shown.push(`${errors.length - 20} more\n`);
+      return { text: shown.join(""), code: 2 };
+    }
     const text = json
-      ? JSON.stringify({ file: origin, line, column, code, message, tests })
+      ? JSON.stringify({
+          file: origin,
+          line,
+          column,
+          code,
+          message,
+          tests,
+          errors: errors.length > 1 ? errors : undefined,
+        })
       : origin +
         ":" +
         (line || 1) +

@@ -1,0 +1,76 @@
+{
+  "name": "yavr",
+  "displayName": "YAVR",
+  "description": "Errors as you type, formatting, completion and types for the YAVR language.",
+  "version": "0.1.19",
+  "publisher": "yawarazad",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yawarazad/yavr"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:yavr"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "yavr",
+        "aliases": [
+          "YAVR"
+        ],
+        "extensions": [
+          ".yavr"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "yavr",
+        "scopeName": "source.yavr",
+        "path": "./syntaxes/yavr.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "yavr.run",
+        "title": "YAVR: Run This File",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "yavr.run",
+          "when": "resourceLangId == yavr"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "YAVR",
+      "properties": {
+        "yavr.path": {
+          "type": "string",
+          "default": "yavr",
+          "scope": "machine",
+          "description": "The yavr program. Give the full path if it is not on your PATH."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[yavr]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4
+      }
+    }
+  }
+}

@@ -98,6 +98,15 @@ const execute = () =>
       }
       return bytes.length ? Buffer.from(bytes).toString("utf8") : undefined;
     },
+    readExact(size) {
+      const data = Buffer.alloc(size);
+      for (let at = 0; at < size; ) {
+        const n = waiting(() => readSync(0, data, at, size - at, null));
+        if (!n) return null;
+        at += n;
+      }
+      return data.toString("utf8");
+    },
     // Undefined means unreadable and null means not UTF-8 text.
     readText(path) {
       let data;

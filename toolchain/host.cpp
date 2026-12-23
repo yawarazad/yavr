@@ -217,7 +217,7 @@ static void runNative(const string &code,const std::vector<string> &args) {
 }
 #endif
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
-              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative };
+              ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact };
 #include "http.h"
 static bool validText(const string &s);
 static int files_text(const unsigned char *s,size_t size) {
@@ -462,6 +462,14 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             if (!std::getline(std::cin,line)) return JS_UNDEFINED;
             return js(ctx,line);
         }
+        if (action==ReadExact) {
+            double size=0;
+            JS_ToFloat64(ctx,&size,args[0]);
+            if (size<0 || size>100000000) return JS_NULL;
+            string data(size_t(size),'\0');
+            std::cin.read(data.data(),std::streamsize(size));
+            return size_t(std::cin.gcount())==data.size()?js(ctx,data):JS_NULL;
+        }
         // Undefined means unreadable and null means not UTF-8 text.
         if (action==ReadText) {
             const auto name=fs::u8path(arg(0));
@@ -642,6 +650,7 @@ static int start(int argc,char **argv) {
     fn("mkdir",1,Mkdir);
     fn("create",2,Create);
     fn("compile",3,Compile);
+    fn("readExact",1,ReadExact);
 #ifndef _WIN32
     fn("runNative",2,RunNative);
 #endif

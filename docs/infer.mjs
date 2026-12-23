@@ -1,11 +1,25 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha18";
-import { parameters, showType } from "./types.mjs?v=alpha18";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha19";
+import { parameters, showType } from "./types.mjs?v=alpha19";
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );
 // Infer missing parts of a function signature from its body and call sites.
 // Ordinary functions share one signature. Each generic call gets fresh variables.
-export function inferSignatures(functions, tests, fail, enums, rules) {
+// With a list of errors found, keep going: leave out what cannot be known and
+// let the checker report the statement itself.
+export function inferSignatures(functions, tests, fail, enums, rules, found) {
+  const shaky = new Set();
+  function attempt(action, f) {
+    if (!found) return action();
+    try {
+      return action();
+    } catch {
+      shaky.add(f);
+      // It may print in a part that could not be read.
+      if (f) f.unsure = true;
+      return null;
+    }
+  }
   if (
     !functions.usesLambda &&
     ![...functions.values()].some(
@@ -60,7 +74,16 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
     }
     // Concrete conflicts keep their original locations in the normal checker.
   }
-  function finish(t, label, loc, depth = 0) {
+  function finish(t, label, loc) {
+    if (!found) return complete(t, label, loc);
+    try {
+      return complete(t, label, loc);
+    } catch (e) {
+      if (!shaky.size) found.push(e);
+      return null;
+    }
+  }
+  function complete(t, label, loc, depth = 0) {
     t = resolve(t);
     if (variable(t))
       fail(
@@ -77,7 +100,7 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
       "<" +
       t
         .slice(1)
-        .map((x) => finish(x, label, loc, depth + 1))
+        .map((x) => complete(x, label, loc, depth + 1))
         .join(",") +
       ">";
     if (type.length > 8192) fail("Inferred type is too large", loc, "E102");
@@ -245,7 +268,7 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
             const [params, result] = builtins.get(name);
             params.forEach((type, i) => {
               if (!args[i]) return;
-              if (Array.isArray(type)) numericDefaults.push(args[i]);
+              if (Array.isArray(type)) numericDefaults.push([args[i], f]);
               else join(args[i], term(type), loc);
             });
             return term(result);
@@ -269,7 +292,7 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
           if (name === "sum") {
             const item = fresh();
             if (args.length) join(args[0], ["List", item], loc);
-            numericDefaults.push(item);
+            numericDefaults.push([item, f]);
             return item;
           }
           fail("Unknown function " + name, loc, "E101");
@@ -303,7 +326,7 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
       const a = expr(n.a);
       if (n.unary) {
         if (n.unary === "not") join(a, "Bool", loc);
-        else numericDefaults.push(a);
+        else numericDefaults.push([a, f]);
         return a;
       }
       const b = expr(n.b);
@@ -313,10 +336,16 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
       }
       join(a, b, loc);
       if (op === "and" || op === "or") join(a, "Bool", loc);
-      else numericDefaults.push(a);
+      else numericDefaults.push([a, f]);
       return ["<", "<=", ">", ">="].includes(op) ? "Bool" : a;
     }
     for (const s of body) {
+      if (attempt(() => statement(s) ?? true, f)) continue;
+      // The rest of the function may still tell what it returns.
+      sig.returns = true;
+      if (s.name && !env.has(s.name)) env.set(s.name, term(s.type));
+    }
+    function statement(s) {
       const t = s.x ? expr(s.x) : "Unit";
       switch (s.kind) {
         case "return":
@@ -401,6 +430,7 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
   // error type, and the enclosing success type can differ from the operand's.
   for (const { operand, out, error, loc } of propagations) {
     const type = resolve(operand);
+    if (found && type?.[0] !== "Result") continue;
     if (!Array.isArray(type) || type[0] !== "Result")
       fail(
         "? expects Result, found " + (Array.isArray(type) ? type[0] : type),
@@ -414,33 +444,33 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
   const ambiguous = [];
   let cursor = 0;
   function drain() {
-    while (cursor < reads.length) {
-      const read = reads[cursor++];
-      const { n, result, index } = read,
-        type = resolve(read.base);
-      if (variable(type)) {
-        if ((n.get || n.set) && !variable(resolve(index))) {
-          join(
-            type,
-            resolve(index) === "Text"
-              ? ["Map", "Text", result]
-              : ["List", result],
-            n.loc,
-          );
-        } else {
-          (type.pending ??= []).push(read);
-          if (n.get || n.set) (resolve(index).pending ??= []).push(read);
-          if (!n.field) ambiguous.push(read);
-        }
-      } else if (n.field) {
-        join(result, term(rules.member(type, n.field, n.loc).type), n.loc);
+    while (cursor < reads.length) attempt(() => settle(reads[cursor++]));
+  }
+  function settle(read) {
+    const { n, result, index } = read,
+      type = resolve(read.base);
+    if (variable(type)) {
+      if ((n.get || n.set) && !variable(resolve(index))) {
+        join(
+          type,
+          resolve(index) === "Text"
+            ? ["Map", "Text", result]
+            : ["List", result],
+          n.loc,
+        );
       } else {
-        const map = type[0] === "Map";
-        const keyed = n.get || n.set;
-        if (keyed) join(index, map ? "Text" : "Int", n.loc);
-        if (map || type[0] === "List")
-          join(result, map && keyed ? type[2] : type[1], n.loc);
+        (type.pending ??= []).push(read);
+        if (n.get || n.set) (resolve(index).pending ??= []).push(read);
+        if (!n.field) ambiguous.push(read);
       }
+    } else if (n.field) {
+      join(result, term(rules.member(type, n.field, n.loc).type), n.loc);
+    } else {
+      const map = type[0] === "Map";
+      const keyed = n.get || n.set;
+      if (keyed) join(index, map ? "Text" : "Int", n.loc);
+      if (map || type[0] === "List")
+        join(result, map && keyed ? type[2] : type[1], n.loc);
     }
   }
   drain();
@@ -453,11 +483,13 @@ export function inferSignatures(functions, tests, fail, enums, rules) {
     );
     drain();
   }
-  for (const t of numericDefaults) if (variable(resolve(t))) join(t, "Int");
+  for (const [t, f] of numericDefaults)
+    if (variable(resolve(t)) && !shaky.has(f)) join(t, "Int");
   for (const { n, variables, args, callee } of genericCalls) {
     // Report a wrong outer container at its argument before reporting that
     // the absent element type could not be inferred.
     callee.params.forEach(({ type }, i) => {
+      if (found) return;
       const actual = resolve(args[i]);
       if (!type.includes("<") || variable(actual)) return;
       if (!Array.isArray(actual) || !type.startsWith(actual[0] + "<"))

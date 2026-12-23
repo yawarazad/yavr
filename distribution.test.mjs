@@ -205,3 +205,32 @@ test("both CLI timing datasets reproduce the reported statistics and match the d
     }
   }
 });
+
+test("the VS Code extension download matches its sources", () => {
+  const folder = "editors/vscode/";
+  const { version } = JSON.parse(readFileSync(folder + "package.json"));
+  const download = `docs/downloads/yavr-vscode-${version}.vsix`;
+  const read = (name) =>
+    execFileSync("python3", [
+      "-c",
+      "import sys,zipfile;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))",
+      download,
+      name,
+    ]);
+  for (const name of [
+    "package.json",
+    "extension.js",
+    "language-configuration.json",
+    "syntaxes/yavr.tmLanguage.json",
+    "README.md",
+    "LICENSE",
+  ])
+    assert.deepEqual(
+      read("extension/" + name),
+      readFileSync(folder + name),
+      name,
+    );
+  assert.ok(read("extension.vsixmanifest").includes(`Version="${version}"`));
+  const page = readFileSync("docs/tools.html", "utf8");
+  assert.ok(page.includes(download.slice(5)));
+});

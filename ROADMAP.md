@@ -130,13 +130,13 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Throughout development
 
-- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. Add formatting, language-server navigation and debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
+- **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). Add renaming and debugging. Measure first-run success, repair attempts and time to a correct program for people and models separately.
 - **Performance** · The goal is the speed of C. [Longer programs](docs/benchmarks.html#heavy) take 1 to 3 times as long as C, and about 7 times for one text task. Each new kind of value gets a C comparison before release. Compare equivalent work with checked outputs. Publish hardware, tool versions, flags, samples, failures and reproducible commands. Measure execution, memory, startup, build time and size separately. Investigate regressions before claiming a win.
 - **Simplicity** · Try the smallest readable example first. Every new feature needs a motivating program, a defined failure case and a test. Keep platform details in libraries where possible.
 
 ## Current checkpoint and next steps
 
-**Alpha 18 · 23 December 2026** · Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 19 · 23 December 2026** · Editors show mistakes, types and definitions, and `yavr format` keeps one layout. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted Linux package, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

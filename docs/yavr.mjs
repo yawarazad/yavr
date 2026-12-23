@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha18";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha18";
+import { timeOperation } from "./time.mjs?v=alpha19";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha19";
 import {
   textFunctions,
   textOperation,
@@ -13,17 +13,17 @@ import {
   timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha18";
-import { Json, jsonOperation } from "./json.mjs?v=alpha18";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha18";
+} from "./standard.mjs?v=alpha19";
+import { Json, jsonOperation } from "./json.mjs?v=alpha19";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha19";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha18";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha18";
-import { validate } from "./check.mjs?v=alpha18";
-import { isFunction } from "./types.mjs?v=alpha18";
+} from "./decimal.mjs?v=alpha19";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha19";
+import { validate } from "./check.mjs?v=alpha19";
+import { isFunction } from "./types.mjs?v=alpha19";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -50,7 +50,7 @@ const reserved = new Set(
 function intern(text) {
   return Object.keys({ [text]: 0 })[0];
 }
-function parse(source, file) {
+export function parse(source, file, found) {
   const testLocations = new Map(),
     enumLocations = new Map();
   const imports = [],
@@ -89,6 +89,28 @@ function parse(source, file) {
         line,
         column: m.index - source.lastIndexOf("\n", m.index - 1),
       });
+  }
+  // Without a list the first mistake stops the parser.
+  function attempt(action, after) {
+    if (!found) return action();
+    try {
+      return action();
+    } catch (e) {
+      if (!e.code) throw e;
+      found.push(e);
+      after();
+    }
+  }
+  // Continue at the next line that is indented no deeper than this one.
+  function resume(from, width) {
+    at = Math.max(at, from + 1);
+    while (
+      peek() &&
+      (tokens[at].line === tokens[at - 1].line ||
+        sourceLines[tokens[at].line - 1].match(/^[ \t]*/)[0].length > width ||
+        /^([)\]}]|else)$/.test(peek()))
+    )
+      at++;
   }
   const peek = () => tokens[at]?.s;
   const nextLine = () => !peek() || tokens[at].line > tokens[at - 1].line;
@@ -313,7 +335,11 @@ function parse(source, file) {
       while (peek() && peek() !== "}" && indent(tokens[at]) > start) {
         if (indent(tokens[at]) !== width)
           fail("Align this line with the rest of the block");
-        body.push(statement());
+        const from = at;
+        attempt(
+          () => body.push(statement()),
+          () => resume(from, width),
+        );
       }
     } else {
       if (!eat("{")) fail("Start a block with a colon or an opening brace");
@@ -586,11 +612,15 @@ function parse(source, file) {
   const script = [],
     inputs = [];
   while (peek()) {
+    const from = at;
+    attempt(declarationOrStatement, () => resume(from, 0));
+  }
+  function declarationOrStatement() {
     const loc = tokens[at];
     if (peek() === "extern" && /^["']/.test(tokens[at + 1]?.s ?? "")) {
       if (indent(loc) > 0) fail("Put extern at the top level", loc);
       foreign(loc);
-      continue;
+      return;
     }
     if (
       peek() === "from" &&
@@ -614,7 +644,7 @@ function parse(source, file) {
       } while (eat(","));
       if (!nextLine()) fail("Put each import on its own line", loc, "E107");
       imports.push({ module, names, loc });
-      continue;
+      return;
     }
     // Contextual keyword so existing variables and functions named input still work.
     if (
@@ -664,7 +694,7 @@ function parse(source, file) {
           loc,
         },
       });
-      continue;
+      return;
     }
     if (eat("test")) {
       if (!/^["']/.test(peek() || "")) fail("Expected test title");
@@ -673,7 +703,7 @@ function parse(source, file) {
       if (tests.has(title)) fail("Duplicate test");
       testLocations.set(title, loc);
       tests.set(title, block(loc));
-      continue;
+      return;
     }
     // Keep existing functions and variables named record valid.
     const declaration =
@@ -681,7 +711,7 @@ function parse(source, file) {
     if (!declaration && !["pub", "enum", "fn"].includes(peek())) {
       if (indent(loc) > 0) fail("Unexpected indentation at the top level", loc);
       script.push(statement());
-      continue;
+      return;
     }
     const shared = eat("pub");
     if (eat("record")) {
@@ -709,7 +739,7 @@ function parse(source, file) {
       if (!fields.length)
         fail("A record needs at least one field", loc, "E102");
       records.set(name, { name, loc, fields, byName });
-      continue;
+      return;
     }
     if (eat("enum")) {
       const name = id();
@@ -739,7 +769,7 @@ function parse(source, file) {
         fail("An enum needs distinct cases", loc, "E104");
       enumLocations.set(name, loc);
       enums.set(name, tags);
-      continue;
+      return;
     }
     need("fn");
     const name = id();
@@ -840,7 +870,48 @@ class ReturnErr {
     this.result = result;
   }
 }
+// Look for the other mistakes after a first one. Several come back in order,
+// without those that only follow from another.
+function mistakes(project, first) {
+  const found = [];
+  try {
+    const linked = link(project, (source, file) => parse(source, file, found));
+    const { functions, tests, enums, scopes, records, fail } = linked;
+    if (!found.length)
+      validate(functions, tests, fail, enums, scopes, records, [], found);
+  } catch (e) {
+    if (e.code) found.push(e);
+  }
+  const place = ({ file, line, column }) => [file, line, column].join(":");
+  const all = new Map([[place(first), first]]);
+  for (const e of found) if (!all.has(place(e))) all.set(place(e), e);
+  const files = [...new Set([...all.values()].map((e) => e.file))];
+  return [...all.values()].sort(
+    (a, b) =>
+      files.indexOf(a.file) - files.indexOf(b.file) ||
+      a.line - b.line ||
+      a.column - b.column,
+  );
+}
+// An error describes the first mistake. Its errors list holds every one.
 export function prepare(project) {
+  try {
+    return prepareProgram(project);
+  } catch (e) {
+    if (/^E\d/.test(e.code) && e.line && !e.errors) {
+      const all = mistakes(project, e);
+      e.errors = all.map(({ file, line, column, code, message }) => ({
+        file,
+        line,
+        column,
+        code,
+        message,
+      }));
+    }
+    throw e;
+  }
+}
+function prepareProgram(project) {
   const {
     functions,
     tests,
@@ -2025,6 +2096,8 @@ export function prepare(project) {
     command,
     warnings,
     usesC,
+    scopes,
+    units,
   };
 }
 export function execute(source, mode = "run") {

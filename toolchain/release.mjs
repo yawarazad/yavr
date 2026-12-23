@@ -48,6 +48,7 @@ const versioned = [
   "cli.mjs",
   "compiler.mjs",
   "cross.mjs",
+  "lsp.mjs",
   "native.mjs",
   "packages.mjs",
   ...readdirSync(resolve(root, "docs"))
@@ -56,6 +57,10 @@ const versioned = [
 ];
 for (const file of versioned)
   update(file, (s) => s.replace(/\?v=alpha\d+/g, "?v=" + tag));
+// Extension versions have three plain numbers. Alpha 19 is 0.1.19.
+update("editors/vscode/package.json", (s) =>
+  s.replace(/"version": "[^"]+"/, `"version": "0.1.${tag.slice(5)}"`),
+);
 // These files describe only the current version.
 for (const file of [
   "cli.mjs",

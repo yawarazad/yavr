@@ -19,5 +19,5 @@ print "Total", total
 
 test "two teas":
     order = Item(name: "Tea",
-                 price: 25, count: 2)
+        price: 25, count: 2)
     assert subtotal(order) == 50

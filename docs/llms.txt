@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.18 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.19 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Write a program
 
@@ -78,7 +78,9 @@ test "extra spaces":
 Use the standalone Linux command (replace node yavr below with yavr) or run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
 
 - node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
-- node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers.
+- node yavr format main.yavr rewrites a file in the standard layout. Add --check to report without changing it. Use - to read stdin and print the result.
+- node yavr lsp is a language server for editors.
+- node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers. If there are several, the errors array lists them all.
 - node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
 - node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable on Linux with GCC or Clang.
 - Rebuild native executables with Alpha 11 or later for automatic reclamation of temporary storage. Live data can still exhaust memory. The CLI has no step, output or input limit. The browser playground stops after 50,000 steps. Build a native executable for heavy work.

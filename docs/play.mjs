@@ -1,6 +1,6 @@
-import { execute, prepare } from "./yavr.mjs?v=alpha18";
-import { builtins } from "./standard.mjs?v=alpha18";
-import { examples } from "./examples.mjs?v=alpha18";
+import { execute, prepare } from "./yavr.mjs?v=alpha19";
+import { builtins } from "./standard.mjs?v=alpha19";
+import { examples } from "./examples.mjs?v=alpha19";
 const el = (s) => document.querySelector(s);
 const editor = el("#program"),
   select = el("#examples"),
@@ -154,10 +154,18 @@ function runCode() {
     if (e.file && files.has(e.file) && e.file !== project.active)
       setActive(e.file);
     const where = files.size > 1 && e.file ? e.file + " · " : "";
+    const many = (e.errors ?? []).slice(0, 20);
     show(
       e.code === "T001"
         ? e.message
-        : (e.code || "Error") +
+        : many.length > 1
+          ? many
+              .map(
+                ({ file, line, column, code, message }) =>
+                  `${code} · ${files.size > 1 ? file + " · " : ""}line ${line}, column ${column} · ${message}`,
+              )
+              .join("\n")
+          : (e.code || "Error") +
             " · " +
             where +
             "line " +
@@ -258,7 +266,7 @@ if (lab)
     delete modules[entry];
     const source = files.get(entry);
     try {
-      const { emitWasm } = await import("./wasm.mjs?v=alpha18");
+      const { emitWasm } = await import("./wasm.mjs?v=alpha19");
       const bytes = emitWasm({ source, file: entry, modules });
       if (!WebAssembly.validate(bytes))
         throw Error("This browser could not validate the module.");
@@ -288,7 +296,7 @@ el("#saveProject").onclick = async () => {
       name = current;
     const multi = files.size > 1;
     const data = multi
-      ? (await import("./zip.mjs?v=alpha18")).projectZip(files)
+      ? (await import("./zip.mjs?v=alpha19")).projectZip(files)
       : new Blob([files.get(entry)], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
