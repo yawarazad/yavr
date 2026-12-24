@@ -50,16 +50,21 @@ param([switch]$Uninstall, [switch]$NoPath, [switch]$Update)
   }
 
   # Windows does not delete a program while it runs, such as the yavr that
-  # started this script. It may be renamed, though. Delete it a little later.
+  # started this script. Keep trying in the background until it has ended.
+  function Remove-Later([string]$path) {
+    $quoted = $path.Replace("'", "''")
+    $later = "foreach (`$i in 1..120) { Remove-Item -LiteralPath '$quoted' -Recurse -Force -ErrorAction SilentlyContinue; if (-not (Test-Path -LiteralPath '$quoted')) { break }; Start-Sleep -Milliseconds 500 }"
+    $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($later))
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -WorkingDirectory $env:SystemRoot -ArgumentList '-NoProfile', '-EncodedCommand', $code
+  }
+  # A running program may be renamed, though.
   function Clear-Program {
     $running = Join-Path $bin 'yavr.exe'
     if (-not (Test-Path -LiteralPath $running)) { return }
     $aside = $place + '-old-' + [guid]::NewGuid().ToString('N') + '.exe'
     Move-Item -LiteralPath $running -Destination $aside
-    $quoted = $aside.Replace("'", "''")
-    $later = "foreach (`$i in 1..60) { Remove-Item -LiteralPath '$quoted' -Force -ErrorAction SilentlyContinue; if (-not (Test-Path -LiteralPath '$quoted')) { break }; Start-Sleep -Milliseconds 500 }"
-    $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($later))
-    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -WorkingDirectory $env:SystemRoot -ArgumentList '-NoProfile', '-EncodedCommand', $code
+    Remove-Item -LiteralPath $aside -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $aside) { Remove-Later $aside }
   }
 
   if ($Uninstall) {
@@ -146,7 +151,10 @@ param([switch]$Uninstall, [switch]$NoPath, [switch]$Update)
       if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $place }
       throw
     }
-  } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+  } finally {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $work) { Remove-Later $work }
+  }
 
   $script = Join-Path $place 'examples\install.ps1'
   if (Test-Path -LiteralPath $script) { Move-Item -LiteralPath $script -Destination (Join-Path $place 'install.ps1') }
