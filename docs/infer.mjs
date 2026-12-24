@@ -1,3 +1,4 @@
+import { callable, meant } from "./hints.mjs?v=alpha23";
 import { builtins, collectionFunctions } from "./standard.mjs?v=alpha23";
 import { parameters, showType } from "./types.mjs?v=alpha23";
 const handled = new Set(
@@ -296,7 +297,13 @@ export function inferSignatures(functions, tests, fail, enums, rules, found) {
             numericDefaults.push([item, f]);
             return item;
           }
-          fail("Unknown function " + name, loc, "E101");
+          fail(
+            "Unknown function " +
+              name +
+              meant(name, [...functions.keys(), ...callable]),
+            loc,
+            "E101",
+          );
         }
         const callee = functions.get(name);
         if (callee.typeParameters) {
@@ -321,7 +328,8 @@ export function inferSignatures(functions, tests, fail, enums, rules, found) {
         return target.out;
       }
       if (name) {
-        if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
+        if (!env.has(name))
+          fail("Unknown name " + name + meant(name, env.keys()), loc, "E101");
         return env.get(name);
       }
       const a = expr(n.a);

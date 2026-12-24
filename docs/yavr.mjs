@@ -23,6 +23,7 @@ import {
 } from "./decimal.mjs?v=alpha23";
 import { link, describeProject, formatProject } from "./project.mjs?v=alpha23";
 import { validate } from "./check.mjs?v=alpha23";
+import { method, shape } from "./hints.mjs?v=alpha23";
 import { isFunction } from "./types.mjs?v=alpha23";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
@@ -124,12 +125,19 @@ export function parse(source, file, found) {
   const sourceLines = source.split("\n");
   const pop = () => tokens[at++]?.s ?? fail("Unexpected end of file");
   const eat = (s) => peek() === s && !!pop();
+  // Replace a message about the shape of a line when the habit is known.
+  let started = 0;
+  function puzzled(message, loc) {
+    const words = tokens.slice(started, at + 40).map((t) => t.s);
+    fail(shape(words, 0, at - started) ?? message, loc);
+  }
   function need(s) {
-    if (!eat(s)) fail("Expected " + s + ", found " + (peek() ?? "end of file"));
+    if (!eat(s))
+      puzzled("Expected " + s + ", found " + (peek() ?? "end of file"));
   }
   function id() {
     if (reserved.has(peek()) || !/^[A-Za-z_]\w*$/.test(peek() || ""))
-      fail(
+      puzzled(
         "Expected a name or value, found " + (peek() ?? "the end of the file"),
       );
     return pop();
@@ -219,13 +227,7 @@ export function parse(source, file, found) {
     return base;
   }
   function unknownMethod(name, loc) {
-    fail(
-      "Unknown method " +
-        name +
-        ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
-      loc,
-      "E101",
-    );
+    fail(method(name), loc, "E101");
   }
   function atom(loc) {
     if (peek() === "fn" && tokens[at + 1]?.s === "(") {
@@ -375,7 +377,7 @@ export function parse(source, file, found) {
         );
       }
     } else {
-      if (!eat("{")) fail("Start a block with a colon or an opening brace");
+      if (!eat("{")) puzzled("Start a block with a colon or an opening brace");
       while (!eat("}")) {
         if (!peek()) fail("Missing closing brace", header);
         body.push(statement());
@@ -407,6 +409,7 @@ export function parse(source, file, found) {
   function statement() {
     const loc = tokens[at],
       kind = peek();
+    started = at;
     const st = { loc, kind };
     if (eat("if")) {
       st.x = expr();
@@ -499,10 +502,23 @@ export function parse(source, file, found) {
           "E102",
         );
       if (st.x.payload) unknownMethod(st.x.field, st.x.loc);
-      if (!st.x.args && !st.x.propagate)
-        fail("Expected a function call or an assignment", loc);
+      if (!st.x.args && !st.x.propagate) {
+        const words = tokens
+          .slice(tokens.indexOf(loc), at + 40)
+          .map((t) => t.s);
+        const here = at - tokens.indexOf(loc);
+        fail(
+          shape(words, 0, here) ??
+            shape(words, 0, 0) ??
+            "Expected a function call or an assignment",
+          loc,
+        );
+      }
     }
-    if (peek() !== "}" && !nextLine()) fail("Put each statement on a new line");
+    if (peek() !== "}" && !nextLine()) {
+      started = tokens.indexOf(loc);
+      puzzled("Put each statement on a new line");
+    }
     return st;
   }
   function type() {

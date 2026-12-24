@@ -1,3 +1,4 @@
+import { method } from "./hints.mjs?v=alpha23";
 import { builtinRecords } from "./standard.mjs?v=alpha23";
 import { library } from "./library.mjs?v=alpha23";
 import { showType } from "./types.mjs?v=alpha23";
@@ -173,14 +174,7 @@ export function link(project, parse) {
         n.tag = n.base.name + "." + n.field;
         delete n.base;
         delete n.field;
-      } else if (n.payload)
-        unit.fail(
-          "Unknown method " +
-            n.field +
-            ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
-          n.loc,
-          "E101",
-        );
+      } else if (n.payload) unit.fail(method(n.field), n.loc, "E101");
       n.payload?.forEach(walk);
       if (n.lambda) {
         functions.usesLambda = true;

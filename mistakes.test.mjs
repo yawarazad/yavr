@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { prepare } from "./docs/yavr.mjs";
+import { execute, prepare } from "./docs/yavr.mjs";
 
 const cli = process.env.YAVR_CLI
   ? [process.env.YAVR_CLI]
@@ -44,8 +44,8 @@ for (const [name, source, expected] of [
     "each mistake once, and nothing that only follows from one",
     several,
     [
-      "5:21 Unknown field cuont on Item",
-      "8:12 Unknown function uper",
+      "5:21 Unknown field cuont on Item. Did you mean count?",
+      "8:12 Unknown function uper. Did you mean upper?",
       "11:15 Expected Text, found Int",
       "13:10 Unknown name missing",
       "15:15 Expected Int, found Bool",
@@ -103,6 +103,77 @@ test("a correct program is checked once and one mistake reads as before", () => 
   assert.deepEqual(found("print 1\n"), []);
   assert.deepEqual(found("print a\n"), ["1:7 Unknown name a"]);
 });
+// Habits from other languages, and what YAVR answers.
+for (const [source, message] of [
+  ["def f(x):\n    return x", "Write fn, as in"],
+  ["class A:\n    x = 1", "Write record, as in"],
+  ["import math", "Built-in functions need no import"],
+  ["if 1 == 1:\n    print 1\nelif 1 == 2:\n    print 2", "Write else if"],
+  ["const x = 1", "Write name = value"],
+  ["try:\n    print 1", "Functions that can fail return a Result"],
+  ["x: Int = 5", "Write let x: Int = 5"],
+  ["let mut x = 5", "Write var x = 5"],
+  ["a, b = 1, 2", "Give each name its own line"],
+  ["x = 1\nx++", "Write x += 1"],
+  ["x = 1;", "Start a new line instead of writing ;"],
+  ["if true && false:\n    print 1", "Write and"],
+  ["if true || false:\n    print 1", "Write or"],
+  ["if !true:\n    print 1", "Write not"],
+  ["if 1 === 1:\n    print 1", "Write =="],
+  ["print 2 ** 3", "Multiply instead"],
+  ["for i in 1..5:\n    print i", "Write range(5)"],
+  ["xs = [1]\nprint xs[0]", "Write items.get(0)"],
+  ["xs = [1]\nxs[0] = 2", "Write xs = xs.set(0, value)"],
+  ["print [n for n in [1]]", "Write a for loop"],
+  ['print "a" if true else "b"', "Write if as a line of its own"],
+  ['print f"hi {1}"', "Join text with +"],
+  ["print max(1, 2)", "Unknown function max. Sort and take the last"],
+  ['println("a")', "Unknown function println. Write print"],
+  ['console.log("a")', "Unknown method log. Write print"],
+  ["x = null", "Unknown name null. Write None"],
+  ["print True", "Unknown name True. Write true"],
+  ["total = 5\nprint totl", "Unknown name totl. Did you mean total?"],
+  ['s = "a"\nprint s.upper()', "Unknown method upper. Write upper(text)"],
+  ["xs = [1]\nprint xs.length()", "Unknown method length. Write len(items)"],
+])
+  test(`a hint for ${source.split("\n").at(-1).trim()}`, () => {
+    const all = found(source + "\n");
+    assert.ok(
+      all.some((m) => m.includes(message)),
+      all.join("\n"),
+    );
+  });
+
+test("the code that the hints recommend works", () => {
+  const output = execute({
+    source: `record Point { x: Int, y: Int }
+fn double(n) = n * 2
+items = [3, 1, 2]
+print double(4), items.get(0), items.get(9, 7), len(items)
+print sort(items).get(len(items) - 1), sort(items).get(0)
+print sort_by(items, fn(item) = item)
+items = items.append(5)
+items = items.set(0, 9)
+print items
+let fixed: Int = 5
+var x = fixed
+x += 1
+print "Total " + str(4), x, round(2.5, 0), trunc(float(7))
+for i in range(5):
+    print i
+match items.get(1) { Some(found) => { print found }, None => { print 0 } }
+if not true or 1 == 2 and true:
+    print "no"
+else if x < 0:
+    print "below"
+print date_of(0).year, Point(x: 1, y: 2).x, trim(" a "), contains("abc", "b")
+`,
+  });
+  const lines = output.split("\n");
+  assert.equal(lines[0], "8 Some(3) 7 3");
+  assert.equal(lines[1], "Some(3) Some(1)");
+});
+
 test("mistakes in several files name each file", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "yavr-mistakes-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

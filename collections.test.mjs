@@ -160,6 +160,12 @@ fails([
   [
     "unknown method",
     "xs = [1]\nxs.push(2)",
+    /Write items = items\.append\(value\)/,
+    "E101",
+  ],
+  [
+    "a method nobody knows",
+    "xs = [1]\nxs.frob(2)",
     /Lists have get, set, append/,
     "E101",
   ],

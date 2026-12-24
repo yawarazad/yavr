@@ -859,6 +859,174 @@ function jsonOperation(name, a, fail, loc, limit = 50000) {
 return {Json,jsonOperation};
 })();
 const module6 = (() => {
+const { builtins, collectionFunctions } = module2;
+// People bring habits from other languages. When something does not exist here,
+// say how YAVR writes it. Every piece of code in these texts is tested.
+const written = new Map([
+  ["def function func fun sub proc", "Write fn, as in fn double(n) = n * 2"],
+  [
+    "class struct interface object",
+    "Write record, as in record Point { x: Int, y: Int }",
+  ],
+  [
+    "import include require using",
+    "Built-in functions need no import. For your own file tools.yavr, write from tools import name",
+  ],
+  ["elif elsif elseif", "Write else if"],
+  ["const val auto mut", "Write name = value"],
+  [
+    "switch case when",
+    "Write match, as in match item { Some(x) => { print x }, None => { print 0 } }",
+  ],
+  [
+    "try catch except throw raise",
+    "Functions that can fail return a Result. Handle it with match or pass it on with ?",
+  ],
+  ["null nil undefined NULL nullptr", "Write None"],
+  ["True TRUE", "Write true"],
+  ["False FALSE", "Write false"],
+  [
+    "echo puts println printf console write putStrLn cout",
+    "Write print, as in print value",
+  ],
+  ["input prompt gets readline readLine raw_input", "Write read_line()"],
+  ["open", "Write read_file(path) or write_file(path, text)"],
+  ["length size count strlen", "Write len(items)"],
+  ["string String toString to_string Str", "Write str(value)"],
+  ["sorted order_by", "Write sort(items) or sort_by(items, fn(item) = item)"],
+  ["push add append_to", "Write items.append(value)"],
+  ["filter map reduce forEach each", "Write a for loop that appends to a list"],
+  ["max", "Sort and take the last, as in sort(items).get(len(items) - 1)"],
+  ["min", "Sort and take the first, as in sort(items).get(0)"],
+  ["abs", "Compare with zero, as in if n < 0:"],
+  [
+    "floor ceil",
+    "Write round(value, 0) for a Decimal or trunc(value) for a Float",
+  ],
+  [
+    "time date datetime Date",
+    "Write now() for the time and date_of(now()) for its parts",
+  ],
+  ["loop until do", "Write while, as in while true:"],
+  ["enumerate zip", "Write for i in range(len(items)): and items.get(i)"],
+]);
+const instead = new Map();
+for (const [names, hint] of written)
+  for (const name of names.split(" ")) instead.set(name, hint);
+instead.set("type", "Write record for fields or enum for choices");
+
+// Edit distance, stopping at 3. Transposed letters count as two edits.
+function distance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        row[j] + 1,
+        next[j - 1] + 1,
+        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length];
+}
+// The known name that somebody most likely meant.
+function similar(name, names) {
+  if (name.length < 3) return;
+  let best, near;
+  for (const other of names) {
+    if (other === name || !/^[A-Za-z]/.test(other)) continue;
+    const far =
+      other.toLowerCase() === name.toLowerCase() ? 0 : distance(name, other);
+    if (far < 3 && far < name.length - 1 && !(far >= near))
+      [best, near] = [other, far];
+  }
+  return best;
+}
+const callable = [
+  ...builtins.keys(),
+  ...collectionFunctions.keys(),
+  ..."print range len str int sum Some Ok Err args arg lines".split(" "),
+];
+// What to add after a message about a name that does not exist.
+function meant(name, names) {
+  if (instead.has(name)) return `. ${instead.get(name)}`;
+  const other = similar(name, names);
+  return other ? `. Did you mean ${other}?` : "";
+}
+const methods = new Map([
+  ["length", "Write len(items)"],
+  ["size", "Write len(items)"],
+  ["count", "Write len(items)"],
+  ["push", "Write items = items.append(value)"],
+  ["add", "Write items = items.append(value)"],
+  ["sort", "Write sort(items)"],
+  ["keys", "Write keys(items)"],
+  ["log", "Write print, as in print value"],
+]);
+const renamed = {
+  strip: "trim",
+  toUpperCase: "upper",
+  toLowerCase: "lower",
+  includes: "contains",
+  startsWith: "starts_with",
+  startswith: "starts_with",
+  endsWith: "ends_with",
+  endswith: "ends_with",
+};
+// Text is changed by functions, not by methods.
+function method(name) {
+  const message = "Unknown method " + name + ". ";
+  if (methods.has(name)) return message + methods.get(name);
+  const known = renamed[name] ?? name;
+  const parameters = builtins.get(known)?.[0];
+  if (parameters?.[0] === "Text")
+    return `${message}Write ${known}(${["text", "part", "other"].slice(0, parameters.length).join(", ")})`;
+  return (
+    message +
+    "Lists have get, set, append and slice. Maps have get, set and remove. Text has slice."
+  );
+}
+// A mistake in the shape of a line. Tokens are texts. The statement starts at
+// from and the reader stopped at at.
+function shape(tokens, from, at) {
+  const [before, now, after] = [tokens[at - 1], tokens[at], tokens[at + 1]];
+  const first = tokens[from];
+  if (now === ";") return "Start a new line instead of writing ;";
+  if (before === "f" && /^["']/.test(now ?? ""))
+    return 'Join text with +, as in "Total " + str(4)';
+  if (now === "[" && at === from + 1) {
+    const end = tokens.indexOf("]", at);
+    if (end > 0 && tokens[end + 1] === "=")
+      return `Write ${first} = ${first}.set(${tokens.slice(at + 1, end).join(" ")}, value)`;
+  }
+  if (now === ":" && at === from + 1 && !instead.has(first))
+    return `Write let ${first}: Int = 5`;
+  if (before === "mut" && first === "let") return `Write var ${now} = 5`;
+  if (now === "[" && at > from)
+    return "Write items.get(0), which gives an Option, or items.get(0, 7) with a value for a missing one";
+  if (now === "&" || (now === "|" && after === "|"))
+    return now === "&" ? "Write and" : "Write or";
+  if (now === "!") return "Write not";
+  if (now === "*" && before === "*") return "YAVR has no **. Multiply instead";
+  if (now === "=" && before === "==") return "Write ==";
+  if (now === "." && (before === "." || /^\d/.test(before ?? "")))
+    return "Write range(5) for the numbers from 0 to 4";
+  if ((now === "+" || now === "-") && before === now && from === at - 2)
+    return `Write ${first} ${now}= 1`;
+  if (now === "if" && at > from)
+    return "Write if as a line of its own, with an indented block below it";
+  if (now === "for" && at > from)
+    return "Write a for loop that appends to a list";
+  if (now === "," && at === from + 1)
+    return "Give each name its own line, as in a = 1";
+  if (first === "else") return "Indent else like its if";
+  if (at === from || at === from + 1) return instead.get(first);
+}
+return {distance,similar,callable,meant,method,shape};
+})();
+const module7 = (() => {
 // Modules that come with YAVR, written in YAVR. A project's own file or
 // package with the same name is used instead.
 const library = new Map([
@@ -912,7 +1080,7 @@ fn whole(text: Text) -> Int:
 ]);
 return {library};
 })();
-const module7 = (() => {
+const module8 = (() => {
 // Types are stored in canonical spelling, such as Map<Text,List<Int>>. A
 // function type lists its parameters followed by its result: Fn<Int,Bool>.
 function parameters(type) {
@@ -947,10 +1115,11 @@ function showType(t) {
 }
 return {parameters,isFunction,storable,showType};
 })();
-const module8 = (() => {
+const module9 = (() => {
+const { method } = module6;
 const { builtinRecords } = module2;
-const { library } = module6;
-const { showType } = module7;
+const { library } = module7;
+const { showType } = module8;
 // One project loader is shared by the browser, the CLI and the C backend.
 // Only the host decides where files come from. Imports are sibling identifiers.
 const fixed = new Set(["print", "Some", "None", "Ok", "Err", "range", "main"]);
@@ -1123,14 +1292,7 @@ function link(project, parse) {
         n.tag = n.base.name + "." + n.field;
         delete n.base;
         delete n.field;
-      } else if (n.payload)
-        unit.fail(
-          "Unknown method " +
-            n.field +
-            ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
-          n.loc,
-          "E101",
-        );
+      } else if (n.payload) unit.fail(method(n.field), n.loc, "E101");
       n.payload?.forEach(walk);
       if (n.lambda) {
         functions.usesLambda = true;
@@ -1420,9 +1582,10 @@ function formatProject(info) {
 }
 return {link,describeProject,formatProject};
 })();
-const module9 = (() => {
+const module10 = (() => {
+const { callable, meant } = module6;
 const { builtins, collectionFunctions } = module2;
-const { parameters, showType } = module7;
+const { parameters, showType } = module8;
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );
@@ -1719,7 +1882,13 @@ function inferSignatures(functions, tests, fail, enums, rules, found) {
             numericDefaults.push([item, f]);
             return item;
           }
-          fail("Unknown function " + name, loc, "E101");
+          fail(
+            "Unknown function " +
+              name +
+              meant(name, [...functions.keys(), ...callable]),
+            loc,
+            "E101",
+          );
         }
         const callee = functions.get(name);
         if (callee.typeParameters) {
@@ -1744,7 +1913,8 @@ function inferSignatures(functions, tests, fail, enums, rules, found) {
         return target.out;
       }
       if (name) {
-        if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
+        if (!env.has(name))
+          fail("Unknown name " + name + meant(name, env.keys()), loc, "E101");
         return env.get(name);
       }
       const a = expr(n.a);
@@ -1958,8 +2128,9 @@ function inferSignatures(functions, tests, fail, enums, rules, found) {
 }
 return {inferSignatures};
 })();
-const module10 = (() => {
-const { storable } = module7;
+const module11 = (() => {
+const { meant } = module6;
+const { storable } = module8;
 // Keep nominal type names intact. Count expanded fields once per declaration
 // so a small graph of repeated types cannot generate unbounded C layouts.
 // A list, a map and an enum case refer to their contents, so a record may
@@ -2018,7 +2189,18 @@ function recordRules(records, enums, parameters, declared, fail) {
     if (!record) fail("Field " + name + " needs a record", loc, "E102");
     const field = record.byName.get(name);
     if (!field)
-      fail("Unknown field " + name + " on " + record.name, loc, "E102");
+      fail(
+        "Unknown field " +
+          name +
+          " on " +
+          record.name +
+          meant(
+            name,
+            record.fields.map((f) => f.name),
+          ),
+        loc,
+        "E102",
+      );
     return field;
   }
 
@@ -2047,7 +2229,7 @@ function recordRules(records, enums, parameters, declared, fail) {
 }
 return {recordRules};
 })();
-const module11 = (() => {
+const module12 = (() => {
 // Types have canonical spellings after linking. Match a whole qualified
 // name so a parameter T never replaces the T in another module's types::T.
 const names = /(?:\$?[A-Za-z_]\w*::)?[A-Za-z_]\w*/g;
@@ -2130,7 +2312,8 @@ function specialize(functions, roots, fail) {
 }
 return {checkTypeParameters,substitution,specialize};
 })();
-const module12 = (() => {
+const module13 = (() => {
+const { callable, meant, similar } = module6;
 const {
   builtins,
   collectionFunctions,
@@ -2143,14 +2326,14 @@ const {
   isFunction,
   storable,
   showType,
-} = module7;
-const { inferSignatures } = module9;
-const { recordRules } = module10;
+} = module8;
+const { inferSignatures } = module10;
+const { recordRules } = module11;
 const {
   checkTypeParameters,
   specialize,
   substitution,
-} = module11;
+} = module12;
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -2185,22 +2368,6 @@ function variants(t, enums) {
       ["Err", [err]],
     ]);
   }
-}
-// Edit distance, stopping at 3. Transposed letters count as two edits.
-function distance(a, b) {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(
-        row[j] + 1,
-        next[j - 1] + 1,
-        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    row = next;
-  }
-  return row[b.length];
 }
 function validate(
   functions,
@@ -2317,18 +2484,14 @@ function validate(
   // A misspelled assignment introduces a variable that nothing reads.
   function unused({ name, loc }, env) {
     if (/^[_$]/.test(name)) return;
-    const close = [...env.keys()]
-      .filter((other) => other !== name && name.length > 2)
-      .map((other) => [distance(name, other), other])
-      .filter(([d]) => d < 3 && d < name.length - 1)
-      .sort(([a], [b]) => a - b)[0];
+    const close = similar(name, env.keys());
     warnings.push({
       code: "W001",
       message:
         "Unused variable " +
         name +
         "." +
-        (close ? " Did you mean " + close[1] + "?" : ""),
+        (close ? " Did you mean " + close + "?" : ""),
       file: loc.file,
       line: loc.line,
       column: loc.column,
@@ -2352,7 +2515,8 @@ function validate(
     const env = new Map(outer),
       introduced = [];
     function lookup(name, loc) {
-      if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
+      if (!env.has(name))
+        fail("Unknown name " + name + meant(name, env.keys()), loc, "E101");
       return env.get(name);
     }
     function expr(n, want, field) {
@@ -2763,7 +2927,14 @@ function validate(
           }
           if (f?.script)
             fail("A script cannot be called as a function", loc, "E101");
-          if (!f) fail("Unknown function " + name, loc, "E101");
+          if (!f)
+            fail(
+              "Unknown function " +
+                name +
+                meant(name, [...functions.keys(), ...callable]),
+              loc,
+              "E101",
+            );
           if (f.consoleWrite && !fn.consoleWrite && !fn.unsure)
             fail(name + " needs uses {ConsoleWrite}", loc, "E105");
           if (n.args.length !== f.params.length)
@@ -3110,7 +3281,7 @@ function validate(
 }
 return {variants,validate};
 })();
-const module13 = (() => {
+const module14 = (() => {
 const { timeOperation } = module0;
 const { commandInterface, readInputs } = module1;
 const {
@@ -3134,9 +3305,10 @@ const {
   decimalOperation,
   decimalUnits,
 } = module3;
-const { link, describeProject, formatProject } = module8;
-const { validate } = module12;
-const { isFunction } = module7;
+const { link, describeProject, formatProject } = module9;
+const { validate } = module13;
+const { method, shape } = module6;
+const { isFunction } = module8;
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -3237,12 +3409,19 @@ function parse(source, file, found) {
   const sourceLines = source.split("\n");
   const pop = () => tokens[at++]?.s ?? fail("Unexpected end of file");
   const eat = (s) => peek() === s && !!pop();
+  // Replace a message about the shape of a line when the habit is known.
+  let started = 0;
+  function puzzled(message, loc) {
+    const words = tokens.slice(started, at + 40).map((t) => t.s);
+    fail(shape(words, 0, at - started) ?? message, loc);
+  }
   function need(s) {
-    if (!eat(s)) fail("Expected " + s + ", found " + (peek() ?? "end of file"));
+    if (!eat(s))
+      puzzled("Expected " + s + ", found " + (peek() ?? "end of file"));
   }
   function id() {
     if (reserved.has(peek()) || !/^[A-Za-z_]\w*$/.test(peek() || ""))
-      fail(
+      puzzled(
         "Expected a name or value, found " + (peek() ?? "the end of the file"),
       );
     return pop();
@@ -3332,13 +3511,7 @@ function parse(source, file, found) {
     return base;
   }
   function unknownMethod(name, loc) {
-    fail(
-      "Unknown method " +
-        name +
-        ". Lists have get, set, append and slice. Maps have get, set and remove. Text has slice.",
-      loc,
-      "E101",
-    );
+    fail(method(name), loc, "E101");
   }
   function atom(loc) {
     if (peek() === "fn" && tokens[at + 1]?.s === "(") {
@@ -3488,7 +3661,7 @@ function parse(source, file, found) {
         );
       }
     } else {
-      if (!eat("{")) fail("Start a block with a colon or an opening brace");
+      if (!eat("{")) puzzled("Start a block with a colon or an opening brace");
       while (!eat("}")) {
         if (!peek()) fail("Missing closing brace", header);
         body.push(statement());
@@ -3520,6 +3693,7 @@ function parse(source, file, found) {
   function statement() {
     const loc = tokens[at],
       kind = peek();
+    started = at;
     const st = { loc, kind };
     if (eat("if")) {
       st.x = expr();
@@ -3612,10 +3786,23 @@ function parse(source, file, found) {
           "E102",
         );
       if (st.x.payload) unknownMethod(st.x.field, st.x.loc);
-      if (!st.x.args && !st.x.propagate)
-        fail("Expected a function call or an assignment", loc);
+      if (!st.x.args && !st.x.propagate) {
+        const words = tokens
+          .slice(tokens.indexOf(loc), at + 40)
+          .map((t) => t.s);
+        const here = at - tokens.indexOf(loc);
+        fail(
+          shape(words, 0, here) ??
+            shape(words, 0, 0) ??
+            "Expected a function call or an assignment",
+          loc,
+        );
+      }
     }
-    if (peek() !== "}" && !nextLine()) fail("Put each statement on a new line");
+    if (peek() !== "}" && !nextLine()) {
+      started = tokens.indexOf(loc);
+      puzzled("Put each statement on a new line");
+    }
     return st;
   }
   function type() {
@@ -5378,8 +5565,8 @@ function regression(name, change, side = "before") {
 }
 return {parse,prepare,execute,compare,regression};
 })();
-const module14 = (() => {
-const { prepare } = module13;
+const module15 = (() => {
+const { prepare } = module14;
 // Run an app in a page. The program decides what is shown and what changes.
 // This file only draws the View it returns and reports what the user did.
 const view = "ui::View",
@@ -5882,7 +6069,7 @@ function mount(document) {
 }
 return {prepareApp,mount};
 })();
-module14.mount(document);
+module15.mount(document);
 </script>
 </body>
 </html>

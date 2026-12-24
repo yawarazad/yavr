@@ -1,3 +1,4 @@
+import { meant } from "./hints.mjs?v=alpha23";
 import { storable } from "./types.mjs?v=alpha23";
 // Keep nominal type names intact. Count expanded fields once per declaration
 // so a small graph of repeated types cannot generate unbounded C layouts.
@@ -57,7 +58,18 @@ export function recordRules(records, enums, parameters, declared, fail) {
     if (!record) fail("Field " + name + " needs a record", loc, "E102");
     const field = record.byName.get(name);
     if (!field)
-      fail("Unknown field " + name + " on " + record.name, loc, "E102");
+      fail(
+        "Unknown field " +
+          name +
+          " on " +
+          record.name +
+          meant(
+            name,
+            record.fields.map((f) => f.name),
+          ),
+        loc,
+        "E102",
+      );
     return field;
   }
 

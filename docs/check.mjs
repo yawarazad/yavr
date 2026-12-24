@@ -1,3 +1,4 @@
+import { callable, meant, similar } from "./hints.mjs?v=alpha23";
 import {
   builtins,
   collectionFunctions,
@@ -52,22 +53,6 @@ export function variants(t, enums) {
       ["Err", [err]],
     ]);
   }
-}
-// Edit distance, stopping at 3. Transposed letters count as two edits.
-function distance(a, b) {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(
-        row[j] + 1,
-        next[j - 1] + 1,
-        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    row = next;
-  }
-  return row[b.length];
 }
 export function validate(
   functions,
@@ -184,18 +169,14 @@ export function validate(
   // A misspelled assignment introduces a variable that nothing reads.
   function unused({ name, loc }, env) {
     if (/^[_$]/.test(name)) return;
-    const close = [...env.keys()]
-      .filter((other) => other !== name && name.length > 2)
-      .map((other) => [distance(name, other), other])
-      .filter(([d]) => d < 3 && d < name.length - 1)
-      .sort(([a], [b]) => a - b)[0];
+    const close = similar(name, env.keys());
     warnings.push({
       code: "W001",
       message:
         "Unused variable " +
         name +
         "." +
-        (close ? " Did you mean " + close[1] + "?" : ""),
+        (close ? " Did you mean " + close + "?" : ""),
       file: loc.file,
       line: loc.line,
       column: loc.column,
@@ -219,7 +200,8 @@ export function validate(
     const env = new Map(outer),
       introduced = [];
     function lookup(name, loc) {
-      if (!env.has(name)) fail("Unknown name " + name, loc, "E101");
+      if (!env.has(name))
+        fail("Unknown name " + name + meant(name, env.keys()), loc, "E101");
       return env.get(name);
     }
     function expr(n, want, field) {
@@ -630,7 +612,14 @@ export function validate(
           }
           if (f?.script)
             fail("A script cannot be called as a function", loc, "E101");
-          if (!f) fail("Unknown function " + name, loc, "E101");
+          if (!f)
+            fail(
+              "Unknown function " +
+                name +
+                meant(name, [...functions.keys(), ...callable]),
+              loc,
+              "E101",
+            );
           if (f.consoleWrite && !fn.consoleWrite && !fn.unsure)
             fail(name + " needs uses {ConsoleWrite}", loc, "E105");
           if (n.args.length !== f.params.length)
