@@ -95,7 +95,8 @@ def main():
         keys('keystroke "Buy tea"', "delay 0.5", "key code 36")
         listen("adding a task is announced", "1 of 1 left", None, 3)
         listen("the task is a tick box", "Buy tea.*(tick ?box|check ?box)", RIGHT, 6)
-        listen("ticking it is announced", "^checked.*Buy tea", SPACE, 1)
+        # It says both, and a picture may show either one.
+        listen("ticking it is announced", "^checked.*Buy tea|All done", SPACE, 1)
         listen("each Remove button names its task", "Remove Buy tea.*button", RIGHT, 3)
     finally:
         subprocess.run(["pkill", "-x", "VoiceOver"])
