@@ -1,8 +1,12 @@
-import { callable, meant } from "./hints.mjs?v=alpha24";
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha24";
-import { parameters, showType } from "./types.mjs?v=alpha24";
+import { callable, meant } from "./hints.mjs?v=alpha25";
+import {
+  builtins,
+  collectionFunctions,
+  valueFunctions,
+} from "./standard.mjs?v=alpha25";
+import { parameters, showType } from "./types.mjs?v=alpha25";
 const handled = new Set(
-  "print range len sum str int arg args lines".split(" "),
+  "print range len sum max min abs str int arg args lines".split(" "),
 );
 // Infer missing parts of a function signature from its body and call sites.
 // Ordinary functions share one signature. Each generic call gets fresh variables.
@@ -230,7 +234,7 @@ export function inferSignatures(functions, tests, fail, enums, rules, found) {
           join(item, expr(n.fallback), n.fallback.loc);
           return item;
         }
-        return ["Option", item];
+        return n.strict ? item : ["Option", item];
       }
       if (n.args) {
         const args = n.args.map(expr);
@@ -291,7 +295,13 @@ export function inferSignatures(functions, tests, fail, enums, rules, found) {
             return ["List", "Int"];
           }
           if (name === "len") return "Int";
-          if (name === "sum") {
+          if (name === "abs" || (args.length > 1 && valueFunctions.has(name))) {
+            const value = args[0] ?? fresh();
+            if (name !== "abs") join(value, args[1], loc);
+            numericDefaults.push([value, f]);
+            return value;
+          }
+          if (name === "sum" || valueFunctions.has(name)) {
             const item = fresh();
             if (args.length) join(args[0], ["List", item], loc);
             numericDefaults.push([item, f]);

@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.24   ·   Windows x86-64
+YAVR 0.1.0-alpha.25   ·   Windows x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build needs Windows 10 or 11. Use trusted code. Nothing is
@@ -22,7 +22,7 @@ Windows may say that it protected your PC, because this build is not signed
 by a paid publisher. Compare the checksum on the download page first. Then
 choose More info and Run anyway.
 
-  Get-FileHash yavr-0.1.0-alpha.24-windows-x86_64.zip
+  Get-FileHash yavr-0.1.0-alpha.25-windows-x86_64.zip
 
 USE IT FROM ANY FOLDER
 Search the Start menu for "Edit environment variables for your account".

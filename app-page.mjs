@@ -1,4 +1,4 @@
-import { prepareApp } from "./docs/app.mjs?v=alpha24";
+import { prepareApp } from "./docs/app.mjs?v=alpha25";
 import { runtime } from "./app-runtime.mjs";
 import { letterPath } from "./app-android.mjs";
 import { appLabel, firstLetter } from "./app-parts.mjs";

@@ -147,6 +147,8 @@ export const collectionFunctions = new Map([
   ["sort_by", [["List<T>", "Fn<T,K>"], "List<T>"]],
   ["keys", [["Map<Text,T>"], "List<Text>"]],
 ]);
+// max and min take two values or one list. abs keeps the type of its number.
+export const valueFunctions = new Set(["max", "min", "abs"]);
 export const orderable = ["Int", "Decimal", "Float", "Text"];
 // JavaScript compares UTF-16 units. Order text by code point on every target.
 export function compareText(a, b) {

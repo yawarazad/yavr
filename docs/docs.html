@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build apps and native programs."
     />
-    <meta property="og:image" content="https://yavr.in/preview.jpg?v=alpha24" />
+    <meta property="og:image" content="https://yavr.in/preview.jpg?v=alpha25" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha24" />
+    <link rel="stylesheet" href="style.css?v=alpha25" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -245,10 +245,12 @@ print "Diagonal", format_float(diagonal(1.2f, 8e-1f), 3), "m"</code></pre>
           <h2 id="values">Work with lists</h2>
           <pre><code>prices = [12, 5, 8]
 print &quot;Items&quot;, len(prices)
-print &quot;Total&quot;, sum(prices)</code></pre>
+print &quot;Total&quot;, sum(prices)
+print &quot;First&quot;, prices[0], &quot;highest&quot;, max(prices), &quot;lowest&quot;, min(prices)</code></pre>
           <p>
-            The list holds three numbers. <code>len</code> counts them, and <code>sum</code> adds them. Try
-            changing a price or adding a fourth one.
+            The list holds three numbers. <code>len</code> counts them, <code>sum</code> adds them, and
+            <code>prices[0]</code> reads the first. <code>max(a, b)</code> also compares two values, and
+            <code>abs(n)</code> drops a minus sign. Try changing a price or adding a fourth one.
           </p>
           <a href="playground.html#cart">Run the cart example →</a>
           <p>
@@ -263,8 +265,8 @@ print squares, squares.slice(1, 3), squares.set(0, 7)
 print squares.get(2), squares.get(9), squares.get(9, 0)
 print squares + [25]</code></pre>
           <p>
-            The second line prints <code>Some(4) None 0</code>. A position may not exist, so
-            <code>get</code> returns an <a href="match.html">Option</a>. Give it a second value to
+            The second line prints <code>Some(4) None 0</code>. Square brackets stop
+            the program when a position does not exist. When that may happen, use <code>get</code>. It returns an <a href="match.html">Option</a>. Give it a second value to
             use instead and you get a plain integer. Maps accept the same fallback, which makes
             counting short: <code>counts = counts.set(word, counts.get(word, 0) + 1)</code>.
           </p>
@@ -836,6 +838,9 @@ yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 -
           <h3>Everywhere</h3>
           <pre><code>len(Text or List&lt;T&gt; or Map&lt;Text,T&gt;) -&gt; Int
 sum(List&lt;N&gt;) -&gt; N, where N is Int, Decimal or Float
+max(N, N) or max(List&lt;N&gt;) -&gt; N, where N is Int, Decimal, Float or Text
+min(N, N) or min(List&lt;N&gt;) -&gt; N, where N is Int, Decimal, Float or Text
+abs(N) -&gt; N, where N is Int, Decimal or Float
 str(Int or Decimal or Float or Bool or Text) -&gt; Text
 int(Text) -&gt; Int</code></pre>
           <h3>Text</h3>
@@ -911,7 +916,9 @@ http_send(Text, Text, Map&lt;Text,Text&gt;, Text) -&gt; Result&lt;HttpResponse,T
 next_request(Int) -&gt; Result&lt;HttpRequest,Text&gt;
 respond(Int, Text, Text) -&gt; Unit</code></pre>
           <h3>Methods</h3>
-          <pre><code>list.get(Int) -&gt; Option&lt;T&gt;
+          <pre><code>list[Int] -&gt; T
+map[Text] -&gt; T
+list.get(Int) -&gt; Option&lt;T&gt;
 list.get(Int, T) -&gt; T
 list.set(Int, T) -&gt; List&lt;T&gt;
 list.append(T) -&gt; List&lt;T&gt;
@@ -975,6 +982,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha24"></script>
+    <script src="ui.js?v=alpha25"></script>
   </body>
 </html>

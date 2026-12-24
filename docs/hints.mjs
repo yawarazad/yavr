@@ -1,4 +1,4 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha24";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha25";
 // People bring habits from other languages. When something does not exist here,
 // say how YAVR writes it. Every piece of code in these texts is tested.
 const written = new Map([
@@ -35,9 +35,6 @@ const written = new Map([
   ["sorted order_by", "Write sort(items) or sort_by(items, fn(item) = item)"],
   ["push add append_to", "Write items.append(value)"],
   ["filter map reduce forEach each", "Write a for loop that appends to a list"],
-  ["max", "Sort and take the last, as in sort(items).get(len(items) - 1)"],
-  ["min", "Sort and take the first, as in sort(items).get(0)"],
-  ["abs", "Compare with zero, as in if n < 0:"],
   [
     "floor ceil",
     "Write round(value, 0) for a Decimal or trunc(value) for a Float",
@@ -47,7 +44,7 @@ const written = new Map([
     "Write now() for the time and date_of(now()) for its parts",
   ],
   ["loop until do", "Write while, as in while true:"],
-  ["enumerate zip", "Write for i in range(len(items)): and items.get(i)"],
+  ["enumerate zip", "Write for i in range(len(items)): and items[i]"],
 ]);
 const instead = new Map();
 for (const [names, hint] of written)
@@ -86,7 +83,9 @@ export function similar(name, names) {
 export const callable = [
   ...builtins.keys(),
   ...collectionFunctions.keys(),
-  ..."print range len str int sum Some Ok Err args arg lines".split(" "),
+  ..."print range len str int sum max min abs Some Ok Err args arg lines".split(
+    " ",
+  ),
 ];
 // What to add after a message about a name that does not exist.
 export function meant(name, names) {
@@ -135,16 +134,16 @@ export function shape(tokens, from, at) {
   if (now === ";") return "Start a new line instead of writing ;";
   if (before === "f" && /^["']/.test(now ?? ""))
     return 'Join text with +, as in "Total " + str(4)';
-  if (now === "[" && at === from + 1) {
-    const end = tokens.indexOf("]", at);
-    if (end > 0 && tokens[end + 1] === "=")
-      return `Write ${first} = ${first}.set(${tokens.slice(at + 1, end).join(" ")}, value)`;
+  if (now === "=" && tokens[from + 1] === "[") {
+    const end = tokens.indexOf("]", from);
+    if (end === at - 1)
+      return `Write ${first} = ${first}.set(${tokens.slice(from + 2, end).join(" ")}, value)`;
   }
   if (now === ":" && at === from + 1 && !instead.has(first))
     return `Write let ${first}: Int = 5`;
   if (before === "mut" && first === "let") return `Write var ${now} = 5`;
-  if (now === "[" && at > from)
-    return "Write items.get(0), which gives an Option, or items.get(0, 7) with a value for a missing one";
+  if (now === ":" && tokens.lastIndexOf("[", at) > tokens.lastIndexOf("]", at))
+    return "Write items.slice(1, 3) for a part of a list";
   if (now === "&" || (now === "|" && after === "|"))
     return now === "&" ? "Write and" : "Write or";
   if (now === "!") return "Write not";

@@ -21,7 +21,7 @@ for item in sort_by(keys(totals), fn(item) = -totals.get(item, 0)):
 This prints `Tea 500` and `Cake 400`. [Try it in your browser](https://yavr.in/playground.html).
 
 > [!NOTE]
-> YAVR is in alpha. The current version is 0.1.0-alpha.24, and the language can still change. Use it for trusted code.
+> YAVR is in alpha. The current version is 0.1.0-alpha.25, and the language can still change. Use it for trusted code.
 
 ## Install
 

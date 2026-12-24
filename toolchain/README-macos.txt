@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.24   ·   macOS
+YAVR 0.1.0-alpha.25   ·   macOS
 Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build needs macOS 11 or later. Use trusted code. Nothing is

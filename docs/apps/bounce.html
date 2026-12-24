@@ -358,6 +358,8 @@ const collectionFunctions = new Map([
   ["sort_by", [["List<T>", "Fn<T,K>"], "List<T>"]],
   ["keys", [["Map<Text,T>"], "List<Text>"]],
 ]);
+// max and min take two values or one list. abs keeps the type of its number.
+const valueFunctions = new Set(["max", "min", "abs"]);
 const orderable = ["Int", "Decimal", "Float", "Text"];
 // JavaScript compares UTF-16 units. Order text by code point on every target.
 function compareText(a, b) {
@@ -448,7 +450,7 @@ function textOperation(
   }
   throw Error("Unknown text function " + name);
 }
-return {textFunctions,decimalFunctions,floatFunctions,jsonFunctions,hostFunctions,timeFunctions,folderFunctions,httpFunctions,builtinRecords,collectionFunctions,orderable,compareText,builtins,textOperation};
+return {textFunctions,decimalFunctions,floatFunctions,jsonFunctions,hostFunctions,timeFunctions,folderFunctions,httpFunctions,builtinRecords,collectionFunctions,valueFunctions,orderable,compareText,builtins,textOperation};
 })();
 const module3 = (() => {
 // Signed millionths. Keep the full integer intermediate until the result
@@ -896,9 +898,6 @@ const written = new Map([
   ["sorted order_by", "Write sort(items) or sort_by(items, fn(item) = item)"],
   ["push add append_to", "Write items.append(value)"],
   ["filter map reduce forEach each", "Write a for loop that appends to a list"],
-  ["max", "Sort and take the last, as in sort(items).get(len(items) - 1)"],
-  ["min", "Sort and take the first, as in sort(items).get(0)"],
-  ["abs", "Compare with zero, as in if n < 0:"],
   [
     "floor ceil",
     "Write round(value, 0) for a Decimal or trunc(value) for a Float",
@@ -908,7 +907,7 @@ const written = new Map([
     "Write now() for the time and date_of(now()) for its parts",
   ],
   ["loop until do", "Write while, as in while true:"],
-  ["enumerate zip", "Write for i in range(len(items)): and items.get(i)"],
+  ["enumerate zip", "Write for i in range(len(items)): and items[i]"],
 ]);
 const instead = new Map();
 for (const [names, hint] of written)
@@ -947,7 +946,9 @@ function similar(name, names) {
 const callable = [
   ...builtins.keys(),
   ...collectionFunctions.keys(),
-  ..."print range len str int sum Some Ok Err args arg lines".split(" "),
+  ..."print range len str int sum max min abs Some Ok Err args arg lines".split(
+    " ",
+  ),
 ];
 // What to add after a message about a name that does not exist.
 function meant(name, names) {
@@ -996,16 +997,16 @@ function shape(tokens, from, at) {
   if (now === ";") return "Start a new line instead of writing ;";
   if (before === "f" && /^["']/.test(now ?? ""))
     return 'Join text with +, as in "Total " + str(4)';
-  if (now === "[" && at === from + 1) {
-    const end = tokens.indexOf("]", at);
-    if (end > 0 && tokens[end + 1] === "=")
-      return `Write ${first} = ${first}.set(${tokens.slice(at + 1, end).join(" ")}, value)`;
+  if (now === "=" && tokens[from + 1] === "[") {
+    const end = tokens.indexOf("]", from);
+    if (end === at - 1)
+      return `Write ${first} = ${first}.set(${tokens.slice(from + 2, end).join(" ")}, value)`;
   }
   if (now === ":" && at === from + 1 && !instead.has(first))
     return `Write let ${first}: Int = 5`;
   if (before === "mut" && first === "let") return `Write var ${now} = 5`;
-  if (now === "[" && at > from)
-    return "Write items.get(0), which gives an Option, or items.get(0, 7) with a value for a missing one";
+  if (now === ":" && tokens.lastIndexOf("[", at) > tokens.lastIndexOf("]", at))
+    return "Write items.slice(1, 3) for a part of a list";
   if (now === "&" || (now === "|" && after === "|"))
     return now === "&" ? "Write and" : "Write or";
   if (now === "!") return "Write not";
@@ -1584,10 +1585,14 @@ return {link,describeProject,formatProject};
 })();
 const module10 = (() => {
 const { callable, meant } = module6;
-const { builtins, collectionFunctions } = module2;
+const {
+  builtins,
+  collectionFunctions,
+  valueFunctions,
+} = module2;
 const { parameters, showType } = module8;
 const handled = new Set(
-  "print range len sum str int arg args lines".split(" "),
+  "print range len sum max min abs str int arg args lines".split(" "),
 );
 // Infer missing parts of a function signature from its body and call sites.
 // Ordinary functions share one signature. Each generic call gets fresh variables.
@@ -1815,7 +1820,7 @@ function inferSignatures(functions, tests, fail, enums, rules, found) {
           join(item, expr(n.fallback), n.fallback.loc);
           return item;
         }
-        return ["Option", item];
+        return n.strict ? item : ["Option", item];
       }
       if (n.args) {
         const args = n.args.map(expr);
@@ -1876,7 +1881,13 @@ function inferSignatures(functions, tests, fail, enums, rules, found) {
             return ["List", "Int"];
           }
           if (name === "len") return "Int";
-          if (name === "sum") {
+          if (name === "abs" || (args.length > 1 && valueFunctions.has(name))) {
+            const value = args[0] ?? fresh();
+            if (name !== "abs") join(value, args[1], loc);
+            numericDefaults.push([value, f]);
+            return value;
+          }
+          if (name === "sum" || valueFunctions.has(name)) {
             const item = fresh();
             if (args.length) join(args[0], ["List", item], loc);
             numericDefaults.push([item, f]);
@@ -2320,6 +2331,7 @@ const {
   builtinRecords,
   hostFunctions,
   orderable,
+  valueFunctions,
 } = module2;
 const {
   parameters,
@@ -2673,20 +2685,36 @@ function validate(
         }
         if (n.get) {
           let hint;
-          const item = n.fallback
-            ? want
-            : want?.startsWith("Option<")
-              ? parameters(want)[0]
-              : undefined;
+          const item =
+            n.fallback || n.strict
+              ? want
+              : want?.startsWith("Option<")
+                ? parameters(want)[0]
+                : undefined;
           if (item && needsContext(n.get)) {
             if (n.get.entries || n.get.set) hint = mapType(item, loc);
             if (n.get.list) hint = "List<" + item + ">";
           }
           const t = expr(n.get, hint);
           if (!isMap(t) && !isList(t))
-            fail("get needs a List or Map", loc, "E102");
+            fail(
+              !n.strict
+                ? "get needs a List or Map"
+                : t === "Text"
+                  ? "Text has no [ ]. Write text.slice(0, 1) for its first character"
+                  : "[ ] needs a List or Map",
+              loc,
+              "E102",
+            );
+          if (n.strict && n.index.unary === "-" && n.index.a.value)
+            fail(
+              "An index counts from 0. Write items[len(items) - 1] for the last one",
+              n.index.loc,
+              "E102",
+            );
           expr(n.index, isMap(t) ? "Text" : "Int");
           const found = parameters(t).at(-1);
+          if (n.strict) return found;
           if (!n.fallback) return "Option<" + found + ">";
           expr(n.fallback, found);
           return found;
@@ -2902,6 +2930,46 @@ function validate(
             if (![...numeric, "Bool", "Text"].includes(expr(n.args[0])))
               fail("str expects a number, a boolean or text", loc, "E102");
             return "Text";
+          }
+          if (!f && valueFunctions.has(name)) {
+            const [first, second] = n.args;
+            if (n.args.length !== 1 && (name === "abs" || n.args.length !== 2))
+              fail(
+                name === "abs"
+                  ? "abs expects one argument"
+                  : `${name} expects two values or one list, as in ${name}([1, 2, 3])`,
+                loc,
+                "E102",
+              );
+            n.builtin = name;
+            if (name === "abs") {
+              const t = expr(first);
+              if (!numeric.includes(t))
+                fail("abs expects a number, found " + showType(t), loc, "E102");
+              return t;
+            }
+            let t;
+            if (second) {
+              t = expr(first);
+              expr(second, t);
+            } else {
+              const list = expr(
+                first,
+                needsContext(first)
+                  ? "List<" + (orderable.includes(want) ? want : "Int") + ">"
+                  : undefined,
+              );
+              if (!isList(list))
+                fail(name + " expects two values or one list", loc, "E102");
+              t = parameters(list)[0];
+            }
+            if (!orderable.includes(t))
+              fail(
+                name + " compares numbers and text, found " + showType(t),
+                loc,
+                "E102",
+              );
+            return t;
           }
           if (!f && ["sum", "len"].includes(name)) {
             if (n.args.length !== 1)
@@ -3295,6 +3363,7 @@ const {
   folderFunctions,
   hostFunctions,
   timeFunctions,
+  valueFunctions,
   httpFunctions,
   compareText,
 } = module2;
@@ -3466,7 +3535,17 @@ function parse(source, file, found) {
     if (peek() === "-" || peek() === "not")
       return { unary: pop(), a: expr(rank), loc };
     let base = atom(loc);
-    while (peek() === "." || peek() === "?") {
+    while ([".", "?", "["].includes(peek())) {
+      if (peek() === "[") {
+        // A list on the next line is not an index.
+        const open = tokens[at];
+        if (open.line !== tokens[at - 1].line) break;
+        pop();
+        const index = expr();
+        need("]");
+        base = { get: base, index, strict: true, loc: open };
+        continue;
+      }
       if (eat("?")) {
         base = { propagate: base, loc: tokens[at - 1] };
         continue;
@@ -4903,6 +4982,18 @@ function prepareProgram(project) {
           return i < 0n || i >= items.length ? other : items[Number(i)];
         };
       }
+      if (n.strict)
+        return (e) => {
+          const items = base(e),
+            i = index(e);
+          if (items instanceof Map) {
+            if (!items.has(i)) fail("Key not found", loc, "R003");
+            return items.get(i);
+          }
+          if (i < 0n || i >= items.length)
+            fail("Index out of range", loc, "R003");
+          return items[Number(i)];
+        };
       return (e) => {
         const items = base(e),
           i = index(e);
@@ -5012,6 +5103,29 @@ function prepareProgram(project) {
         return range(BigInt(text), loc);
       };
     if (name === "str") return (e) => String(args(e)[0]);
+    if (name === "abs")
+      return (e) => {
+        const [v] = args(e);
+        if (n.t === "Float") return Math.abs(v);
+        if (n.t === "Decimal")
+          return v.units < 0n
+            ? decimalOperation("negate", v, undefined, fail, loc)
+            : v;
+        return v < 0n ? range(-v, loc) : v;
+      };
+    if (valueFunctions.has(name)) {
+      const sign = name === "max" ? 1 : -1;
+      const better = (a, b) => (ordered(b, a) * sign > 0 ? b : a);
+      if (n.args.length === 2) return (e) => better(...args(e));
+      return (e) => {
+        const [items] = args(e);
+        if (!items.length) fail(name + " needs a value", loc, "R003");
+        return items.reduce((a, b) => {
+          step(loc);
+          return better(a, b);
+        });
+      };
+    }
     return (e) =>
       args(e)[0].reduce(
         (acc, item) => {

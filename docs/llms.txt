@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.24 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.25 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Install
 
@@ -21,6 +21,7 @@ test "extra spaces":
 
 - Variables come into being on first assignment, so a misspelled name creates a new one. Check with yavr check and treat W001 (unused variable) as a bug.
 - Grow a list with xs = xs.append(x). Replace with xs = xs.set(i, x), cut with xs.slice(from, to) and join with xs + ys. Each returns a new list. There is no push, pop or index syntax.
+- Read items[0], items[len(items) - 1] or prices["tea"] when the item is there. A missing one stops the program with R003. There are no negative indexes. Change an item with items = items.set(0, value).
 - Give a default with items.get(i, fallback) or counts.get(key, 0). Without one, get returns Option.
 - Order with sort(xs) for numbers and text, or sort_by(xs, fn(x) = x.price). Negate a number for descending order.
 - Pass functions by name or write fn(x) = x * 2. Annotate a parameter as f: fn(Int) -> Bool. A short function copies the values it uses when it is created. It cannot print, use ? or be stored in a list or record.
@@ -46,7 +47,7 @@ test "extra spaces":
 - Define record Item { name: Text, price: Int }. Construct Item(name: "Tea", price: 25) with every field exactly once. Read item.price. A parameter with no call site needs a type, as in fn price(item: Item) = item.price. Replace the whole value to change it. Share the declaration with pub record.
 - Use print "Hello", name for space-separated output. Join strings with +. Use str(value) to convert an integer, decimal, float or boolean to text.
 - Use if, else if, else, for item in items, for i in range(n), while, break, continue and return. Conditions must be boolean. Use and, or and not.
-- Integers are signed 64-bit. Division truncates toward zero. Text is Unicode. Lists hold one element type. Use len(items), sum(numbers), or items.get(i) for an Option.
+- Integers are signed 64-bit. Division truncates toward zero. Text is Unicode. Lists hold one element type. Use len(items), sum(numbers), max(items), min(items), max(a, b), min(a, b) and abs(n).
 - Decimal stores signed 64-bit millionths. Write 0.1 + 0.2 or decimal(n) to convert an Int. Never mix Int and Decimal operands. Multiplication and division round to six places. Ties round away from zero. Overflow and division by zero stop execution.
 - round(1.005, 2) gives 1.01. format_decimal(1.2, 2) gives "1.20". Places must be an Int from 0 to 6. parse_decimal(text) returns Option<Decimal>. Use sum on List<Decimal>. See examples/prices.yavr. Decimal is reserved in Alpha 12.
 - Maps hold one value type under exact text keys. Start with m = {"tea": 1} or var m: Map<Text, Int> = {}. Use m = m.set("tea", 2) to keep an update. m.get("tea") returns Some(2) and a missing key returns None. len(m) counts keys. Use for key in m to visit keys in first insertion order. The last value for a repeated key wins without moving the key. Copies keep their original values.
@@ -61,7 +62,7 @@ test "extra spaces":
 ## Built-in reference
 
 <!-- built-ins -->
-- Everywhere: `len(Text or List<T> or Map<Text,T>) -> Int`, `sum(List<N>) -> N, where N is Int, Decimal or Float`, `str(Int or Decimal or Float or Bool or Text) -> Text`, `int(Text) -> Int`
+- Everywhere: `len(Text or List<T> or Map<Text,T>) -> Int`, `sum(List<N>) -> N, where N is Int, Decimal or Float`, `max(N, N) or max(List<N>) -> N, where N is Int, Decimal, Float or Text`, `min(N, N) or min(List<N>) -> N, where N is Int, Decimal, Float or Text`, `abs(N) -> N, where N is Int, Decimal or Float`, `str(Int or Decimal or Float or Bool or Text) -> Text`, `int(Text) -> Int`
 - Text: `trim(Text) -> Text`, `upper(Text) -> Text`, `lower(Text) -> Text`, `words(Text) -> List<Text>`, `split(Text, Text) -> List<Text>`, `join(List<Text>, Text) -> Text`, `replace(Text, Text, Text) -> Text`, `contains(Text, Text) -> Bool`, `starts_with(Text, Text) -> Bool`, `ends_with(Text, Text) -> Bool`, `parse_int(Text) -> Option<Int>`, `chars(Text) -> List<Text>`, `url_encode(Text) -> Text`
 - Collections: `sort(List<T>) -> List<T>`, `sort_by(List<T>, fn(T) -> K) -> List<T>`, `keys(Map<Text,T>) -> List<Text>`
 - Decimal: `decimal(Int) -> Decimal`, `parse_decimal(Text) -> Option<Decimal>`, `round(Decimal, Int) -> Decimal`, `format_decimal(Decimal, Int) -> Text`
@@ -69,7 +70,7 @@ test "extra spaces":
 - JSON: `parse_json(Text) -> Result<Json,JsonError>`, `format_json(Json) -> Text`, `json_kind(Json) -> Text`, `json_items(Json) -> Option<List<Json>>`, `json_fields(Json) -> Option<Map<Text,Json>>`, `json_as_text(Json) -> Option<Text>`, `json_as_bool(Json) -> Option<Bool>`, `json_as_int(Json) -> Option<Int>`, `json_as_decimal(Json) -> Option<Decimal>`, `json_as_float(Json) -> Option<Float>`, `json_null() -> Json`, `json_boolean(Bool) -> Json`, `json_number(Int or Decimal or Float) -> Json`, `json_string(Text) -> Json`, `json_array(List<Json>) -> Json`, `json_object(Map<Text,Json>) -> Json`
 - Dates and time: `date_of(Int) -> DateTime`, `time_of(DateTime) -> Option<Int>`, `parse_time(Text) -> Option<Int>`, `format_time(Int) -> Text`, `weekday(Int) -> Int`
 - Entry script only: `args() -> List<Text>`, `arg(Int, Text) -> Text`, `lines() -> List<Text>`, `read_line() -> Option<Text>`, `read_file(Text) -> Result<Text,Text>`, `write_file(Text, Text) -> Result<Unit,Text>`, `list_folder(Text) -> Result<List<FileInfo>,Text>`, `file_info(Text) -> Result<FileInfo,Text>`, `make_folder(Text) -> Result<Unit,Text>`, `move_file(Text, Text) -> Result<Unit,Text>`, `delete_file(Text) -> Result<Unit,Text>`, `now() -> Int`, `local_offset(Int) -> Int`, `sleep(Int) -> Unit`, `http_get(Text) -> Result<HttpResponse,Text>`, `http_get_all(List<Text>) -> List<Result<HttpResponse,Text>>`, `http_send(Text, Text, Map<Text,Text>, Text) -> Result<HttpResponse,Text>`, `next_request(Int) -> Result<HttpRequest,Text>`, `respond(Int, Text, Text) -> Unit`
-- Methods: `list.get(Int) -> Option<T>`, `list.get(Int, T) -> T`, `list.set(Int, T) -> List<T>`, `list.append(T) -> List<T>`, `list.slice(Int, Int) -> List<T>`, `map.get(Text) -> Option<T>`, `map.get(Text, T) -> T`, `map.set(Text, T) -> Map<Text,T>`, `map.remove(Text) -> Map<Text,T>`, `text.slice(Int, Int) -> Text`
+- Methods: `list[Int] -> T`, `map[Text] -> T`, `list.get(Int) -> Option<T>`, `list.get(Int, T) -> T`, `list.set(Int, T) -> List<T>`, `list.append(T) -> List<T>`, `list.slice(Int, Int) -> List<T>`, `map.get(Text) -> Option<T>`, `map.get(Text, T) -> T`, `map.set(Text, T) -> Map<Text,T>`, `map.remove(Text) -> Map<Text,T>`, `text.slice(Int, Int) -> Text`
 <!-- /built-ins -->
 
 ## Portable functions and command inputs

@@ -1,9 +1,9 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha24";
-import { format } from "./docs/format.mjs?v=alpha24";
-import { variants } from "./docs/check.mjs?v=alpha24";
-import { parameters, showType } from "./docs/types.mjs?v=alpha24";
-import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha24";
-import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha24";
+import { prepare } from "./docs/yavr.mjs?v=alpha25";
+import { format } from "./docs/format.mjs?v=alpha25";
+import { variants } from "./docs/check.mjs?v=alpha25";
+import { parameters, showType } from "./docs/types.mjs?v=alpha25";
+import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha25";
+import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha25";
 import { packageReader } from "./packages.mjs";
 import { messages } from "./wire.mjs";
 // A language server on standard input and output. It uses the same parser and
@@ -17,6 +17,9 @@ const signatures = new Map([
   ["range", "range(count: Int) -> List<Int>"],
   ["len", "len(Text, List or Map) -> Int"],
   ["sum", "sum(List<Int>, List<Decimal> or List<Float>)"],
+  ["max", "max(a, b) or max(List) of numbers or Text"],
+  ["min", "min(a, b) or min(List) of numbers or Text"],
+  ["abs", "abs(number) -> number"],
   ["str", "str(number, Bool or Text) -> Text"],
   ["int", "int(Text) -> Int"],
   ["args", "args() -> List<Text>"],

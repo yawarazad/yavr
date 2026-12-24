@@ -1,24 +1,25 @@
-import { callable, meant, similar } from "./hints.mjs?v=alpha24";
+import { callable, meant, similar } from "./hints.mjs?v=alpha25";
 import {
   builtins,
   collectionFunctions,
   builtinRecords,
   hostFunctions,
   orderable,
-} from "./standard.mjs?v=alpha24";
+  valueFunctions,
+} from "./standard.mjs?v=alpha25";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=alpha24";
-import { inferSignatures } from "./infer.mjs?v=alpha24";
-import { recordRules } from "./records.mjs?v=alpha24";
+} from "./types.mjs?v=alpha25";
+import { inferSignatures } from "./infer.mjs?v=alpha25";
+import { recordRules } from "./records.mjs?v=alpha25";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=alpha24";
+} from "./generics.mjs?v=alpha25";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",
@@ -358,20 +359,36 @@ export function validate(
         }
         if (n.get) {
           let hint;
-          const item = n.fallback
-            ? want
-            : want?.startsWith("Option<")
-              ? parameters(want)[0]
-              : undefined;
+          const item =
+            n.fallback || n.strict
+              ? want
+              : want?.startsWith("Option<")
+                ? parameters(want)[0]
+                : undefined;
           if (item && needsContext(n.get)) {
             if (n.get.entries || n.get.set) hint = mapType(item, loc);
             if (n.get.list) hint = "List<" + item + ">";
           }
           const t = expr(n.get, hint);
           if (!isMap(t) && !isList(t))
-            fail("get needs a List or Map", loc, "E102");
+            fail(
+              !n.strict
+                ? "get needs a List or Map"
+                : t === "Text"
+                  ? "Text has no [ ]. Write text.slice(0, 1) for its first character"
+                  : "[ ] needs a List or Map",
+              loc,
+              "E102",
+            );
+          if (n.strict && n.index.unary === "-" && n.index.a.value)
+            fail(
+              "An index counts from 0. Write items[len(items) - 1] for the last one",
+              n.index.loc,
+              "E102",
+            );
           expr(n.index, isMap(t) ? "Text" : "Int");
           const found = parameters(t).at(-1);
+          if (n.strict) return found;
           if (!n.fallback) return "Option<" + found + ">";
           expr(n.fallback, found);
           return found;
@@ -587,6 +604,46 @@ export function validate(
             if (![...numeric, "Bool", "Text"].includes(expr(n.args[0])))
               fail("str expects a number, a boolean or text", loc, "E102");
             return "Text";
+          }
+          if (!f && valueFunctions.has(name)) {
+            const [first, second] = n.args;
+            if (n.args.length !== 1 && (name === "abs" || n.args.length !== 2))
+              fail(
+                name === "abs"
+                  ? "abs expects one argument"
+                  : `${name} expects two values or one list, as in ${name}([1, 2, 3])`,
+                loc,
+                "E102",
+              );
+            n.builtin = name;
+            if (name === "abs") {
+              const t = expr(first);
+              if (!numeric.includes(t))
+                fail("abs expects a number, found " + showType(t), loc, "E102");
+              return t;
+            }
+            let t;
+            if (second) {
+              t = expr(first);
+              expr(second, t);
+            } else {
+              const list = expr(
+                first,
+                needsContext(first)
+                  ? "List<" + (orderable.includes(want) ? want : "Int") + ">"
+                  : undefined,
+              );
+              if (!isList(list))
+                fail(name + " expects two values or one list", loc, "E102");
+              t = parameters(list)[0];
+            }
+            if (!orderable.includes(t))
+              fail(
+                name + " compares numbers and text, found " + showType(t),
+                loc,
+                "E102",
+              );
+            return t;
           }
           if (!f && ["sum", "len"].includes(name)) {
             if (n.args.length !== 1)

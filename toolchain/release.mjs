@@ -122,6 +122,9 @@ const groups = {
   Everywhere: [
     "len(Text or List<T> or Map<Text,T>) -> Int",
     "sum(List<N>) -> N, where N is Int, Decimal or Float",
+    "max(N, N) or max(List<N>) -> N, where N is Int, Decimal, Float or Text",
+    "min(N, N) or min(List<N>) -> N, where N is Int, Decimal, Float or Text",
+    "abs(N) -> N, where N is Int, Decimal or Float",
     "str(Int or Decimal or Float or Bool or Text) -> Text",
     "int(Text) -> Int",
   ],
@@ -138,6 +141,8 @@ const groups = {
     ...[...hostFunctions].map(signature),
   ],
   Methods: [
+    "list[Int] -> T",
+    "map[Text] -> T",
     "list.get(Int) -> Option<T>",
     "list.get(Int, T) -> T",
     "list.set(Int, T) -> List<T>",

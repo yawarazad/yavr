@@ -1,4 +1,4 @@
-import { parse } from "./yavr.mjs?v=alpha24";
+import { parse } from "./yavr.mjs?v=alpha25";
 // Lay out a program the standard way. Only spacing and blank lines change.
 // Line breaks and comments stay where the author put them.
 const token =
@@ -100,6 +100,9 @@ export function format(source, file = "main.yavr") {
       if (prev === "sign" || prev === "tight" || prev === "<open")
         space = false;
       let mark = s;
+      // An index follows its list directly. A list after print or return does not.
+      if (s === "[" && prev !== "print" && !expecting.has(prev))
+        space &&= ["=>", "->", "{", "}"].includes(prev);
       if (s === "(")
         space =
           prev === "print"

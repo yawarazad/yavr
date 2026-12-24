@@ -4,24 +4,25 @@ import {
   folderFunctions,
   hostFunctions,
   timeFunctions,
+  valueFunctions,
   httpFunctions,
   collectionFunctions,
-} from "./docs/standard.mjs?v=alpha24";
+} from "./docs/standard.mjs?v=alpha25";
 import { jsonRuntime } from "./native-json.mjs";
 import { httpRuntime, httpValues } from "./native-http.mjs";
 import { filesRuntime, filesValues, timeRuntime } from "./native-files.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha24";
-import { parameters, isFunction } from "./docs/types.mjs?v=alpha24";
+import { variants } from "./docs/check.mjs?v=alpha25";
+import { parameters, isFunction } from "./docs/types.mjs?v=alpha25";
 import { memoryRuntime, stackRuntime } from "./memory.mjs";
 import { collectionRuntime, textRuntime } from "./native-collections.mjs";
 import { mapRuntime } from "./maps.mjs";
 import { foreignRuntime } from "./native-foreign.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha24";
-import { prepare } from "./docs/yavr.mjs?v=alpha24";
+import { portable } from "./docs/portable.mjs?v=alpha25";
+import { prepare } from "./docs/yavr.mjs?v=alpha25";
 
 const prelude = String.raw`
 #include <stdlib.h>
@@ -996,6 +997,20 @@ export function emitCheckedC(program, entry, exports) {
         );
       return v;
     }
+    if (n.strict) {
+      const from = peek(n.get),
+        key = temp(n.index.t, expr(n.index));
+      if (n.get.t.startsWith("Map<")) {
+        const node = "node" + uid++;
+        emit(`const YNode *${node}=map_find(${from},${key});`);
+        emit(`if(!${node})fault(${loc.line},"Key not found");`);
+        return temp(t, mapItem(t, node));
+      }
+      emit(
+        `if(${key}<0 || ${key}>=${from}.length)fault(${loc.line},"Index out of range");`,
+      );
+      return temp(t, `${from}.items[${key}]`);
+    }
     if (n.get && n.get.t.startsWith("Map<")) {
       const map = peek(n.get),
         key = expr(n.index),
@@ -1394,6 +1409,32 @@ export function emitCheckedC(program, entry, exports) {
       }
       const arg = n.args[0],
         v = n.builtin === "len" ? peek(arg) : expr(arg);
+      if (n.builtin === "abs") {
+        const from = temp(t, v);
+        if (t === "Float") return temp(t, `${from}<0 ? -${from} : ${from}`);
+        const minus = t === "Decimal" ? "dec_sub" : "sub";
+        return temp(t, `${from}<0 ? ${minus}(0,${from},${loc.line}) : ${from}`);
+      }
+      if (valueFunctions.has(n.builtin)) {
+        const op = n.builtin === "max" ? ">" : "<";
+        const better = (b, a) =>
+          t === "Text" ? `strcmp(${b},${a}) ${op} 0` : `${b} ${op} ${a}`;
+        if (n.args[1]) {
+          const a = temp(t, v),
+            b = temp(t, expr(n.args[1]));
+          return temp(t, `${better(b, a)} ? ${b} : ${a}`);
+        }
+        const best = temp(t, t === "Text" ? '""' : "0"),
+          i = "i" + uid++;
+        emit(
+          `if(!${v}.length)fault(${loc.line},"${n.builtin} needs a value");`,
+        );
+        emit(`${best}=${v}.items[0];`);
+        emit(
+          `for(int64_t ${i}=1;${i}<${v}.length;++${i})if(${better(`${v}.items[${i}]`, best)})${best}=${v}.items[${i}];`,
+        );
+        return best;
+      }
       if (n.builtin === "arg") {
         const fallback = n.args[1] ? expr(n.args[1]) : '""';
         return temp("Text", "argument(" + v + "," + fallback + ")");

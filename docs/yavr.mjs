@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha24";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha24";
+import { timeOperation } from "./time.mjs?v=alpha25";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha25";
 import {
   textFunctions,
   textOperation,
@@ -11,20 +11,21 @@ import {
   folderFunctions,
   hostFunctions,
   timeFunctions,
+  valueFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha24";
-import { Json, jsonOperation } from "./json.mjs?v=alpha24";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha24";
+} from "./standard.mjs?v=alpha25";
+import { Json, jsonOperation } from "./json.mjs?v=alpha25";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha25";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha24";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha24";
-import { validate } from "./check.mjs?v=alpha24";
-import { method, shape } from "./hints.mjs?v=alpha24";
-import { isFunction } from "./types.mjs?v=alpha24";
+} from "./decimal.mjs?v=alpha25";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha25";
+import { validate } from "./check.mjs?v=alpha25";
+import { method, shape } from "./hints.mjs?v=alpha25";
+import { isFunction } from "./types.mjs?v=alpha25";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -182,7 +183,17 @@ export function parse(source, file, found) {
     if (peek() === "-" || peek() === "not")
       return { unary: pop(), a: expr(rank), loc };
     let base = atom(loc);
-    while (peek() === "." || peek() === "?") {
+    while ([".", "?", "["].includes(peek())) {
+      if (peek() === "[") {
+        // A list on the next line is not an index.
+        const open = tokens[at];
+        if (open.line !== tokens[at - 1].line) break;
+        pop();
+        const index = expr();
+        need("]");
+        base = { get: base, index, strict: true, loc: open };
+        continue;
+      }
       if (eat("?")) {
         base = { propagate: base, loc: tokens[at - 1] };
         continue;
@@ -1619,6 +1630,18 @@ function prepareProgram(project) {
           return i < 0n || i >= items.length ? other : items[Number(i)];
         };
       }
+      if (n.strict)
+        return (e) => {
+          const items = base(e),
+            i = index(e);
+          if (items instanceof Map) {
+            if (!items.has(i)) fail("Key not found", loc, "R003");
+            return items.get(i);
+          }
+          if (i < 0n || i >= items.length)
+            fail("Index out of range", loc, "R003");
+          return items[Number(i)];
+        };
       return (e) => {
         const items = base(e),
           i = index(e);
@@ -1728,6 +1751,29 @@ function prepareProgram(project) {
         return range(BigInt(text), loc);
       };
     if (name === "str") return (e) => String(args(e)[0]);
+    if (name === "abs")
+      return (e) => {
+        const [v] = args(e);
+        if (n.t === "Float") return Math.abs(v);
+        if (n.t === "Decimal")
+          return v.units < 0n
+            ? decimalOperation("negate", v, undefined, fail, loc)
+            : v;
+        return v < 0n ? range(-v, loc) : v;
+      };
+    if (valueFunctions.has(name)) {
+      const sign = name === "max" ? 1 : -1;
+      const better = (a, b) => (ordered(b, a) * sign > 0 ? b : a);
+      if (n.args.length === 2) return (e) => better(...args(e));
+      return (e) => {
+        const [items] = args(e);
+        if (!items.length) fail(name + " needs a value", loc, "R003");
+        return items.reduce((a, b) => {
+          step(loc);
+          return better(a, b);
+        });
+      };
+    }
     return (e) =>
       args(e)[0].reduce(
         (acc, item) => {

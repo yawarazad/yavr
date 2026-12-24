@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.24 · 23 December 2026 · Experimental**
+**0.1.0-alpha.25 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -73,7 +73,7 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 
 - Declare at least one field. Each field has a name and an explicit type. Records are nominal. Two declarations define distinct types, even with identical fields. Imports and aliases preserve identity. Use `pub record` to share a type and its constructor. All fields of a value are readable.
 - Supply every field by name exactly once. Initializers run once from left to right in the written order. Labels determine where the values go. A field type supplies context for `[]`, `None`, `Ok` and `Err`. Constructors have no defaults or positional form.
-- A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. Use `order.items.get(0)` for a list field or `order.prices.get("tea")` for a map field. Read fields named `get` or `set` without parentheses.
+- A field read binds more tightly than unary operators. Chain reads as in `order.item.price`. Use `order.items[0]` for a list field or `order.prices["tea"]` for a map field. Read fields named `get` or `set` without parentheses.
 - Fields are immutable. A mutable binding can receive a new value of the same record type. Existing copies retain their values. Equality compares each field using its own equality rule. Printing uses the original type name and declaration order, as in `Item(name: Tea, price: 25, count: 2)`. This display form is for people and does not quote strings.
 - Records may contain other records, enums, lists, maps, options and results. Reject `Unit` and function types at any depth. A record can contain itself through a list, a map or an enum case, as in `record Folder { name: Text, folders: List<Folder> }`. A direct field or an `Option` of the same record is rejected with `E102`. The preview limits each record to 256 expanded fields. Count one per declared field plus all fields of records reachable through its type, counting repeated occurrences separately. Collection length does not affect this count.
 - Duplicate field names produce `E101`. Unknown, missing or mistyped fields produce `E102`. For example, `tea.prcie` points to `prcie`, and `price: false` points to `false`. Assigning to a field produces `E103`.
@@ -102,6 +102,7 @@ This prints `Some(25) Some(28) None` followed by `tea` and `café` on separate l
 - Infer a single value type from the entries or from the expected type. Every value must match, even when a later entry replaces it. Values can include maps, records, lists, options and results. Reject `Unit` at any depth. Give an empty literal a type when context is insufficient, as in `var counts: Map<Text, Int> = {}`. An initial update such as `{}.set("tea", 1)` also fixes the type.
 - Evaluate each key and then its value exactly once, from left to right. For a repeated key, the last value wins and the key keeps its original position. `len(m)` counts distinct keys.
 - `m.get(key)` returns `Some(value)` for a present key and `None` for an absent key. A stored `None` therefore yields `Some(None)`. `m.get(key, fallback)` returns the plain value and uses the fallback for an absent key. The fallback is always evaluated. Lists accept both forms with an integer index.
+- `m[key]` and `items[i]` return the plain value. A missing key or an index below 0 or past the end causes `R003`. The bracket stands on the same line as the value before it. Update a value with `set`.
 - `m.set(key, value)` evaluates the receiver, key and value in that order. It returns a new map with one key added or replaced. Earlier copies retain their contents. Discarding the result, using a non-text key or supplying a value of the wrong type produces `E102`.
 - `m.remove(key)` returns a new map without the key. Removing an absent key returns an equal map. Setting a removed key again places it last. `keys(m)` returns the keys as a `List<Text>` in iteration order.
 - `for key in m` evaluates `m` once and visits the original keys in order of first insertion. The loop binding is immutable. Printing follows that order and uses the same unquoted text display as records. Equality compares key sets and corresponding values recursively, independent of insertion order.
@@ -342,6 +343,8 @@ yavr remove table
 | Operation | Contract |
 | --- | --- |
 | `len(value)`, `sum(items)` | Count list elements, map keys or Unicode code points. Sum an integer, decimal or float list in order using checked addition from zero of the element type. `sum([])` defaults to integer zero. |
+| `max(a, b)`, `min(a, b)`, `max(items)`, `min(items)` | Return the larger or smaller of two values, or of a nonempty list, in the order that `sort` uses. Accept `Int`, `Decimal`, `Float` and `Text`. An empty list causes `R003`. |
+| `abs(x)` | Return the distance of a number from zero in its own type. The smallest `Int` and `Decimal` have no positive counterpart and cause `R001`. |
 | `decimal(n)` | Convert an `Int` to a `Decimal`, checking the scaled result. |
 | `float(x)` | Convert an `Int` or `Decimal` to a `Float` with a single rounding. An otherwise unconstrained argument defaults to `Int`. |
 | `parse_float(text)` | Return `Option<Float>`. Accept an optional sign followed by ASCII digits, an optional fractional part and an optional signed exponent. Leading zeroes are allowed. A suffix, whitespace, invalid input or a nonfinite result gives `None`. |

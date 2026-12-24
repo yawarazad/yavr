@@ -1,4 +1,4 @@
-import { distance } from "./docs/hints.mjs?v=alpha24";
+import { distance } from "./docs/hints.mjs?v=alpha25";
 // What people read in a terminal: help, mistakes with their source line, test
 // results and what a build made. Pipes, editors and --json get plain text.
 const topics = {
