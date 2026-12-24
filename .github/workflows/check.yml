@@ -1,9 +1,35 @@
 name: Verify preview
-on: [push, pull_request]
+# A tag names a commit that a branch has already checked.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
 permissions:
   contents: read
+  actions: read
+# A newer push to the same branch makes the older check useless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  # A release moves main to a commit that already passed on another branch.
+  # Checking it again would only use up machines.
+  new:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.ask.outputs.passed }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" -q .total_count)
+          echo "This commit has passed ${passed:-0} times"
+          echo "passed=${passed:-0}" >> "$GITHUB_OUTPUT"
   test:
+    needs: new
+    if: needs.new.outputs.passed == '0'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -17,6 +43,8 @@ jobs:
       - run: node yavr run examples/hello.yavr
   # Build every download again from the sources and compare what is inside.
   rebuild:
+    needs: new
+    if: needs.new.outputs.passed == '0'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,11 +61,15 @@ jobs:
             python3 toolchain/build.py --target $target --zig "$PWD/$zig"
           done
           python3 toolchain/package.py --check
-          before=docs/downloads/yavr-0.1.0-alpha.25-linux-x86_64.tar.xz
           version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
-          python3 toolchain/upgrade_check.py $before docs/downloads/yavr-$version-linux-x86_64.tar.xz
+          for before in 0.1.0-alpha.25 1.0.0-rc.1; do
+            python3 toolchain/upgrade_check.py docs/downloads/yavr-$before-linux-x86_64.tar.xz \
+              docs/downloads/yavr-$version-linux-x86_64.tar.xz
+          done
   # Run the published downloads on real machines.
   systems:
+    needs: new
+    if: needs.new.outputs.passed == '0'
     strategy:
       fail-fast: false
       matrix:
@@ -98,12 +130,6 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/window_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}" --pictures pictures
-      # Build an iPhone project with Xcode and use the app on a simulated phone.
-      - name: Check an iPhone app
-        if: ${{ !cancelled() && matrix.os == 'macos-latest' }}
-        run: |
-          version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
-          python toolchain/ios_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}" --pictures pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && runner.os != 'Linux'
         with:

@@ -116,7 +116,7 @@ No program has needed concurrency beyond HTTP requests, so it moved to Phase 4.
 - [x] Rewrite the prototype's [lamp puzzle](examples/portable/lamps.yavr) and [bill splitter](examples/portable/bill.yavr) without handwritten HTML or JavaScript. They use the same tested rules as the native libraries.
 - [x] Deliver a [game that resumes](examples/apps/bounce.yavr). Check keys, pointing, labels, dense screens, resizing, pausing and frame timing.
 
-Acceptance requires installable desktop builds and a browser build using the same tested rules. [Results](bench/apps/alpha20.json) include frame times, memory, startup, file sizes and the size of each host. Desktop windows are checked on Ubuntu 26.04 only. Nobody has yet tested the apps with a screen reader, in Firefox or in Safari.
+Acceptance requires installable desktop builds and a browser build using the same tested rules. [Results](bench/apps/alpha20.json) include frame times, memory, startup, file sizes and the size of each host. Desktop windows are checked on Ubuntu 26.04 only. Later checks use [other browsers and screen readers](#phase-5--mobile-and-distribution).
 
 No program has needed concurrency beyond HTTP requests or access to platform features, so both moved to Phase 5.
 
@@ -124,16 +124,17 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 
 - [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
 - [x] Test apps in Chromium, Firefox and Safari's engine, and look for accessibility problems with axe in all three. Apps can [say their language](SPEC.md#95-apps-and-games). [Results](bench/apps/alpha23.json)
-- [ ] Listen to apps with real screen readers, TalkBack included, and try Safari itself.
+- [x] Listen to an app with real screen readers. GitHub uses the task list with [TalkBack](toolchain/android_check.py) on an emulator and with [VoiceOver](toolchain/voice_check.py) on a Mac, and tries [Safari itself](toolchain/safari_check.py).
+- [ ] Ask people who use a screen reader every day.
 - [x] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. [One check](toolchain/window_check.py) types, closes and reopens an app on real computers.
 - [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yavr.in/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
 - [x] Add downloads for Linux and Windows on ARM. Both pass their checks on real machines, except native programs on Windows ARM, which are not checked yet.
 - [x] Install, update and remove YAVR with [one command](https://yavr.in/platforms.html#install). [One check](toolchain/install_check.py) does it on every system.
 - [ ] Sign the Windows and macOS downloads. This needs paid certificates.
-- [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
+- [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on emulators with Android 12 and 17. On Android 10 it checks the message about an old WebView. [Results](bench/apps/alpha22.json)
 - [x] Write the [format that Google Play needs](SPEC.md#95-apps-and-games). Google's bundletool accepts it, and the app it makes runs on an emulator.
 - [ ] Try Android apps on real phones, and publish one through Google Play.
-- [x] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. [One check](toolchain/ios_check.py) builds an app with Xcode and uses it on a simulated iPhone.
+- [x] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. [One check](toolchain/ios_check.py) builds apps with Xcode, then taps, types, turns and updates them on a simulated iPhone and iPad. Apple's audit looks for accessibility problems.
 - [ ] Try an iPhone app on a real iPhone. Add permission handling and native APIs when a program needs them.
 - [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Keep the [support table](https://yavr.in/platforms.html#checked) up to date.
 
@@ -144,7 +145,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 - [x] Stabilize syntax, binary interfaces, the standard library, project format, diagnostics and editor protocol. The [change policy](SPEC.md#11-conformance-and-change-policy) has no transition period: a changed rule makes the old form a mistake that says how to write it now.
 - [x] Publish [conformance cases](conformance/README.md) for parser, checking, execution, native code and web output. Resolve unexplained target differences.
 - [x] Review [outside code](spec/outside-code.md), report handling and release provenance. GitHub rebuilds every download and compares it.
-- [ ] Test upgrades of sample projects across two release candidates. The [first](https://yavr.in/releases.html#rc1) passes from Alpha 25. The second follows the tests on real phones.
+- [ ] Test upgrades of sample projects across two release candidates. The [first](https://yavr.in/releases.html#rc1) passes from Alpha 25 and the [second](https://yavr.in/releases.html#rc2) from Alpha 25 and the first.
 
 ## Throughout development
 
@@ -154,7 +155,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
-**1.0 candidate 1 · 24 December 2026** · Apps open in their own windows on Windows, macOS and Linux, and install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
+**1.0 candidate 2 · 24 December 2026** · Apps open in their own windows on Windows, macOS and Linux, and install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

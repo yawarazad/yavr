@@ -42,9 +42,20 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 <p id="problem" role="alert" hidden></p>
 <main id="app" tabindex="-1"></main>
 <noscript>Turn on JavaScript to use this app.</noscript>
+<script>
+if (!Object.hasOwn) {
+  var problem = document.getElementById("problem");
+  problem.textContent = window.yavrAndroid
+    ? "This app needs a newer Android System WebView. Update it in the Play Store, then open the app again."
+    : "This app needs a newer browser. Update yours, then open the app again.";
+  problem.hidden = false;
+  document.getElementById("app").hidden = true;
+}
+</script>
 <script type="application/json" id="program">{"source":"# Nine lamps, nine levels. The rules are in signal.yavr, which also builds into\n# native libraries and WebAssembly.\n#   yavr build lamps.yavr --target app\nfrom ui import View, Event\nfrom signal import lit, tap, won, start as deal\n\nrecord Game { level: Int, board: Int, moves: Int }\n\nfn play(level: Int) -> Game = Game(level: level, board: deal(level), moves: 0)\n\npub fn save(game: Game) -> Text = str(game.level) + \" \" + str(game.board) + \" \" + str(game.moves)\n\nfn number(text: Text, low: Int, high: Int) -> Option\u003cInt>:\n    match parse_int(text) {\n        Some(n) => {\n            if n >= low and n \u003c= high:\n                return Some(n)\n        },\n        None => {}\n    }\n    return None\n\npub fn language() -> Text = \"en\"\n\npub fn start(saved: Text) -> Game:\n    parts = words(saved)\n    match number(parts.get(0, \"\"), 1, 9) {\n        Some(level) => {\n            match number(parts.get(1, \"\"), 0, 511) {\n                Some(board) => {\n                    match number(parts.get(2, \"\"), 0, 1000000) {\n                        Some(moves) => { return Game(level: level, board: board, moves: moves) },\n                        None => {}\n                    }\n                },\n                None => {}\n            }\n        },\n        None => {}\n    }\n    return play(1)\n\npub fn update(game: Game, event: Event) -> Game:\n    if event.name == \"restart\":\n        return play(game.level)\n    if event.name == \"next\":\n        return play(game.level % 9 + 1)\n    parts = words(event.name)\n    match number(parts.get(1, \"\"), 0, 8) {\n        Some(lamp) => {\n            if won(game.board):\n                return game\n            return Game(game, board: tap(game.board, lamp), moves: game.moves + 1)\n        },\n        None => { return game }\n    }\n\nfn message(game: Game) -> Text:\n    unit = \" moves\"\n    if game.moves == 1:\n        unit = \" move\"\n    if won(game.board):\n        return \"Solved in \" + str(game.moves) + unit\n    return str(game.moves) + unit\n\npub fn view(game: Game) -> View:\n    var lamps: List\u003cView> = []\n    for i in range(9):\n        lamps = lamps.append(View.Toggle(str(i + 1), \"lamp \" + str(i), lit(game.board, i)))\n    var buttons = [View.Button(\"Restart\", \"restart\")]\n    if won(game.board):\n        buttons = buttons.append(View.Button(\"Next level\", \"next\"))\n    return View.Column([\n        View.Title(\"Light all nine\"),\n        View.Note(\"Level \" + str(game.level) + \" of 9. A lamp also flips the lamps beside, above and below it.\"),\n        View.Grid(3, lamps),\n        View.Status(message(game)),\n        View.Row(buttons)\n    ])\n\ntest \"one move solves the first level\":\n    solved = update(start(\"\"), Event(name: \"lamp 4\", value: \"true\"))\n    assert won(solved.board)\n    assert message(solved) == \"Solved in 1 move\"\n    assert update(solved, Event(name: \"lamp 0\", value: \"\")) == solved\n    assert update(solved, Event(name: \"next\", value: \"\")).level == 2\n\ntest \"a game comes back and a damaged one starts again\":\n    game = update(play(5), Event(name: \"lamp 2\", value: \"\"))\n    assert start(save(game)) == game\n    assert start(\"5 900 1\") == play(1)\n    assert start(\"x\") == play(1)\n","file":"lamps.yavr","modules":{"signal.yavr":"# Nine lamps. A tap flips a lamp and its direct neighbours.\nfn weight(tile):\n    n = 1\n    for i in range(tile):\n        n *= 2\n    return n\n\npub fn lit(board, tile) = board / weight(tile) % 2 == 1\n\nfn flip(board, tile):\n    if lit(board, tile):\n        return board - weight(tile)\n    return board + weight(tile)\n\npub fn tap(board, tile):\n    next = flip(board, tile)\n    if tile >= 3:\n        next = flip(next, tile - 3)\n    if tile \u003c 6:\n        next = flip(next, tile + 3)\n    if tile % 3 > 0:\n        next = flip(next, tile - 1)\n    if tile % 3 \u003c 2:\n        next = flip(next, tile + 1)\n    return next\n\npub fn won(board) = board == 511\n\npub fn start(level):\n    board = 511\n    for i in range(level):\n        board = tap(board, (4 + i * 5) % 9)\n    return board\n\ntest \"corners flip three lamps\":\n    assert tap(0, 0) == 11\n\ntest \"a second tap undoes the first\":\n    assert tap(tap(42, 4), 4) == 42\n\ntest \"one move solves level one\":\n    assert won(tap(start(1), 4))\n"}}</script>
 <script>
 "use strict";
+if (Object.hasOwn) {
 const module0 = (() => {
 // Dates in UTC, from year 1 to 9999. native-files.mjs has the same rules.
 const first = -62135596800,
@@ -6005,6 +6016,19 @@ function mount(document) {
     Form: "form",
   };
   let fields = 0;
+  // The text of each field that the program knows. A phone's keyboard often
+  // still works on the last word when somebody presses Enter or a button.
+  const known = new Map();
+  function tellField(input) {
+    known.set(input, input.value);
+    send(input.dataset.name, input.value);
+  }
+  function act(name, value) {
+    for (const [input, text] of [...known])
+      if (!root.contains(input)) known.delete(input);
+      else if (input.value !== text) tellField(input);
+    send(name, value);
+  }
   function create(name) {
     const node = document.createElement(tags[name]);
     node.dataset.kind = name;
@@ -6013,13 +6037,13 @@ function mount(document) {
       node.type = "button";
       node.onclick = () => {
         // Inside a form, a button with the same name submits it once.
-        if (node.type === "button") send(node.dataset.name, "");
+        if (node.type === "button") act(node.dataset.name, "");
       };
     }
     if (name === "Toggle") {
       node.type = "button";
       node.onclick = () =>
-        send(
+        act(
           node.dataset.name,
           String(node.getAttribute("aria-pressed") !== "true"),
         );
@@ -6035,19 +6059,19 @@ function mount(document) {
       input.id = "field" + fields++;
       if (name === "Check") {
         input.type = "checkbox";
-        input.onchange = () => send(input.dataset.name, String(input.checked));
+        input.onchange = () => act(input.dataset.name, String(input.checked));
         node.append(input, text);
       } else {
         input.autocomplete = "off";
         let composing = false;
         input.oninput = () => {
-          if (!composing) send(input.dataset.name, input.value);
+          if (!composing) tellField(input);
         };
         // Wait until an accent or character is complete before redrawing.
         input.addEventListener("compositionstart", () => (composing = true));
         input.addEventListener("compositionend", () => {
           composing = false;
-          send(input.dataset.name, input.value);
+          if (input.value !== known.get(input)) tellField(input);
         });
         node.append(text, input);
       }
@@ -6055,7 +6079,7 @@ function mount(document) {
     if (name === "Form")
       node.onsubmit = (e) => {
         e.preventDefault();
-        send(node.dataset.name, "");
+        act(node.dataset.name, "");
       };
     return node;
   }
@@ -6119,7 +6143,11 @@ function mount(document) {
       say(node.querySelector("span"), first);
       input.dataset.name = second;
       if (name === "Check") input.checked = third;
-      else if (input.value !== third) input.value = third;
+      // A redraw must not take away letters that the program has not seen yet.
+      else if (known.get(input) !== third || input.value === known.get(input)) {
+        if (input.value !== third) input.value = third;
+        known.set(input, third);
+      }
     } else if (name === "Form") {
       node.dataset.name = first;
       children(node, second, first);
@@ -6188,6 +6216,7 @@ function mount(document) {
 return {prepareApp,mount};
 })();
 module15.mount(document);
+}
 </script>
 </body>
 </html>

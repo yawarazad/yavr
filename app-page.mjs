@@ -1,4 +1,4 @@
-import { prepareApp } from "./docs/app.mjs?v=rc1";
+import { prepareApp } from "./docs/app.mjs?v=rc2";
 import { runtime } from "./app-runtime.mjs";
 import { letterPath } from "./app-android.mjs";
 import { appLabel, firstLetter } from "./app-parts.mjs";
@@ -35,6 +35,16 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 #problem { margin: 0; padding: .8rem 1rem; background: #8f1d1d; color: #fff; }
 [hidden] { display: none !important; }
 `;
+// The program needs a browser from 2022 or later. Older ones cannot even read
+// it, so this part uses only what every browser knows.
+const old = `if (!Object.hasOwn) {
+  var problem = document.getElementById("problem");
+  problem.textContent = window.yavrAndroid
+    ? "This app needs a newer Android System WebView. Update it in the Play Store, then open the app again."
+    : "This app needs a newer browser. Update yours, then open the app again.";
+  problem.hidden = false;
+  document.getElementById("app").hidden = true;
+}`;
 export function appPage(project) {
   const { program, language } = prepareApp(project);
   const modules = {};
@@ -65,10 +75,15 @@ ${mark}
 <p id="problem" role="alert" hidden></p>
 <main id="app" tabindex="-1"></main>
 <noscript>Turn on JavaScript to use this app.</noscript>
+<script>
+${old}
+</script>
 <script type="application/json" id="program">${data}</script>
 <script>
 "use strict";
+if (Object.hasOwn) {
 ${runtime}
+}
 </script>
 </body>
 </html>

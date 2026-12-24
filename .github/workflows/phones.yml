@@ -1,0 +1,132 @@
+name: Phones and Safari
+# These start whole phones, so they run only when something that apps use changes.
+on:
+  push:
+    branches: ["**"]
+    paths: &apps
+      - "app-*.mjs"
+      - "docs/*.mjs"
+      - "docs/apps/**"
+      - "examples/apps/**"
+      - "toolchain/android/**"
+      - "toolchain/ios/**"
+      - "toolchain/ios-touch/**"
+      - "toolchain/android_check.py"
+      - "toolchain/ios_check.py"
+      - "toolchain/safari_check.py"
+      - "toolchain/voice_check.py"
+      - ".github/workflows/phones.yml"
+  pull_request:
+    paths: *apps
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # A release moves main to a commit that already passed on another branch.
+  new:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.ask.outputs.passed }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/phones.yml/runs?head_sha=$GITHUB_SHA&status=success" -q .total_count)
+          echo "This commit has passed ${passed:-0} times"
+          echo "passed=${passed:-0}" >> "$GITHUB_OUTPUT"
+  android:
+    needs: new
+    if: needs.new.outputs.passed == '0' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Android that installs apps. Its WebView is from 2019, so
+          # the app must say what to update.
+          - { name: "10", image: android-29 }
+          # The oldest one here whose own WebView can run apps.
+          - { name: "12", image: android-32 }
+          - { name: "17", image: android-37.0 }
+          - { name: 17 with TalkBack, image: android-37.0, more: --talkback }
+    name: Android ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
+      IMAGE: system-images;${{ matrix.image }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Start the phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $tools/sdkmanager --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || (tail -c 2000 sdk.log; exit 1)
+          mkdir "$ANDROID_AVD_HOME"
+          echo no | $tools/avdmanager create avd -n phone -k "$IMAGE" -d pixel_5
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 240 $ANDROID_HOME/platform-tools/adb wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || (cat emulator.log; exit 1)
+      - name: Use the apps
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          mkdir tool && tar xf docs/downloads/yavr-$version-linux-x86_64.tar.xz -C tool
+          python3 toolchain/android_check.py --yavr tool/*/yavr --serial emulator-5554 \
+            --adb $ANDROID_HOME/platform-tools/adb --pictures pictures ${{ matrix.more }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: pictures-android-${{ matrix.name }}
+          path: pictures
+          retention-days: 14
+  ios:
+    needs: new
+    if: needs.new.outputs.passed == '0' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    name: ${{ matrix.device }}
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Use the apps
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          python3 toolchain/ios_check.py --archive "docs/downloads/yavr-$version-macos-aarch64.tar.xz" \
+            --device ${{ matrix.device }} --pictures pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.device }}
+          path: pictures
+          retention-days: 14
+  safari:
+    needs: new
+    if: needs.new.outputs.passed == '0' || github.event_name == 'workflow_dispatch'
+    name: Safari and VoiceOver
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Use the apps and the website
+        run: |
+          sudo safaridriver --enable
+          python3 toolchain/safari_check.py
+      - name: Listen to an app
+        if: ${{ !cancelled() }}
+        run: python3 toolchain/voice_check.py --pictures pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: pictures-voice
+          path: pictures
+          retention-days: 14

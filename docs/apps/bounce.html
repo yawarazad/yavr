@@ -42,9 +42,20 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 <p id="problem" role="alert" hidden></p>
 <main id="app" tabindex="-1"></main>
 <noscript>Turn on JavaScript to use this app.</noscript>
+<script>
+if (!Object.hasOwn) {
+  var problem = document.getElementById("problem");
+  problem.textContent = window.yavrAndroid
+    ? "This app needs a newer Android System WebView. Update it in the Play Store, then open the app again."
+    : "This app needs a newer browser. Update yours, then open the app again.";
+  problem.hidden = false;
+  document.getElementById("app").hidden = true;
+}
+</script>
 <script type="application/json" id="program">{"source":"# Break every brick. The game saves itself, so you can close it and go on later.\n#   yavr test bounce.yavr\n#   yavr build bounce.yavr --target app\nfrom ui import View, Shape, Event, point, elapsed\n\nenum Phase { Ready, Playing, Paused, Over }\n\n# Places and speeds are hundredths of a unit. Speeds are for one millisecond.\nrecord Ball { x: Int, y: Int, dx: Int, dy: Int }\nrecord State {\n    phase: Phase,\n    ball: Ball,\n    paddle: Int,\n    left: Bool,\n    right: Bool,\n    bricks: List\u003cBool>,\n    score: Int,\n    best: Int,\n    lives: Int,\n    level: Int,\n    hits: Int,\n    misses: Int\n}\n\nfn width() -> Int = 32000\nfn height() -> Int = 40000\nfn paddle_top() -> Int = 37500\nfn half_paddle() -> Int = 3000\nfn radius() -> Int = 500\nfn columns() -> Int = 8\n\nfn limit(n: Int, low: Int, high: Int) -> Int:\n    if n \u003c low:\n        return low\n    if n > high:\n        return high\n    return n\n\nfn wall() -> List\u003cBool>:\n    var bricks: List\u003cBool> = []\n    for _ in range(40):\n        bricks = bricks.append(true)\n    return bricks\n\n# The ball waits on the paddle and gets faster with every level.\nfn serve(state: State) -> State:\n    speed = 18 + state.level * 3\n    ball = Ball(x: state.paddle, y: paddle_top() - radius(), dx: speed / 2, dy: -speed)\n    return State(state, phase: Phase.Ready, ball: ball)\n\nfn new_game(best: Int) -> State:\n    nowhere = Ball(x: 0, y: 0, dx: 0, dy: 0)\n    return serve(State(phase: Phase.Ready, ball: nowhere, paddle: width() / 2, left: false, right: false, bricks: wall(), score: 0, best: best, lives: 3, level: 1, hits: 0, misses: 0))\n\nfn marks(bricks: List\u003cBool>) -> Text:\n    text = \"\"\n    for brick in bricks:\n        if brick:\n            text += \"#\"\n        else:\n            text += \".\"\n    return text\n\npub fn save(state: State) -> Text:\n    ball = state.ball\n    phase = \"ready\"\n    if state.phase == Phase.Playing or state.phase == Phase.Paused:\n        phase = \"paused\"\n    if state.phase == Phase.Over:\n        phase = \"over\"\n    numbers = [state.best, state.score, state.lives, state.level, state.paddle, ball.x, ball.y, ball.dx, ball.dy]\n    text = \"1 \" + phase + \" \" + marks(state.bricks)\n    for n in numbers:\n        text += \" \" + str(n)\n    return text\n\nfn read_numbers(parts: List\u003cText>) -> Option\u003cList\u003cInt>>:\n    var numbers: List\u003cInt> = []\n    for part in parts:\n        match parse_int(part) {\n            Some(n) => { numbers = numbers.append(n) },\n            None => { return None }\n        }\n    return Some(numbers)\n\npub fn language() -> Text = \"en\"\n\n# Anything that does not look like a saved game starts a new one.\npub fn start(saved: Text) -> State:\n    fresh = new_game(0)\n    parts = words(saved)\n    if len(parts) != 12 or parts.get(0, \"\") != \"1\" or len(parts.get(2, \"\")) != 40:\n        return fresh\n    match read_numbers(parts.slice(3, 12)) {\n        Some(n) => {\n            best = limit(n.get(0, 0), 0, 1000000)\n            var bricks: List\u003cBool> = []\n            for mark in chars(parts.get(2, \"\")):\n                bricks = bricks.append(mark == \"#\")\n            if parts.get(1, \"\") == \"over\" or left_over(bricks) == 0:\n                return new_game(best)\n            level = limit(n.get(3, 1), 1, 20)\n            ball = Ball(x: limit(n.get(5, 0), 500, 31500), y: limit(n.get(6, 0), 500, 37000), dx: limit(n.get(7, 0), -80, 80), dy: limit(n.get(8, 0), -80, 80))\n            game = State(fresh, bricks: bricks, best: best, score: limit(n.get(1, 0), 0, 1000000), lives: limit(n.get(2, 1), 1, 3), level: level, paddle: limit(n.get(4, 0), 3000, 29000))\n            if parts.get(1, \"\") == \"paused\" and ball.dy != 0:\n                return State(game, ball: ball, phase: Phase.Paused)\n            return serve(game)\n        },\n        None => { return fresh }\n    }\n\nfn left_over(bricks: List\u003cBool>) -> Int:\n    count = 0\n    for brick in bricks:\n        if brick:\n            count += 1\n    return count\n\n# The brick at a place, or -1.\nfn brick_at(bricks: List\u003cBool>, x: Int, y: Int) -> Int:\n    top = 4000\n    if y \u003c top or y >= top + 5 * 1600 or x \u003c 0 or x >= width():\n        return -1\n    i = (y - top) / 1600 * columns() + x / (width() / columns())\n    if bricks.get(i, false):\n        return i\n    return -1\n\nfn hit_brick(state: State, i: Int) -> State:\n    score = state.score + 10\n    best = state.best\n    if score > best:\n        best = score\n    return State(state, bricks: state.bricks.set(i, false), score: score, best: best, hits: state.hits + 1)\n\n# Move for a few milliseconds, one direction at a time.\nfn move(state: State, ms: Int) -> State:\n    old = state.ball\n    dx = old.dx\n    dy = old.dy\n    var now = state\n    x = old.x + dx * ms\n    if x \u003c radius() or x > width() - radius():\n        dx = -dx\n        x = limit(x, radius(), width() - radius())\n    side = brick_at(now.bricks, x, old.y)\n    if side >= 0:\n        now = hit_brick(now, side)\n        dx = -dx\n        x = old.x\n    y = old.y + dy * ms\n    if y \u003c radius():\n        dy = -dy\n        y = radius()\n    above = brick_at(now.bricks, x, y)\n    if above >= 0:\n        now = hit_brick(now, above)\n        dy = -dy\n        y = old.y\n    # Where the ball meets the paddle decides its direction.\n    touching = y >= paddle_top() - radius() and old.y \u003c paddle_top() + radius()\n    away = x - state.paddle\n    if dy > 0 and touching and away >= -half_paddle() - radius() and away \u003c= half_paddle() + radius():\n        dy = -dy\n        y = paddle_top() - radius()\n        dx = away * -dy / half_paddle()\n        now = State(now, hits: now.hits + 1)\n    return State(now, ball: Ball(x: x, y: y, dx: dx, dy: dy))\n\nfn lose_ball(state: State) -> State:\n    next = State(state, lives: state.lives - 1, misses: state.misses + 1)\n    if next.lives == 0:\n        return State(next, phase: Phase.Over)\n    return serve(next)\n\nfn slide(state: State, ms: Int) -> State:\n    paddle = state.paddle\n    if state.left:\n        paddle -= 32 * ms\n    if state.right:\n        paddle += 32 * ms\n    return State(state, paddle: limit(paddle, half_paddle(), width() - half_paddle()))\n\n# Time passes in small steps, so a slow frame plays the same game.\nfn pass(state: State, ms: Int) -> State:\n    var now = state\n    rest = ms\n    while rest > 0:\n        part = limit(rest, 1, 8)\n        rest -= part\n        now = slide(now, part)\n        if now.phase == Phase.Ready:\n            now = State(now, ball: Ball(now.ball, x: now.paddle))\n        if now.phase == Phase.Playing:\n            now = move(now, part)\n            if now.ball.y > height():\n                now = lose_ball(now)\n            if left_over(now.bricks) == 0:\n                now = serve(State(now, bricks: wall(), level: now.level + 1))\n    return now\n\n# One button does the obvious next thing.\nfn action(state: State) -> State:\n    match state.phase {\n        Phase.Playing => { return State(state, phase: Phase.Paused) },\n        Phase.Over => { return new_game(state.best) },\n        _ => { return State(state, phase: Phase.Playing) }\n    }\n\nfn press(state: State, key: Text, down: Bool) -> State:\n    if key == \"ArrowLeft\" or key == \"a\":\n        return State(state, left: down)\n    if key == \"ArrowRight\" or key == \"d\":\n        return State(state, right: down)\n    if down and (key == \" \" or key == \"p\"):\n        return action(state)\n    return state\n\npub fn update(state: State, event: Event) -> State:\n    if event.name == \"time\":\n        return pass(state, elapsed(event))\n    if event.name == \"down\" or event.name == \"up\":\n        return press(state, event.value, event.name == \"down\")\n    if event.name == \"field\":\n        at = point(event)\n        if at.kind == \"press\" and state.phase != Phase.Playing:\n            return action(state)\n        if state.phase == Phase.Paused or state.phase == Phase.Over:\n            return state\n        return State(state, paddle: limit(at.x * 100, half_paddle(), width() - half_paddle()))\n    if event.name == \"action\":\n        return action(state)\n    return state\n\nfn colour(row: Int) -> Text = [\"#ff6b4a\", \"#ff9d3b\", \"#f2c94c\", \"#5cc98b\", \"#56a8f5\"].get(row, \"#fff\")\n\nfn picture(state: State) -> List\u003cShape>:\n    var shapes: List\u003cShape> = [Shape.Box(0, 0, 320, 400, \"#14202e\")]\n    i = 0\n    for brick in state.bricks:\n        if brick:\n            shapes = shapes.append(Shape.Box(i % columns() * 40 + 1, 40 + i / columns() * 16 + 1, 38, 14, colour(i / columns())))\n        i += 1\n    shapes = shapes.append(Shape.Box((state.paddle - half_paddle()) / 100, 375, 60, 8, \"#ffffff\"))\n    return shapes.append(Shape.Circle(state.ball.x / 100, state.ball.y / 100, 5, \"#ffffff\"))\n\nfn message(state: State) -> Text:\n    match state.phase {\n        Phase.Ready => { return \"Level \" + str(state.level) + \". Press Space or tap to serve.\" },\n        Phase.Playing => { return \"Playing\" },\n        Phase.Paused => { return \"Paused. Press Space or tap to go on.\" },\n        Phase.Over => { return \"Game over with \" + str(state.score) + \" points.\" }\n    }\n\nfn button(phase: Phase) -> Text:\n    match phase {\n        Phase.Ready => { return \"Serve\" },\n        Phase.Playing => { return \"Pause\" },\n        Phase.Paused => { return \"Go on\" },\n        Phase.Over => { return \"Play again\" }\n    }\n\npub fn view(state: State) -> View:\n    var parts = [\n        View.Title(\"Bounce\"),\n        View.Note(\"Score \" + str(state.score) + \" · Best \" + str(state.best) + \" · Lives \" + str(state.lives)),\n        View.Drawing(\"A ball, a paddle and a wall of bricks\", \"field\", 320, 400, picture(state)),\n        View.Status(message(state)),\n        View.Button(button(state.phase), \"action\"),\n        View.Note(\"Move with the arrow keys, the mouse or a finger.\"),\n        View.Keys(\"down\", \"up\"),\n        View.Sound(state.hits, 660, 60),\n        View.Sound(state.misses, 160, 300)\n    ]\n    # Nothing moves while the game is paused, so it needs no clock.\n    if state.phase == Phase.Ready or state.phase == Phase.Playing:\n        parts = parts.append(View.Clock(\"time\", 0))\n    return View.Column(parts)\n\nfn send(state: State, name: Text, value: Text) -> State = update(state, Event(name: name, value: value))\n\ntest \"a serve breaks bricks and scores\":\n    game = send(send(start(\"\"), \"down\", \" \"), \"time\", \"2500\")\n    assert game.score > 0\n    assert left_over(game.bricks) == 40 - game.score / 10\n    assert game.best == game.score\n\ntest \"slow and fast frames play the same game\":\n    var one = send(start(\"\"), \"action\", \"\")\n    var many = one\n    one = send(one, \"time\", \"1600\")\n    for _ in range(100):\n        many = send(many, \"time\", \"16\")\n    assert one == many\n\ntest \"a paused game comes back where it was\":\n    playing = send(send(start(\"\"), \"action\", \"\"), \"time\", \"900\")\n    back = start(save(playing))\n    assert back.phase == Phase.Paused\n    assert back.ball == playing.ball\n    assert back.bricks == playing.bricks\n    assert save(back) == save(playing)\n\ntest \"three misses end the game and keep the best score\":\n    var game = start(\"\")\n    game = State(game, score: 50, best: 70)\n    for _ in range(3):\n        game = send(send(game, \"field\", \"move 30 0\"), \"action\", \"\")\n        game = State(game, ball: Ball(x: 20000, y: 39000, dx: 0, dy: 30))\n        game = send(game, \"time\", \"100\")\n    assert game.phase == Phase.Over\n    assert start(save(game)).best == 70\n    assert start(save(game)).score == 0\n\ntest \"a damaged save starts again\":\n    fresh = start(\"\")\n    assert start(\"1 paused ### 1 2\") == fresh\n    assert start(\"hello\") == fresh\n    assert start(replace(save(fresh), \"3200\", \"x\")).lives == 3\n\ntest \"keys and pointing move the paddle\":\n    held = send(send(start(\"\"), \"down\", \"ArrowLeft\"), \"time\", \"100\")\n    assert held.paddle == 16000 - 3200\n    assert held.ball.x == held.paddle\n    assert send(send(held, \"up\", \"ArrowLeft\"), \"time\", \"100\").paddle == held.paddle\n    assert send(held, \"field\", \"move 500 3\").paddle == 29000\n","file":"bounce.yavr","modules":{}}</script>
 <script>
 "use strict";
+if (Object.hasOwn) {
 const module0 = (() => {
 // Dates in UTC, from year 1 to 9999. native-files.mjs has the same rules.
 const first = -62135596800,
@@ -6005,6 +6016,19 @@ function mount(document) {
     Form: "form",
   };
   let fields = 0;
+  // The text of each field that the program knows. A phone's keyboard often
+  // still works on the last word when somebody presses Enter or a button.
+  const known = new Map();
+  function tellField(input) {
+    known.set(input, input.value);
+    send(input.dataset.name, input.value);
+  }
+  function act(name, value) {
+    for (const [input, text] of [...known])
+      if (!root.contains(input)) known.delete(input);
+      else if (input.value !== text) tellField(input);
+    send(name, value);
+  }
   function create(name) {
     const node = document.createElement(tags[name]);
     node.dataset.kind = name;
@@ -6013,13 +6037,13 @@ function mount(document) {
       node.type = "button";
       node.onclick = () => {
         // Inside a form, a button with the same name submits it once.
-        if (node.type === "button") send(node.dataset.name, "");
+        if (node.type === "button") act(node.dataset.name, "");
       };
     }
     if (name === "Toggle") {
       node.type = "button";
       node.onclick = () =>
-        send(
+        act(
           node.dataset.name,
           String(node.getAttribute("aria-pressed") !== "true"),
         );
@@ -6035,19 +6059,19 @@ function mount(document) {
       input.id = "field" + fields++;
       if (name === "Check") {
         input.type = "checkbox";
-        input.onchange = () => send(input.dataset.name, String(input.checked));
+        input.onchange = () => act(input.dataset.name, String(input.checked));
         node.append(input, text);
       } else {
         input.autocomplete = "off";
         let composing = false;
         input.oninput = () => {
-          if (!composing) send(input.dataset.name, input.value);
+          if (!composing) tellField(input);
         };
         // Wait until an accent or character is complete before redrawing.
         input.addEventListener("compositionstart", () => (composing = true));
         input.addEventListener("compositionend", () => {
           composing = false;
-          send(input.dataset.name, input.value);
+          if (input.value !== known.get(input)) tellField(input);
         });
         node.append(text, input);
       }
@@ -6055,7 +6079,7 @@ function mount(document) {
     if (name === "Form")
       node.onsubmit = (e) => {
         e.preventDefault();
-        send(node.dataset.name, "");
+        act(node.dataset.name, "");
       };
     return node;
   }
@@ -6119,7 +6143,11 @@ function mount(document) {
       say(node.querySelector("span"), first);
       input.dataset.name = second;
       if (name === "Check") input.checked = third;
-      else if (input.value !== third) input.value = third;
+      // A redraw must not take away letters that the program has not seen yet.
+      else if (known.get(input) !== third || input.value === known.get(input)) {
+        if (input.value !== third) input.value = third;
+        known.set(input, third);
+      }
     } else if (name === "Form") {
       node.dataset.name = first;
       children(node, second, first);
@@ -6188,6 +6216,7 @@ function mount(document) {
 return {prepareApp,mount};
 })();
 module15.mount(document);
+}
 </script>
 </body>
 </html>

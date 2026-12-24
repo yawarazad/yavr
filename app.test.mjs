@@ -117,11 +117,30 @@ test("a page holds the program as data and allows no connections", () => {
   const source =
     small + 'test "</script><script>alert(1)</script>":\n    assert 1 == 1\n';
   const page = appPage({ source, file: "a.yavr" });
-  assert.equal(page.match(/<\/script>/g).length, 2);
+  assert.equal(page.match(/<\/script>/g).length, 3);
   assert.match(page, /default-src 'none'/);
   const data = /id="program">(.*?)<\/script>/s.exec(page)[1];
   assert.equal(JSON.parse(data).source, source);
   assert.doesNotMatch(page, /(?:src|href)="(?!data:)/);
+});
+test("a browser that is too old gets a message, not an empty page", () => {
+  const page = appPage({ source: small, file: "a.yavr" });
+  const first = /<script>\n(.*?)<\/script>/s.exec(page)[1];
+  // Only words from 2009. An old browser must be able to read this part.
+  assert.doesNotMatch(first, /=>|\?\.|\?\?|`|\b(?:let|const)\b/);
+  const shown = (hasOwn, window) => {
+    const parts = { problem: { hidden: true }, app: {} };
+    const document = { getElementById: (id) => parts[id] };
+    new Function("Object", "document", "window", first)(
+      { hasOwn },
+      document,
+      window,
+    );
+    return parts.problem.hidden ? "" : parts.problem.textContent;
+  };
+  assert.equal(shown(Object.hasOwn, {}), "");
+  assert.match(shown(undefined, {}), /needs a newer browser/);
+  assert.match(shown(undefined, { yavrAndroid: {} }), /Android System WebView/);
 });
 test("an app can say its language and has its own icon", () => {
   const speaks = (line) => appPage({ source: small + line, file: "a.yavr" });

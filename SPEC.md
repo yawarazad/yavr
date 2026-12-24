@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**1.0.0-rc.1 · 24 December 2026 · Release candidate**
+**1.0.0-rc.2 · 24 December 2026 · Release candidate**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -634,12 +634,14 @@ Renaming changes every use of a name in the open file and in the `.yavr` files b
 After an event the app calls `update`, then `view`, then `save`. Changes made by a clock are saved once a second and when the page closes. If `update` or `view` fails, the page shows the error, keeps the earlier state and stops its clocks until somebody uses a control. Clocks stop while the page is hidden. Other open browser tabs show what was saved.
 
 - Screen readers choose their voice by the language of the app. It is read when the app is built, so it cannot change later. Anything but a language code produces `E109`.
+- A page needs a browser from 2022 or later: Chrome 93, Firefox 92, Safari 15.4 or newer. An older one says that it needs an update.
 - A missing or mistyped function produces `E109`. A page built earlier is replaced. Any other existing file is left alone.
 - An app contains the program's source, so do not put secrets in it. Its content policy blocks every network connection.
 - Functions in an app cannot read files, the time of day or the network, and lines after the declarations do not run.
 
 **Android** · `yavr build FILE --target android` writes a signed `.apk` file for Android 10 and later. It works on Windows, macOS and Linux and needs no compiler, Java or Android tools. The app shows the same page full screen, keeps its state when the phone turns, and saves inside its own private storage.
 
+- The app uses the phone's Android System WebView, version 93 or later. Phones with the Play Store update it by themselves. An older one shows a message that says what to update.
 - The app asks for no permissions, so it cannot use the network. Its data is not copied to a cloud backup. Uninstalling the app deletes it.
 - The name of the output file names the app. `bounce.apk` is installed as Bounce with the identity `yavr.app.bounce`. A new version replaces the old one and keeps its data if the name and the key are the same.
 - The first build makes a signing key in `~/.config/yavr/android-key.txt`, or `%APPDATA%\yavr\android-key.txt` on Windows. Keep a private copy. Anybody who has it can replace your apps, and without it nobody can update them.

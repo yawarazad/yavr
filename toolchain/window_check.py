@@ -63,6 +63,9 @@ class Mac:
         script('tell application "System Events"', "keystroke tab", "delay 0.5", f'keystroke "{text}"', "delay 0.5",
                "key code 36", "end tell")
 
+    def interrupted(self):
+        return False
+
     def close(self, again):
         # Both ways to leave must save.
         script(f'tell application "System Events" to keystroke "{"w" if again else "q"}" using command down')
@@ -113,6 +116,10 @@ class Windows:
         self.key(27)
         return False
 
+    def interrupted(self):
+        """Another program, such as an installer that starts by itself, has the keyboard."""
+        return self.user.GetForegroundWindow() != self.window()
+
     def type(self, text):
         check("comes to the front", until(self.front, 40))
         area = self.types.RECT()
@@ -124,6 +131,10 @@ class Windows:
         time.sleep(0.5)
         self.key(9)
         time.sleep(0.5)
+        # Replace what an interrupted try left in the field.
+        self.user.keybd_event(17, 0, 0, 0)
+        self.key(65)
+        self.user.keybd_event(17, 0, 2, 0)
         for letter in text:
             code = self.user.VkKeyScanW(ord(letter))
             if code & 256:
@@ -199,9 +210,13 @@ def main():
                 window.picture(pictures / f"problem-{again}.png")
                 break
             time.sleep(2)
-            window.type(task)
-            # The page saves within a moment.
-            text = until(lambda: saved.exists() and task in saved.read_text("utf-8") and saved.read_text("utf-8"), 15)
+            for _ in range(3):
+                window.type(task)
+                # The page saves within a moment.
+                text = until(lambda: saved.exists() and task in saved.read_text("utf-8") and saved.read_text("utf-8"), 15)
+                if text or not window.interrupted():
+                    break
+                print("Another program took the keyboard. Trying again", flush=True)
             window.picture(pictures / f"window-{again + 1}.png")
             check(f"saves {task}", text, saved.read_text("utf-8") if saved.exists() else "nothing saved")
             window.close(again)

@@ -20,13 +20,13 @@
       property="og:description"
       content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build apps and native programs."
     />
-    <meta property="og:image" content="https://yavr.in/preview.jpg?v=rc1" />
+    <meta property="og:image" content="https://yavr.in/preview.jpg?v=rc2" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=rc1" />
+    <link rel="stylesheet" href="style.css?v=rc2" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -639,9 +639,10 @@ pub fn update(count: Int, event: Event) -&gt; Int:
           <p id="android">
             <strong>On your Android phone</strong> · <code>yavr build counter.yavr --target android</code> writes
             <code>counter.apk</code> on Windows, macOS or Linux, with no Android tools. Copy the file to a phone with
-            Android 10 or later, open it and allow the installation. The app needs no permissions and works offline. YAVR
-            signs it with a key that it makes the first time and tells you where it is. Keep a private copy, because
-            phones accept new versions only with the same key.
+            Android 10 or later and an updated Android System WebView, open it and allow the installation.
+            Phones with the Play Store update that part by themselves. The app needs no permissions and works offline.
+            YAVR signs it with a key that it makes the first time and tells you where it is. Keep a private copy,
+            because phones accept new versions only with the same key.
           </p>
           <p id="stores">
             <strong>For Google Play</strong> ·
@@ -982,6 +983,6 @@ text.slice(Int, Int) -&gt; Text</code></pre>
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=rc1"></script>
+    <script src="ui.js?v=rc2"></script>
   </body>
 </html>

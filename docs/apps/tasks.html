@@ -42,9 +42,20 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 <p id="problem" role="alert" hidden></p>
 <main id="app" tabindex="-1"></main>
 <noscript>Turn on JavaScript to use this app.</noscript>
+<script>
+if (!Object.hasOwn) {
+  var problem = document.getElementById("problem");
+  problem.textContent = window.yavrAndroid
+    ? "This app needs a newer Android System WebView. Update it in the Play Store, then open the app again."
+    : "This app needs a newer browser. Update yours, then open the app again.";
+  problem.hidden = false;
+  document.getElementById("app").hidden = true;
+}
+</script>
 <script type="application/json" id="program">{"source":"# A to-do list for the browser. It saves itself and works offline.\n#   yavr test tasks.yavr\n#   yavr build tasks.yavr --target app\nfrom ui import View, Event\n\nrecord Task { title: Text, finished: Bool }\nrecord State { tasks: List\u003cTask>, draft: Text }\n\nfn read_task(line: Text) -> Task:\n    if starts_with(line, \"[x] \"):\n        return Task(title: line.slice(4, len(line)), finished: true)\n    if starts_with(line, \"[ ] \"):\n        return Task(title: line.slice(4, len(line)), finished: false)\n    return Task(title: line, finished: false)\n\npub fn language() -> Text = \"en\"\n\n# The saved text from last time, or empty text on the first visit.\npub fn start(saved: Text) -> State:\n    var tasks: List\u003cTask> = []\n    for line in split(saved, \"\\n\"):\n        if trim(line) != \"\":\n            tasks = tasks.append(read_task(line))\n    return State(tasks: tasks, draft: \"\")\n\npub fn save(state: State) -> Text:\n    text = \"\"\n    for task in state.tasks:\n        if task.finished:\n            text += \"[x] \" + task.title + \"\\n\"\n        else:\n            text += \"[ ] \" + task.title + \"\\n\"\n    return text\n\nfn left(tasks: List\u003cTask>) -> Int:\n    count = 0\n    for task in tasks:\n        if not task.finished:\n            count += 1\n    return count\n\nfn summary(tasks: List\u003cTask>) -> Text:\n    if len(tasks) == 0:\n        return \"Nothing to do yet.\"\n    if left(tasks) == 0:\n        return \"All done.\"\n    return str(left(tasks)) + \" of \" + str(len(tasks)) + \" left\"\n\npub fn view(state: State) -> View:\n    var rows: List\u003cView> = []\n    for task in state.tasks:\n        i = str(len(rows))\n        rows = rows.append(View.Row([\n            View.Check(task.title, \"finish \" + i, task.finished),\n            View.Button(\"Remove\", \"remove \" + i)\n        ]))\n    return View.Column([\n        View.Title(\"My tasks\"),\n        View.Form(\"add\", [\n            View.Field(\"New task\", \"draft\", state.draft),\n            View.Button(\"Add\", \"add\")\n        ]),\n        View.Status(summary(state.tasks)),\n        View.Items(rows)\n    ])\n\nfn finish(tasks: List\u003cTask>, i: Int, finished: Bool) -> List\u003cTask>:\n    match tasks.get(i) {\n        Some(task) => { return tasks.set(i, Task(title: task.title, finished: finished)) },\n        None => { return tasks }\n    }\n\npub fn update(state: State, event: Event) -> State:\n    if event.name == \"draft\":\n        return State(tasks: state.tasks, draft: event.value)\n    if event.name == \"add\":\n        title = trim(state.draft)\n        if title == \"\":\n            return state\n        return State(tasks: state.tasks.append(Task(title: title, finished: false)), draft: \"\")\n    parts = words(event.name)\n    match parse_int(parts.get(1, \"\")) {\n        Some(i) => {\n            if parts.get(0, \"\") == \"finish\":\n                return State(tasks: finish(state.tasks, i, event.value == \"true\"), draft: state.draft)\n            tasks = state.tasks.slice(0, i) + state.tasks.slice(i + 1, len(state.tasks))\n            return State(tasks: tasks, draft: state.draft)\n        },\n        None => { return state }\n    }\n\nfn after(state: State, names: List\u003cText>) -> State:\n    var now = state\n    for name in names:\n        now = update(now, Event(name: name, value: \"true\"))\n    return now\n\ntest \"add, finish and remove\":\n    typed = update(start(\"[ ] a\\n\"), Event(name: \"draft\", value: \" Buy tea \"))\n    added = after(typed, [\"add\", \"finish 0\"])\n    assert save(added) == \"[x] a\\n[ ] Buy tea\\n\"\n    assert added.draft == \"\"\n    assert summary(added.tasks) == \"1 of 2 left\"\n    assert save(after(added, [\"remove 0\"])) == \"[ ] Buy tea\\n\"\n\ntest \"an empty title adds nothing\":\n    assert after(start(\"\"), [\"add\"]) == start(\"\")\n\ntest \"saved tasks come back\":\n    text = \"[x] Écrire\\n[ ] \u003cb>&\\\"\\n\"\n    assert save(start(text)) == text\n","file":"tasks.yavr","modules":{}}</script>
 <script>
 "use strict";
+if (Object.hasOwn) {
 const module0 = (() => {
 // Dates in UTC, from year 1 to 9999. native-files.mjs has the same rules.
 const first = -62135596800,
@@ -6005,6 +6016,19 @@ function mount(document) {
     Form: "form",
   };
   let fields = 0;
+  // The text of each field that the program knows. A phone's keyboard often
+  // still works on the last word when somebody presses Enter or a button.
+  const known = new Map();
+  function tellField(input) {
+    known.set(input, input.value);
+    send(input.dataset.name, input.value);
+  }
+  function act(name, value) {
+    for (const [input, text] of [...known])
+      if (!root.contains(input)) known.delete(input);
+      else if (input.value !== text) tellField(input);
+    send(name, value);
+  }
   function create(name) {
     const node = document.createElement(tags[name]);
     node.dataset.kind = name;
@@ -6013,13 +6037,13 @@ function mount(document) {
       node.type = "button";
       node.onclick = () => {
         // Inside a form, a button with the same name submits it once.
-        if (node.type === "button") send(node.dataset.name, "");
+        if (node.type === "button") act(node.dataset.name, "");
       };
     }
     if (name === "Toggle") {
       node.type = "button";
       node.onclick = () =>
-        send(
+        act(
           node.dataset.name,
           String(node.getAttribute("aria-pressed") !== "true"),
         );
@@ -6035,19 +6059,19 @@ function mount(document) {
       input.id = "field" + fields++;
       if (name === "Check") {
         input.type = "checkbox";
-        input.onchange = () => send(input.dataset.name, String(input.checked));
+        input.onchange = () => act(input.dataset.name, String(input.checked));
         node.append(input, text);
       } else {
         input.autocomplete = "off";
         let composing = false;
         input.oninput = () => {
-          if (!composing) send(input.dataset.name, input.value);
+          if (!composing) tellField(input);
         };
         // Wait until an accent or character is complete before redrawing.
         input.addEventListener("compositionstart", () => (composing = true));
         input.addEventListener("compositionend", () => {
           composing = false;
-          send(input.dataset.name, input.value);
+          if (input.value !== known.get(input)) tellField(input);
         });
         node.append(text, input);
       }
@@ -6055,7 +6079,7 @@ function mount(document) {
     if (name === "Form")
       node.onsubmit = (e) => {
         e.preventDefault();
-        send(node.dataset.name, "");
+        act(node.dataset.name, "");
       };
     return node;
   }
@@ -6119,7 +6143,11 @@ function mount(document) {
       say(node.querySelector("span"), first);
       input.dataset.name = second;
       if (name === "Check") input.checked = third;
-      else if (input.value !== third) input.value = third;
+      // A redraw must not take away letters that the program has not seen yet.
+      else if (known.get(input) !== third || input.value === known.get(input)) {
+        if (input.value !== third) input.value = third;
+        known.set(input, third);
+      }
     } else if (name === "Form") {
       node.dataset.name = first;
       children(node, second, first);
@@ -6188,6 +6216,7 @@ function mount(document) {
 return {prepareApp,mount};
 })();
 module15.mount(document);
+}
 </script>
 </body>
 </html>

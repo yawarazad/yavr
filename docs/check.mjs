@@ -1,4 +1,4 @@
-import { callable, meant, similar } from "./hints.mjs?v=rc1";
+import { callable, meant, similar } from "./hints.mjs?v=rc2";
 import {
   builtins,
   collectionFunctions,
@@ -6,20 +6,20 @@ import {
   hostFunctions,
   orderable,
   valueFunctions,
-} from "./standard.mjs?v=rc1";
+} from "./standard.mjs?v=rc2";
 import {
   parameters,
   isFunction,
   storable,
   showType,
-} from "./types.mjs?v=rc1";
-import { inferSignatures } from "./infer.mjs?v=rc1";
-import { recordRules } from "./records.mjs?v=rc1";
+} from "./types.mjs?v=rc2";
+import { inferSignatures } from "./infer.mjs?v=rc2";
+import { recordRules } from "./records.mjs?v=rc2";
 import {
   checkTypeParameters,
   specialize,
   substitution,
-} from "./generics.mjs?v=rc1";
+} from "./generics.mjs?v=rc2";
 // A closed set of types, simple lexical scopes and one externally visible effect.
 const prim = {
   bigint: "Int",

@@ -1,10 +1,10 @@
-import { callable, meant } from "./hints.mjs?v=rc1";
+import { callable, meant } from "./hints.mjs?v=rc2";
 import {
   builtins,
   collectionFunctions,
   valueFunctions,
-} from "./standard.mjs?v=rc1";
-import { parameters, showType } from "./types.mjs?v=rc1";
+} from "./standard.mjs?v=rc2";
+import { parameters, showType } from "./types.mjs?v=rc2";
 const handled = new Set(
   "print range len sum max min abs str int arg args lines".split(" "),
 );

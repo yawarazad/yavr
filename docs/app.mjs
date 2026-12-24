@@ -1,4 +1,4 @@
-import { prepare } from "./yavr.mjs?v=rc1";
+import { prepare } from "./yavr.mjs?v=rc2";
 // Run an app in a page. The program decides what is shown and what changes.
 // This file only draws the View it returns and reports what the user did.
 const view = "ui::View",
@@ -319,6 +319,19 @@ export function mount(document) {
     Form: "form",
   };
   let fields = 0;
+  // The text of each field that the program knows. A phone's keyboard often
+  // still works on the last word when somebody presses Enter or a button.
+  const known = new Map();
+  function tellField(input) {
+    known.set(input, input.value);
+    send(input.dataset.name, input.value);
+  }
+  function act(name, value) {
+    for (const [input, text] of [...known])
+      if (!root.contains(input)) known.delete(input);
+      else if (input.value !== text) tellField(input);
+    send(name, value);
+  }
   function create(name) {
     const node = document.createElement(tags[name]);
     node.dataset.kind = name;
@@ -327,13 +340,13 @@ export function mount(document) {
       node.type = "button";
       node.onclick = () => {
         // Inside a form, a button with the same name submits it once.
-        if (node.type === "button") send(node.dataset.name, "");
+        if (node.type === "button") act(node.dataset.name, "");
       };
     }
     if (name === "Toggle") {
       node.type = "button";
       node.onclick = () =>
-        send(
+        act(
           node.dataset.name,
           String(node.getAttribute("aria-pressed") !== "true"),
         );
@@ -349,19 +362,19 @@ export function mount(document) {
       input.id = "field" + fields++;
       if (name === "Check") {
         input.type = "checkbox";
-        input.onchange = () => send(input.dataset.name, String(input.checked));
+        input.onchange = () => act(input.dataset.name, String(input.checked));
         node.append(input, text);
       } else {
         input.autocomplete = "off";
         let composing = false;
         input.oninput = () => {
-          if (!composing) send(input.dataset.name, input.value);
+          if (!composing) tellField(input);
         };
         // Wait until an accent or character is complete before redrawing.
         input.addEventListener("compositionstart", () => (composing = true));
         input.addEventListener("compositionend", () => {
           composing = false;
-          send(input.dataset.name, input.value);
+          if (input.value !== known.get(input)) tellField(input);
         });
         node.append(text, input);
       }
@@ -369,7 +382,7 @@ export function mount(document) {
     if (name === "Form")
       node.onsubmit = (e) => {
         e.preventDefault();
-        send(node.dataset.name, "");
+        act(node.dataset.name, "");
       };
     return node;
   }
@@ -433,7 +446,11 @@ export function mount(document) {
       say(node.querySelector("span"), first);
       input.dataset.name = second;
       if (name === "Check") input.checked = third;
-      else if (input.value !== third) input.value = third;
+      // A redraw must not take away letters that the program has not seen yet.
+      else if (known.get(input) !== third || input.value === known.get(input)) {
+        if (input.value !== third) input.value = third;
+        known.set(input, third);
+      }
     } else if (name === "Form") {
       node.dataset.name = first;
       children(node, second, first);

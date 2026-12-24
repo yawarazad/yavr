@@ -20,13 +20,13 @@
       property="og:description"
       content="See what is new in each version of YAVR, with examples to run, and what changed in earlier releases."
     />
-    <meta property="og:image" content="https://yavr.in/preview.jpg?v=rc1" />
+    <meta property="og:image" content="https://yavr.in/preview.jpg?v=rc2" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=rc1" />
+    <link rel="stylesheet" href="style.css?v=rc2" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#rc1">1.0 candidate 1</a><a href="#alpha25">Alpha 25</a><a href="#alpha24">Alpha 24</a><a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#rc2">1.0 candidate 2</a><a href="#rc1">1.0 candidate 1</a><a href="#alpha25">Alpha 25</a><a href="#alpha24">Alpha 24</a><a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -165,6 +165,21 @@
           <p>
             This is a release candidate for YAVR 1.0. The language only changes now if testing finds a mistake. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="rc2">1.0.0-rc.2</h2>
+          <p class="date">24 December 2026</p>
+          <p><strong>Apps keep every letter you type on a phone.</strong> Build your apps again with this version.</p>
+          <ul>
+            <li>In an app with a clock, words typed on a phone’s keyboard or in Japanese could disappear from the field.
+              Pressing Enter quickly could lose the last letters. Both are fixed.</li>
+            <li>On a phone or browser that is too old, an app opened as an empty page. Now it says what to update.
+              <a href="docs.html#android">Android apps</a> need Android System WebView 93 or later.</li>
+            <li>GitHub now uses the apps on simulated Android phones, an iPhone and an iPad, and in Safari. It types,
+              taps, turns the phone and changes the theme.</li>
+            <li>It also listens to an app with TalkBack and VoiceOver, and Apple’s accessibility audit finds no
+              problems. <a href="platforms.html#checked">See what we have tried</a>.</li>
+            <li>The language has not changed. Programs, saved lists, packages and the signing key from 1.0.0-rc.1 keep
+              working.</li>
+          </ul>
           <h2 id="rc1">1.0.0-rc.1</h2>
           <p class="date">24 December 2026</p>
           <p><strong>The first release candidate for YAVR 1.0. Its rules are fixed and tested in public.</strong></p>
@@ -783,6 +798,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=rc1"></script>
+    <script src="ui.js?v=rc2"></script>
   </body>
 </html>

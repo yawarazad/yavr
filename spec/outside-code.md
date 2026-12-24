@@ -1,6 +1,6 @@
 # Outside code in YAVR
 
-Reviewed on 24 December 2026 for 1.0.0-rc.1. Look at this list again before every release.
+Reviewed on 24 December 2026 for 1.0.0-rc.2. Look at this list again before every release.
 
 ## Inside the download
 

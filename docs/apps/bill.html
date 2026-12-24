@@ -42,9 +42,20 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 <p id="problem" role="alert" hidden></p>
 <main id="app" tabindex="-1"></main>
 <noscript>Turn on JavaScript to use this app.</noscript>
+<script>
+if (!Object.hasOwn) {
+  var problem = document.getElementById("problem");
+  problem.textContent = window.yavrAndroid
+    ? "This app needs a newer Android System WebView. Update it in the Play Store, then open the app again."
+    : "This app needs a newer browser. Update yours, then open the app again.";
+  problem.hidden = false;
+  document.getElementById("app").hidden = true;
+}
+</script>
 <script type="application/json" id="program">{"source":"# Split a bill down to the cent. The rules are in split.yavr.\n#   yavr build bill.yavr --target app\nfrom ui import View, Event\nfrom split import tip, share\n\nrecord Bill { amount: Text, percent: Text, people: Text }\n\npub fn language() -> Text = \"en\"\n\npub fn start(saved: Text) -> Bill = Bill(amount: \"42.50\", percent: \"15\", people: \"3\")\n\npub fn update(bill: Bill, event: Event) -> Bill:\n    if event.name == \"amount\":\n        return Bill(bill, amount: event.value)\n    if event.name == \"percent\":\n        return Bill(bill, percent: event.value)\n    if event.name == \"people\":\n        return Bill(bill, people: event.value)\n    return bill\n\nfn whole(text: Text, name: Text, low: Int, high: Int) -> Result\u003cInt, Text>:\n    match parse_int(trim(text)) {\n        Some(n) => {\n            if n >= low and n \u003c= high:\n                return Ok(n)\n        },\n        None => {}\n    }\n    return Err(name + \" must be a whole number from \" + str(low) + \" to \" + str(high) + \".\")\n\nfn cents(text: Text) -> Result\u003cInt, Text>:\n    match parse_decimal(replace(trim(text), \",\", \".\")) {\n        Some(n) => {\n            if n >= 0.0 and n \u003c 100000.0 and round(n, 2) == n:\n                match parse_int(replace(format_decimal(n, 2), \".\", \"\")) {\n                    Some(amount) => { return Ok(amount) },\n                    None => {}\n                }\n        },\n        None => {}\n    }\n    return Err(\"The bill must be an amount from 0 to 99999.99.\")\n\nfn money(amount: Int) -> Text:\n    rest = str(amount % 100)\n    if len(rest) == 1:\n        rest = \"0\" + rest\n    return \"$\" + str(amount / 100) + \".\" + rest\n\nfn lines(bill: Bill) -> Result\u003cList\u003cText>, Text>:\n    amount = cents(bill.amount)?\n    percent = whole(bill.percent, \"The tip\", 0, 100)?\n    people = whole(bill.people, \"The number of people\", 1, 10)?\n    var rows = [\"Total with tip: \" + money(amount + tip(amount, percent))]\n    for i in range(people):\n        rows = rows.append(\"Guest \" + str(i + 1) + \": \" + money(share(amount, percent, people, i)))\n    return Ok(rows)\n\npub fn view(bill: Bill) -> View:\n    var result: List\u003cView> = []\n    match lines(bill) {\n        Ok(rows) => {\n            result = result.append(View.Status(rows.get(0, \"\")))\n            var guests: List\u003cView> = []\n            for row in rows.slice(1, len(rows)):\n                guests = guests.append(View.Note(row))\n            result = result.append(View.Items(guests))\n        },\n        Err(problem) => { result = result.append(View.Status(problem)) }\n    }\n    return View.Column([\n        View.Title(\"Split the bill\"),\n        View.Field(\"Bill in dollars\", \"amount\", bill.amount),\n        View.Field(\"Tip in percent\", \"percent\", bill.percent),\n        View.Field(\"People\", \"people\", bill.people),\n        View.Column(result)\n    ])\n\ntest \"shares add up and extra cents go to the first guests\":\n    assert lines(Bill(amount: \"10\", percent: \"0\", people: \"3\")) == Ok([\"Total with tip: $10.00\", \"Guest 1: $3.34\", \"Guest 2: $3.33\", \"Guest 3: $3.33\"])\n\ntest \"commas work and mistakes are explained\":\n    assert cents(\"42,5\") == Ok(4250)\n    assert cents(\"1.005\") == Err(\"The bill must be an amount from 0 to 99999.99.\")\n    assert lines(Bill(amount: \"1\", percent: \"x\", people: \"3\")) == Err(\"The tip must be a whole number from 0 to 100.\")\n","file":"bill.yavr","modules":{"split.yavr":"# Work in cents so the shares always add up.\npub fn tip(bill, percent) = (bill * percent + 50) / 100\n\npub fn share(bill, percent, people, seat):\n    total = bill + tip(bill, percent)\n    each = total / people\n    if seat \u003c total % people:\n        return each + 1\n    return each\n\ntest \"three people share ten dollars\":\n    assert share(1000, 0, 3, 0) == 334\n    assert share(1000, 0, 3, 2) == 333\n\ntest \"tip rounds half a cent up\":\n    assert tip(105, 10) == 11\n"}}</script>
 <script>
 "use strict";
+if (Object.hasOwn) {
 const module0 = (() => {
 // Dates in UTC, from year 1 to 9999. native-files.mjs has the same rules.
 const first = -62135596800,
@@ -6005,6 +6016,19 @@ function mount(document) {
     Form: "form",
   };
   let fields = 0;
+  // The text of each field that the program knows. A phone's keyboard often
+  // still works on the last word when somebody presses Enter or a button.
+  const known = new Map();
+  function tellField(input) {
+    known.set(input, input.value);
+    send(input.dataset.name, input.value);
+  }
+  function act(name, value) {
+    for (const [input, text] of [...known])
+      if (!root.contains(input)) known.delete(input);
+      else if (input.value !== text) tellField(input);
+    send(name, value);
+  }
   function create(name) {
     const node = document.createElement(tags[name]);
     node.dataset.kind = name;
@@ -6013,13 +6037,13 @@ function mount(document) {
       node.type = "button";
       node.onclick = () => {
         // Inside a form, a button with the same name submits it once.
-        if (node.type === "button") send(node.dataset.name, "");
+        if (node.type === "button") act(node.dataset.name, "");
       };
     }
     if (name === "Toggle") {
       node.type = "button";
       node.onclick = () =>
-        send(
+        act(
           node.dataset.name,
           String(node.getAttribute("aria-pressed") !== "true"),
         );
@@ -6035,19 +6059,19 @@ function mount(document) {
       input.id = "field" + fields++;
       if (name === "Check") {
         input.type = "checkbox";
-        input.onchange = () => send(input.dataset.name, String(input.checked));
+        input.onchange = () => act(input.dataset.name, String(input.checked));
         node.append(input, text);
       } else {
         input.autocomplete = "off";
         let composing = false;
         input.oninput = () => {
-          if (!composing) send(input.dataset.name, input.value);
+          if (!composing) tellField(input);
         };
         // Wait until an accent or character is complete before redrawing.
         input.addEventListener("compositionstart", () => (composing = true));
         input.addEventListener("compositionend", () => {
           composing = false;
-          send(input.dataset.name, input.value);
+          if (input.value !== known.get(input)) tellField(input);
         });
         node.append(text, input);
       }
@@ -6055,7 +6079,7 @@ function mount(document) {
     if (name === "Form")
       node.onsubmit = (e) => {
         e.preventDefault();
-        send(node.dataset.name, "");
+        act(node.dataset.name, "");
       };
     return node;
   }
@@ -6119,7 +6143,11 @@ function mount(document) {
       say(node.querySelector("span"), first);
       input.dataset.name = second;
       if (name === "Check") input.checked = third;
-      else if (input.value !== third) input.value = third;
+      // A redraw must not take away letters that the program has not seen yet.
+      else if (known.get(input) !== third || input.value === known.get(input)) {
+        if (input.value !== third) input.value = third;
+        known.set(input, third);
+      }
     } else if (name === "Form") {
       node.dataset.name = first;
       children(node, second, first);
@@ -6188,6 +6216,7 @@ function mount(document) {
 return {prepareApp,mount};
 })();
 module15.mount(document);
+}
 </script>
 </body>
 </html>

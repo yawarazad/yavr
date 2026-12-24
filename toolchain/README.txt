@@ -1,4 +1,4 @@
-YAVR 1.0.0-rc.1   ·   Linux x86-64
+YAVR 1.0.0-rc.2   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
 This release candidate uses glibc 2.31 or newer. Use trusted code. Run from the extracted directory.

@@ -57,6 +57,14 @@ def check(browser, url):
     page.keyboard.press("ArrowLeft")
     page.keyboard.type("X")
     same(field.input_value(), "miXd")
+    # A phone's keyboard still holds the last word when Enter or a button comes.
+    field.fill("")
+    field.evaluate(COMPOSE, "Late word")
+    page.get_by_role("button", name="Add", exact=True).evaluate("(b) => b.form.requestSubmit(b)")
+    field.dispatch_event("compositionend")
+    same(field.input_value(), "")
+    page.get_by_role("button", name="Remove Late word").click()
+    page.keyboard.type("miXd")
     # Every control works from the keyboard.
     page.get_by_label("Buy tea", exact=True).focus()
     page.keyboard.press("Space")
@@ -89,6 +97,58 @@ def check(browser, url):
     same(alone.get_by_role("checkbox").count(), 1)
     same(alone.get_by_role("alert").inner_text(), "This browser is not saving your changes.")
     same(problems, [])
+
+
+# Types like the keyboard of a phone, which has not finished the word yet.
+COMPOSE = """(field, text) => {
+    field.focus();
+    field.dispatchEvent(new CompositionEvent('compositionstart'));
+    field.value += text;
+    field.dispatchEvent(new InputEvent('input', {isComposing: true}));
+}"""
+CLOCK = """from ui import View, Event
+
+record State { ticks: Int, draft: Text, sent: Text }
+
+pub fn start(saved: Text) -> State = State(ticks: 0, draft: "", sent: "")
+
+pub fn save(state: State) -> Text = ""
+
+pub fn view(state: State) -> View = View.Column([
+    View.Field("Word", "draft", state.draft),
+    View.Button("Send", "send"),
+    View.Status(state.sent),
+    View.Note(str(state.ticks)),
+    View.Clock("tick", 50)
+])
+
+pub fn update(state: State, event: Event) -> State:
+    if event.name == "tick":
+        return State(state, ticks: state.ticks + 1)
+    if event.name == "draft":
+        return State(state, draft: event.value)
+    return State(state, sent: state.draft, draft: "")
+"""
+
+
+def compose(browser):
+    """Redraws leave a word alone while a phone's keyboard works on it."""
+    with TemporaryDirectory() as folder:
+        folder = Path(folder)
+        (folder / "clock.yavr").write_text(CLOCK)
+        subprocess.run(["node", ROOT / "yavr", "build", "clock.yavr", "--target", "app"], cwd=folder, check=True,
+                       stdout=subprocess.DEVNULL)
+        page = browser.new_page()
+        page.goto((folder / "clock.html").as_uri())
+        field, note = page.get_by_label("Word"), page.locator("[data-kind=Note]")
+        field.evaluate(COMPOSE, "tea")
+        before = int(note.inner_text())
+        page.wait_for_function("(n) => Number(document.querySelector('[data-kind=Note]').innerText) > n + 3", arg=before)
+        same(field.input_value(), "tea")
+        page.get_by_role("button", name="Send").evaluate("(b) => b.click()")
+        same(page.get_by_role("status").inner_text(), "tea")
+        same(field.input_value(), "")
+        page.close()
 
 
 def play(page, seconds):
@@ -287,6 +347,7 @@ def main():
         browser = getattr(p, chosen.browser).launch(executable_path=chosen.chromium)
         check(browser, f"http://127.0.0.1:{server.server_port}/tasks.html")
         check(browser, (APPS / "tasks.html").as_uri())
+        compose(browser)
         report["browser"] = f"{chosen.browser} {browser.version}"
         games(browser, report)
         if chosen.axe:

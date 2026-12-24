@@ -1,4 +1,4 @@
-YAVR 1.0.0-rc.1   ·   Windows x86-64
+YAVR 1.0.0-rc.2   ·   Windows x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
 This release candidate needs Windows 10 or 11. Use trusted code. Nothing is
@@ -22,7 +22,7 @@ Windows may say that it protected your PC, because this build is not signed
 by a paid publisher. Compare the checksum on the download page first. Then
 choose More info and Run anyway.
 
-  Get-FileHash yavr-1.0.0-rc.1-windows-x86_64.zip
+  Get-FileHash yavr-1.0.0-rc.2-windows-x86_64.zip
 
 USE IT FROM ANY FOLDER
 Search the Start menu for "Edit environment variables for your account".

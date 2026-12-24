@@ -44,9 +44,11 @@ GitHub Pages serves `yavr.in` from docs. Keep the file `docs/CNAME`.
 
 **Real machines** · On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
 
-**Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. `app-play.mjs` writes the format of Google Play from the same parts. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`.
+**Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. `app-play.mjs` writes the format of Google Play from the same parts. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`. `--talkback` listens to an app with TalkBack instead, on an emulator that has just started.
 
-**iPhone** · `app-ios.mjs` writes the Xcode project from `toolchain/ios/`. Run `node toolchain/release.mjs` after changing that folder. On a Mac with Xcode, `python3 toolchain/ios_check.py --archive FILE` builds an app and uses it on a simulated iPhone. GitHub runs it for every push.
+**iPhone** · `app-ios.mjs` writes the Xcode project from `toolchain/ios/`. Run `node toolchain/release.mjs` after changing that folder. On a Mac with Xcode, `python3 toolchain/ios_check.py --archive FILE --device iPad` builds apps and uses them on a simulated iPad, or an iPhone without `--device`. The taps are in `toolchain/ios-touch/`.
+
+**Without phones or a Mac** · GitHub runs the Android, iPhone, iPad, Safari and VoiceOver checks when a push changes something that apps use. See `.github/workflows/phones.yml`. To run them by hand, choose Phones and Safari under Actions, then Run workflow. Pictures of every screen are kept for two weeks. A commit that already passed is not checked again.
 
 Update the table under What we have tried in `docs/platforms.html` after a check passes on a system for the first time.
 

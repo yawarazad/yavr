@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 1.0.0-rc.1 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 1.0.0-rc.2 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Install
 

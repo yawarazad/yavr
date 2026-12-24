@@ -1,4 +1,4 @@
-YAVR 1.0.0-rc.1   ·   macOS
+YAVR 1.0.0-rc.2   ·   macOS
 Created by Yawar Azad   ·   https://yavr.in/
 
 This release candidate needs macOS 11 or later. Use trusted code. Nothing is
