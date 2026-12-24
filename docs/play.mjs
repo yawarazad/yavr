@@ -367,7 +367,15 @@ modes.onchange = () => {
 };
 run.onclick = runCode;
 el("#reset").onclick = () => load(current, true);
+// Someone can type before this script has arrived. Keep what they wrote.
+const { value: early, defaultValue, selectionStart, selectionEnd } = editor;
 load(current, true);
+if (early !== defaultValue) {
+  editor.value = early;
+  editor.setSelectionRange(selectionStart, selectionEnd);
+  editor.oninput();
+}
+run.disabled = false;
 addEventListener("hashchange", () => {
   const name = location.hash.slice(1);
   if (names.includes(name)) {
