@@ -1,0 +1,7 @@
+# Comments start with a hash or two slashes, but not inside text
+# one
+// two
+print "a # b // c" // three
+print 7 / 2 # four
+#> a # b // c
+#> 3

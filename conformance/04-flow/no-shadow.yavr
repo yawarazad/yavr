@@ -1,0 +1,4 @@
+# A declaration cannot hide a visible name
+x = 1
+if true:
+    let x = 2 #! E101 5

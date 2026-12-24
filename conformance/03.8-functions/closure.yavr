@@ -1,0 +1,6 @@
+# A short function keeps the values it was made with
+limit = 10
+over = fn(n: Int) = n > limit
+limit = 100
+print over(50), limit
+#> true 100

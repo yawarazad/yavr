@@ -1,0 +1,7 @@
+# Defaults apply when an option is absent
+input name
+input times = 1
+input loud = false
+print name, times, loud
+#$ Ada
+#> Ada 1 false

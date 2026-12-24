@@ -1,0 +1,9 @@
+# Labels place values, and initializers run as written
+record Pair { a: Int, b: Int }
+fn say(n) -> Int uses {ConsoleWrite}:
+    print "make", n
+    return n
+print Pair(b: say(1), a: say(2))
+#> make 1
+#> make 2
+#> Pair(a: 2, b: 1)

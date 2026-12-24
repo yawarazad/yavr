@@ -1,0 +1,4 @@
+# The last value wins and the first position stays
+m = {"b": 1, "a": 2, "b": 3}
+print m, len(m), keys(m)
+#> {b: 3, a: 2} 2 [b, a]

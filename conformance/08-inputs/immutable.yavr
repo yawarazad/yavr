@@ -1,0 +1,3 @@
+# An input cannot be assigned
+input times = 1
+times = 2 #! E103 1

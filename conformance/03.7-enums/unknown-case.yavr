@@ -1,0 +1,3 @@
+# A case must exist
+enum Light { Red, Green }
+print Light.Blue #! E104 13

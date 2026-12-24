@@ -1,0 +1,3 @@
+# Equal keys keep their order
+print sort_by(["bb", "a", "cc", "d"], fn(w) = len(w))
+#> [a, d, bb, cc]

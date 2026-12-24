@@ -1,0 +1,3 @@
+# Brackets stop past the end
+xs = [1]
+print xs[1] #! R003 9

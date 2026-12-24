@@ -1,0 +1,11 @@
+# Fields keep the first position and the last value
+match parse_json("{\"a\":1,\"b\":2,\"a\":3}") {
+    Ok(data) => {
+        match json_fields(data) {
+            Some(m) => { print m, m.get("z") },
+            None => { print "no" }
+        }
+    },
+    Err(problem) => { print problem }
+}
+#> {a: 3, b: 2} None

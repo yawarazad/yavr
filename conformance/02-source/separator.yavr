@@ -1,0 +1,2 @@
+# Digit separators are not part of a number
+print 1_000 #! E001 8

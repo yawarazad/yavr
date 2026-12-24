@@ -1,0 +1,3 @@
+# Negation is checked
+x = -9223372036854775808
+print -x #! R001 7

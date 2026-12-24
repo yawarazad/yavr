@@ -1,0 +1,7 @@
+# A failed test does not stop the others
+#@ test
+test "wrong":
+    assert 1 + 1 == 3 #! T001 5
+test "right":
+    assert true
+#> PASS right

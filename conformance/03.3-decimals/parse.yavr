@@ -1,0 +1,5 @@
+# parse_decimal accepts plain decimals only
+print parse_decimal("1.50"), parse_decimal("-007"), parse_decimal("+2.000001")
+print parse_decimal("1."), parse_decimal(".5"), parse_decimal(" 1"), parse_decimal("1.0000001"), parse_decimal("1e2"), parse_decimal("")
+#> Some(1.5) Some(-7.0) Some(2.000001)
+#> None None None None None None

@@ -1,0 +1,4 @@
+# A mistake is not repeated where its name is used
+x = nope(1) #! E101 5
+print x
+print x + 1

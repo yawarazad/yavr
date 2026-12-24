@@ -1,0 +1,4 @@
+# Functions cannot be compared
+fn inc(n: Int) -> Int = n + 1
+f = inc
+print f == f #! E102 7

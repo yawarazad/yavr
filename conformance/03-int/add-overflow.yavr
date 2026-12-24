@@ -1,0 +1,5 @@
+# Addition is checked
+print "before"
+x = 9223372036854775807
+print x + 1 #! R001 7
+#> before

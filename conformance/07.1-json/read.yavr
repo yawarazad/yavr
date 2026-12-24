@@ -1,0 +1,13 @@
+# A reader gives None for another kind
+match parse_json("[1, 2.5, \"x\", 1e2, true]") {
+    Ok(data) => {
+        match json_items(data) {
+            Some(xs) => {
+                print json_as_int(xs[0]), json_as_int(xs[1]), json_as_decimal(xs[1]), json_as_text(xs[2]), json_as_decimal(xs[3]), json_as_float(xs[3]), json_as_bool(xs[4]), json_as_text(xs[0])
+            },
+            None => { print "no" }
+        }
+    },
+    Err(problem) => { print problem }
+}
+#> Some(1) None Some(2.5) Some(x) None Some(100) Some(true) None

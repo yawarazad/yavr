@@ -1,0 +1,3 @@
+# A private declaration stays private
+from math import secret #! E107 18
+print secret(1)

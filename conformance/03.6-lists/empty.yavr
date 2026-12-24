@@ -1,0 +1,2 @@
+# An empty list needs a type
+xs = [] #! E102 6

@@ -1,0 +1,4 @@
+# Equal fields do not make equal types
+record A { x: Int }
+record B { x: Int }
+print A(x: 1) == B(x: 1) #! E102 18

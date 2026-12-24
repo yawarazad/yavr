@@ -1,0 +1,3 @@
+# The other quote needs no escape
+print "it's", 'say "hi"'
+#> it's say "hi"

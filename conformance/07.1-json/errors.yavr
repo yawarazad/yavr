@@ -1,0 +1,13 @@
+# An error names its line and column
+for text in ["[1,]", "{\"a\" 1}", "[1", "01", "'a'", "[1]\n x", "\"\\ud800\""]:
+    match parse_json(text) {
+        Ok(data) => { print "ok", data },
+        Err(problem) => { print problem.line, problem.column }
+    }
+#> 1 4
+#> 1 6
+#> 1 3
+#> 1 2
+#> 1 1
+#> 2 2
+#> 1 8

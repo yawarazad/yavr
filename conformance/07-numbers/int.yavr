@@ -1,0 +1,4 @@
+# int stops on anything else
+print int("12") + 1
+print int("x") #! R003 7
+#> 13

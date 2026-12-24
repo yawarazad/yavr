@@ -1,0 +1,4 @@
+# A file may define main instead
+fn main() -> Unit uses {ConsoleWrite}:
+    print "from main"
+#> from main

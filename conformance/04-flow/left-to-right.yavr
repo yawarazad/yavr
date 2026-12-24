@@ -1,0 +1,14 @@
+# Operands and arguments run from left to right
+fn say(n: Int) -> Int uses {ConsoleWrite}:
+    print "say", n
+    return n
+fn sub(a: Int, b: Int) -> Int = a - b
+print say(1) + say(2) * say(3)
+print sub(say(4), say(5))
+#> say 1
+#> say 2
+#> say 3
+#> 7
+#> say 4
+#> say 5
+#> -1

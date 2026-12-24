@@ -1,0 +1,4 @@
+# Numbers compare by spelling
+fn same(a: Text, b: Text) -> Bool = parse_json(a) == parse_json(b)
+print same("[1, 2]", "[1,2]"), same("1", "1.0")
+#> true false

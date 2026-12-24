@@ -1,0 +1,3 @@
+# Only the entry script reads input
+fn read() -> Int = len(lines()) #! E105 24
+print read()

@@ -1,0 +1,3 @@
+# split keeps empty parts
+print split("a,,b,", ","), len(split("", ",")), join(["a", "b", "c"], "-"), join(["a"], "-")
+#> [a, , b, ] 1 a-b-c a

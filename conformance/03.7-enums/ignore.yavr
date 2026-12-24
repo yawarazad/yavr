@@ -1,0 +1,6 @@
+# An underscore ignores one value
+enum P { Two(Int, Text) }
+match P.Two(1, "b") {
+    P.Two(_, name) => { print name }
+}
+#> b

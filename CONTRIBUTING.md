@@ -1,6 +1,6 @@
 # Contributing to YAVR
 
-Start with a short .yavr program, the command, expected output and actual output. Include the YAVR version and platform. For source runs, include the Node version. Avoid private data. For a patch, add a regression in the relevant test file and run node --test. Keep docs and examples in sync. Describe any change to semantics, effects, dependencies or performance. Distinguish a proposed rule from behavior already shipped.
+Start with a short .yavr program, the command, expected output and actual output. Include the YAVR version and platform. For source runs, include the Node version. Avoid private data. For a patch, add a regression in the relevant test file and run node --test. For a language rule, add a [conformance case](conformance/README.md). Keep docs and examples in sync. Describe any change to semantics, effects, dependencies or performance. Distinguish a proposed rule from behavior already shipped.
 
 For performance work include the baseline, inputs, versions, hardware, correctness checks and raw measurements. Report regressions alongside wins.
 

@@ -1,0 +1,7 @@
+# A bill splits exactly
+bill = 10.05
+fee = round(bill * 0.10, 2)
+print "Service", format_decimal(fee, 2)
+print "Each", format_decimal((bill + fee) / decimal(2), 2)
+#> Service 1.01
+#> Each 5.53

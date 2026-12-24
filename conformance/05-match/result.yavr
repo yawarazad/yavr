@@ -1,0 +1,10 @@
+# Ok and Err carry values
+fn show(r: Result<Int, Text>) -> Unit uses {ConsoleWrite}:
+    match r {
+        Ok(n) => { print "ok", n },
+        Err(why) => { print "err", why }
+    }
+show(Ok(3))
+show(Err("no"))
+#> ok 3
+#> err no

@@ -1,0 +1,2 @@
+# Text and numbers do not join
+print "n" + 1 #! E102 13

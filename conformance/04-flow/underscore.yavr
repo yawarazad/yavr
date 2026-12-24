@@ -1,0 +1,6 @@
+# An underscore repeats without a name
+n = 0
+for _ in range(3):
+    n += 2
+print n
+#> 6

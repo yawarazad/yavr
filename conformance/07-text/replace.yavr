@@ -1,0 +1,3 @@
+# replace changes every occurrence once
+print replace("aaa", "aa", "b"), replace("a.b.c", ".", ""), replace("abc", "x", "y")
+#> ba abc abc

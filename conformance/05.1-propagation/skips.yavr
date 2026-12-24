@@ -1,0 +1,13 @@
+# Later arguments are skipped and earlier effects stay
+fn say(n: Int) -> Result<Int, Text> uses {ConsoleWrite}:
+    print "say", n
+    if n == 2:
+        return Err("two")
+    return Ok(n)
+fn all() -> Result<Int, Text> uses {ConsoleWrite}:
+    total = say(1)? + say(2)? + say(3)?
+    return Ok(total)
+print all()
+#> say 1
+#> say 2
+#> Err(two)

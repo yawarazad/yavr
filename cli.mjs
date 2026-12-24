@@ -1,4 +1,4 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha25";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha26";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
 import { androidApp, isAndroidApp } from "./app-android.mjs";
@@ -27,11 +27,11 @@ import {
   unknownCommand,
 } from "./console.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha25";
+import { format } from "./docs/format.mjs?v=alpha26";
 import { languageServer } from "./lsp.mjs";
 import { debugAdapter } from "./dap.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha25";
-const version = "0.1.0-alpha.25";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha26";
+const version = "0.1.0-alpha.26";
 const buildOptions = ["--entry", "-o", "--target", "--id", "--version"];
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
@@ -590,6 +590,7 @@ export function main(argv, host) {
             failed(Error("C libraries currently need Linux."));
           if (!host.runNative)
             failed(Error("Native programs cannot start here. Use build."));
+          program.startable();
           // The kept program is used again only for exactly the same code.
           const code = `/* YAVR ${version} with ${host.cc} */\n${emitC(source)}`;
           try {

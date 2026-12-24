@@ -1,0 +1,3 @@
+# Field names are distinct
+record P { x: Int, x: Int } #! E101 20
+print 1

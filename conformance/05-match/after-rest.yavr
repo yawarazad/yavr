@@ -1,0 +1,8 @@
+# Nothing follows the arm for the rest
+enum Light { Red, Green }
+light = Light.Red
+#! E104 @6:5
+match light {
+    _ => { print 1 },
+    Light.Red => { print 2 }
+}

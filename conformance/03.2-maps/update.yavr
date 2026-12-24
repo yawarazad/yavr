@@ -1,0 +1,10 @@
+# An update leaves earlier copies alone
+prices = {"tea": 25, "café": 30}
+original = prices
+prices = prices.set("tea", 28)
+print original.get("tea"), prices.get("tea"), prices.get("toast")
+for key in prices:
+    print key
+#> Some(25) Some(28) None
+#> tea
+#> café

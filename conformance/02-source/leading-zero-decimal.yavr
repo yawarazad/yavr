@@ -1,0 +1,2 @@
+# A decimal has no leading zero
+print 01.5 #! E001 7

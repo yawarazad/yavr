@@ -1,0 +1,2 @@
+# A function must exist
+print nope(1) #! E101 7

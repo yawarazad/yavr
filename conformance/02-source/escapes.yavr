@@ -1,0 +1,8 @@
+# Text escapes in both kinds of quotes
+print "a\tb"
+print "say \"hi\"", 'it\'s', "back\\slash"
+print len("a\nb"), "x\ny"
+#> a	b
+#> say "hi" it's back\slash
+#> 3 x
+#> y

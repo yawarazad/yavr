@@ -1,0 +1,3 @@
+# A mistake anywhere stops the program before it starts
+print "never"
+print 1 + "a" #! E102 11

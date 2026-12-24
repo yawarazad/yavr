@@ -1,0 +1,2 @@
+# An annotation must agree with the value
+let x: Text = 5 #! E102 15

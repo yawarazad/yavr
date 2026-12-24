@@ -1,0 +1,3 @@
+# Text ends on the line where it starts
+#! E001 @3:7
+print "a

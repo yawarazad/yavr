@@ -194,9 +194,12 @@ const execute = () =>
           rmSync(scratch, { recursive: true, force: true });
         }
         // Keep the newest hundred programs.
+        // Another run may remove the same file first.
+        const age = (file) =>
+          statSync(join(dir, file), { throwIfNoEntry: false })?.mtimeMs ?? 0;
         readdirSync(dir)
           .filter((file) => /^[0-9a-f]{32}\.c$/.test(file))
-          .map((file) => [statSync(join(dir, file)).mtimeMs, file])
+          .map((file) => [age(file), file])
           .sort(([a], [b]) => b - a)
           .slice(100)
           .forEach(([, file]) => {

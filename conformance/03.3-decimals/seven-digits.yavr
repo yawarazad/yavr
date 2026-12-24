@@ -1,0 +1,2 @@
+# A literal has at most six fractional digits
+print 0.1234567 #! E102 7

@@ -1,0 +1,2 @@
+# A script cannot return
+return 1 #! E106 1

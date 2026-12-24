@@ -14,7 +14,7 @@
 | 3 · Everyday programs | Complete in Alpha 18 · Everyday programs, a web service, packages and C libraries work on Linux | Build a long-running, multi-package application with files, data and networking. |
 | 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Nearly done · Windows, macOS, Linux, Android and iPhone | Install, run, update and debug real builds on all supported target families. |
-| 6 · 1.0 compatibility | Planned | Freeze the language and tools against a public conformance suite. |
+| 6 · 1.0 compatibility | In progress | Freeze the language and tools against a public conformance suite. |
 
 ## How we choose what to build
 
@@ -142,7 +142,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 ## Phase 6 · 1.0 compatibility
 
 - [ ] Stabilize syntax, binary interfaces, the standard library, project format, diagnostics and editor protocol. Define a deprecation window and migration tools.
-- [ ] Publish conformance fixtures for parser, checking, execution, native code and web output. Resolve unexplained target differences.
+- [x] Publish [conformance cases](conformance/README.md) for parser, checking, execution, native code and web output. Resolve unexplained target differences.
 - [ ] Review dependencies, report handling and release provenance. Test upgrades of sample projects across two release candidates and document maintenance commitments.
 
 ## Throughout development
@@ -153,7 +153,7 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 ## Current checkpoint and next steps
 
-**Alpha 25 · 24 December 2026** · Apps open in their own windows on Windows, macOS and Linux, and install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
+**Alpha 26 · 24 December 2026** · Apps open in their own windows on Windows, macOS and Linux, and install on Android phones. Editors can pause a program and show its values. The command runs on Windows, macOS and Linux. A [task list](examples/apps/tasks.yavr) and a [game](examples/apps/bounce.yavr) run in browsers and Linux windows from the same files. Editors show mistakes and rename across files. Two projects can share a package. Eight everyday programs and a web service work. Run `./yavr todo.yavr add "Buy tea"` from the extracted folder, or build it with `./yavr build todo.yavr -o todo`.
 
 **Checks** · The [program tests](programs.test.mjs) run each program in the interpreter and as a native executable and compare output, exit status and files. [Direct runs](docs/benchmarks.html#direct) now keep up with Python on number work. For lists, maps and text, use `yavr --native`. [Reproduce the checks](CONTRIBUTING.md#reproducing-the-alpha-18-checks)
 

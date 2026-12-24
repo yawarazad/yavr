@@ -1,0 +1,4 @@
+# A new name ends with its block
+if true:
+    inner = 1
+print inner #! E101 7

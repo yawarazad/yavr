@@ -20,13 +20,13 @@
       property="og:description"
       content="Install YAVR on Windows, macOS or Linux with one command. Update or remove it, or download it yourself with checksums."
     />
-    <meta property="og:image" content="https://yavr.in/preview.jpg?v=alpha25" />
+    <meta property="og:image" content="https://yavr.in/preview.jpg?v=alpha26" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha25" />
+    <link rel="stylesheet" href="style.css?v=alpha26" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -187,12 +187,12 @@ yavr test hello/main.yavr</pre
             To update, use the folder of a newer version. To remove it, delete the folder.
           </p>
           <ul>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-windows-x86_64.zip">Windows 10 and 11, x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.25-windows-x86_64.zip.sha256">SHA-256 checksum</a></li>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-windows-aarch64.zip">Windows 11, ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.25-windows-aarch64.zip.sha256">SHA-256 checksum</a></li>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-macos-aarch64.tar.xz">macOS 11 or later, Apple silicon</a> · <a download href="downloads/yavr-0.1.0-alpha.25-macos-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-macos-x86_64.tar.xz">macOS 11 or later, Intel</a> · <a download href="downloads/yavr-0.1.0-alpha.25-macos-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-linux-x86_64.tar.xz">Linux x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.25-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
-            <li><a download href="downloads/yavr-0.1.0-alpha.25-linux-aarch64.tar.xz">Linux ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.25-linux-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-windows-x86_64.zip">Windows 10 and 11, x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.26-windows-x86_64.zip.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-windows-aarch64.zip">Windows 11, ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.26-windows-aarch64.zip.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-macos-aarch64.tar.xz">macOS 11 or later, Apple silicon</a> · <a download href="downloads/yavr-0.1.0-alpha.26-macos-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-macos-x86_64.tar.xz">macOS 11 or later, Intel</a> · <a download href="downloads/yavr-0.1.0-alpha.26-macos-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-linux-x86_64.tar.xz">Linux x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.26-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
+            <li><a download href="downloads/yavr-0.1.0-alpha.26-linux-aarch64.tar.xz">Linux ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.26-linux-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
           </ul>
           <h2 id="works">What works where</h2>
           <table>
@@ -237,9 +237,9 @@ yavr test hello/main.yavr</pre
             Once the checksum matches, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
           </p>
           <pre>
-Get-FileHash yavr-0.1.0-alpha.25-windows-x86_64.zip
-Expand-Archive yavr-0.1.0-alpha.25-windows-x86_64.zip .
-cd yavr-0.1.0-alpha.25-windows-x86_64
+Get-FileHash yavr-0.1.0-alpha.26-windows-x86_64.zip
+Expand-Archive yavr-0.1.0-alpha.26-windows-x86_64.zip .
+cd yavr-0.1.0-alpha.26-windows-x86_64
 .\yavr hello.yavr
 .\yavr todo.yavr add "Buy tea"
 .\yavr build bounce.yavr --target app</pre
@@ -256,9 +256,9 @@ cd yavr-0.1.0-alpha.25-windows-x86_64
             <code>xattr</code> allows this one file.
           </p>
           <pre>
-shasum -a 256 -c yavr-0.1.0-alpha.25-macos-aarch64.tar.xz.sha256
-tar -xf yavr-0.1.0-alpha.25-macos-aarch64.tar.xz
-cd yavr-0.1.0-alpha.25-macos-aarch64
+shasum -a 256 -c yavr-0.1.0-alpha.26-macos-aarch64.tar.xz.sha256
+tar -xf yavr-0.1.0-alpha.26-macos-aarch64.tar.xz
+cd yavr-0.1.0-alpha.26-macos-aarch64
 xattr -d com.apple.quarantine yavr
 ./yavr hello.yavr
 ./yavr build bounce.yavr --target app</pre
@@ -274,9 +274,9 @@ xattr -d com.apple.quarantine yavr
             it before you extract it. Continue if it prints <code>OK</code>.
           </p>
           <pre>
-sha256sum -c yavr-0.1.0-alpha.25-linux-x86_64.tar.xz.sha256
-tar -xf yavr-0.1.0-alpha.25-linux-x86_64.tar.xz
-cd yavr-0.1.0-alpha.25-linux-x86_64
+sha256sum -c yavr-0.1.0-alpha.26-linux-x86_64.tar.xz.sha256
+tar -xf yavr-0.1.0-alpha.26-linux-x86_64.tar.xz
+cd yavr-0.1.0-alpha.26-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
 ./yavr build bounce.yavr --target app</pre
@@ -449,6 +449,6 @@ python3 toolchain/check.py
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha25"></script>
+    <script src="ui.js?v=alpha26"></script>
   </body>
 </html>

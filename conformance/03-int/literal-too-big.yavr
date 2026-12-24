@@ -1,0 +1,2 @@
+# A literal must fit
+print 9223372036854775808 #! E102 7

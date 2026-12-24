@@ -1,0 +1,2 @@
+# A separator is not empty
+print split("abc", "") #! R003 7

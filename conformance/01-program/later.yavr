@@ -1,0 +1,4 @@
+# A function may be used above its declaration
+print double(4)
+fn double(n) = n * 2
+#> 8

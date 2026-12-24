@@ -1,0 +1,5 @@
+# Equality compares every field
+record P { x: Int, names: List<Text> }
+a = P(x: 1, names: ["a"])
+print a == P(names: ["a"], x: 1), a == P(x: 1, names: []), a != P(x: 2, names: ["a"])
+#> true false true

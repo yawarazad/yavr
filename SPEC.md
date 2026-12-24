@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.25 · 23 December 2026 · Experimental**
+**0.1.0-alpha.26 · 24 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -745,5 +745,7 @@ The initial collection threshold is 512 KiB. After a collection, the next thresh
 [Runtime tests](memory.test.mjs) · [Update tests](updates.test.mjs) · [Reproducible measurements](bench/README.md#native-memory-check)
 
 ## 11. Conformance and change policy
+
+The [conformance cases](conformance/README.md) check this specification with small programs, their output and the code and place of every mistake. Run `node conformance/run.mjs` for the interpreter and add `--native` for compiled programs. GitHub runs them with every published download on Windows, macOS and Linux. If a case and this text disagree, one of them has a mistake. Please report it.
 
 Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yavr.in/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.

@@ -1,0 +1,3 @@
+# An imported file must exist
+from nowhere import thing #! E107 1
+print 1

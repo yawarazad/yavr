@@ -1,0 +1,4 @@
+# A field must exist
+record P { x: Int }
+p = P(x: 1)
+print p.y #! E102 9

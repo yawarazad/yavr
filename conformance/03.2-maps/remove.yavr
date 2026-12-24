@@ -1,0 +1,4 @@
+# A removed key returns to the end
+m = {"a": 1, "b": 2}
+print m.remove("z") == m, m.remove("a"), m.remove("a").set("a", 9)
+#> true {b: 2} {b: 2, a: 9}

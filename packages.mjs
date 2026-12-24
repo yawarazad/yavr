@@ -1,4 +1,4 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha25";
+import { prepare } from "./docs/yavr.mjs?v=alpha26";
 // Packages are plain copies of somebody's .yavr files. yavr.lock records where
 // each came from and a checksum of every file, so a project builds offline and
 // notices when a copy changes. Nothing here runs code from a package.

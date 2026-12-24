@@ -1,0 +1,4 @@
+# A stored None is not an absent key
+m = {"a": Some(1), "b": None}
+print m.get("b"), m.get("c")
+#> Some(None) None

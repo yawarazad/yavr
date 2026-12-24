@@ -1,0 +1,3 @@
+# A script has nowhere to pass an error
+fn f() -> Result<Int, Text> = Ok(1)
+print f()? #! E102 10

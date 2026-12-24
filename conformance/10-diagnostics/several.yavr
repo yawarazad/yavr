@@ -1,0 +1,5 @@
+# Several mistakes are reported in source order
+print one #! E101 7
+x = 1 + "a" #! E102 9
+print 1
+print two #! E101 7

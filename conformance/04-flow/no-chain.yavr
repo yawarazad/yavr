@@ -1,0 +1,2 @@
+# Comparisons do not chain
+print 1 < 2 < 3 #! E001 13

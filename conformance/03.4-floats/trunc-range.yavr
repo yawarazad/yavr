@@ -1,0 +1,2 @@
+# trunc must fit an Int
+print trunc(1e19f) #! R001 7

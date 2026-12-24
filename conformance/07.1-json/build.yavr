@@ -1,0 +1,3 @@
+# Constructors write JSON
+print json_object({"n": json_number(1.5), "t": json_string("a\"b\n"), "l": json_array([json_null(), json_boolean(true)])})
+#> {"n":1.5,"t":"a\"b\n","l":[null,true]}

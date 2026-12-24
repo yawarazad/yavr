@@ -1,0 +1,4 @@
+# A field cannot be assigned
+record P { x: Int }
+p = P(x: 1)
+p.x = 2 #! E103 3

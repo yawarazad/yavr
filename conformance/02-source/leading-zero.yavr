@@ -1,0 +1,2 @@
+# An integer has no leading zero
+print 007 #! E001 7

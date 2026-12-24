@@ -1,0 +1,4 @@
+# Equal names in two modules are different types
+from a import make_a
+from b import make_b
+print make_a() == make_b() #! E102 19

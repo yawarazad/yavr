@@ -1,0 +1,8 @@
+# Fields give a function its types
+record Item { name: Text, price: Int, count: Int }
+fn subtotal(item) = item.price * item.count
+tea = Item(name: "Tea", price: 25, count: 2)
+print tea.name, subtotal(tea)
+print tea
+#> Tea 50
+#> Item(name: Tea, price: 25, count: 2)

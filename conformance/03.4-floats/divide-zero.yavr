@@ -1,0 +1,3 @@
+# A float cannot be divided by zero
+zero = 0f
+print 1f / zero #! R001 7

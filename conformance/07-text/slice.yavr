@@ -1,0 +1,3 @@
+# A text slice counts code points
+print "a😀b".slice(1, 2), "tea".slice(-3, 99), "[" + "tea".slice(2, 1) + "]"
+#> 😀 tea []

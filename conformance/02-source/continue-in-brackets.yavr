@@ -1,0 +1,9 @@
+# Brackets may span lines
+xs = [
+    1,
+    2
+]
+print len(xs), max(
+    3,
+    4)
+#> 2 4

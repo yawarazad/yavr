@@ -1,0 +1,3 @@
+# max of nothing stops the program
+let xs: List<Int> = []
+print max(xs) #! R003 7

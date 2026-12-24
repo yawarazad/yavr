@@ -1,0 +1,9 @@
+# An enum can carry itself
+enum Expr { Number(Int), Add(Expr, Expr) }
+fn value(e: Expr) -> Int:
+    match e {
+        Expr.Number(n) => { return n },
+        Expr.Add(a, b) => { return value(a) + value(b) }
+    }
+print value(Expr.Add(Expr.Number(2), Expr.Add(Expr.Number(3), Expr.Number(4))))
+#> 9

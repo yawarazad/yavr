@@ -1,0 +1,10 @@
+# range counts from zero and may be empty
+for i in range(3):
+    print i
+for i in range(0):
+    print "never"
+for i in range(-2):
+    print "never"
+#> 0
+#> 1
+#> 2

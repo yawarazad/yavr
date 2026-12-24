@@ -1,0 +1,6 @@
+# A match covers every case
+enum Light { Red, Green }
+light = Light.Red
+match light { #! E104 1
+    Light.Red => { print 1 }
+}

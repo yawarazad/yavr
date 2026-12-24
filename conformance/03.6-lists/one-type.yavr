@@ -1,0 +1,2 @@
+# A list has one element type
+print [1, "a"] #! E102 11

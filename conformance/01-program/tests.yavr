@@ -1,0 +1,9 @@
+# Named tests report in source order
+#@ test
+fn tip(bill, percent) = (bill * percent + 50) / 100
+test "half a cent rounds up":
+    assert tip(105, 10) == 11
+test "nothing":
+    assert tip(0, 10) == 0
+#> PASS half a cent rounds up
+#> PASS nothing

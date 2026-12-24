@@ -1,0 +1,3 @@
+# A field keeps its type
+record P { x: Int }
+print P(x: false) #! E102 12

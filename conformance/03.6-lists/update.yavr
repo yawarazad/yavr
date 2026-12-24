@@ -1,0 +1,7 @@
+# An update leaves earlier copies alone
+xs = [1, 2]
+old = xs
+xs = xs.append(3)
+xs = xs.set(0, 9)
+print old, xs, old + xs
+#> [1, 2] [9, 2, 3] [1, 2, 9, 2, 3]

@@ -1,0 +1,7 @@
+# A matched value cannot be assigned
+match Some(1) {
+    Some(n) => {
+        n = 2 #! E103 9
+    },
+    None => { print 0 }
+}

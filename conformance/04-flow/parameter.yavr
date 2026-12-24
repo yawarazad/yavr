@@ -1,0 +1,4 @@
+# A parameter cannot be assigned
+fn f(n: Int) -> Int:
+    n = 2 #! E103 5
+    return n

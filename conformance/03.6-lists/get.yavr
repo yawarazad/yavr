@@ -1,0 +1,4 @@
+# get never stops the program
+xs = [5, 6]
+print xs.get(0), xs.get(2), xs.get(-1), xs.get(1, 0), xs.get(9, 0)
+#> Some(5) None None 6 0

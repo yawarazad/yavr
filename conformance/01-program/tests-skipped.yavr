@@ -1,0 +1,5 @@
+# Running a program skips its tests
+test "never":
+    assert false
+print "ran"
+#> ran

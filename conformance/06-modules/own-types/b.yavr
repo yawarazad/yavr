@@ -1,0 +1,2 @@
+pub record P { x: Int }
+pub fn make_b() -> P = P(x: 1)

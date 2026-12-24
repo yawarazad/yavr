@@ -1,0 +1,9 @@
+# A question mark passes the error on
+fn number(text: Text) -> Result<Int, Text>:
+    match parse_int(text) {
+        Some(n) => { return Ok(n) },
+        None => { return Err(text) }
+    }
+fn double(text: Text) -> Result<Int, Text> = Ok(number(text)? * 2)
+print double("21"), double("bad")
+#> Ok(42) Err(bad)

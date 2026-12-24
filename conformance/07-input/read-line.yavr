@@ -1,0 +1,4 @@
+# read_line gives None at the end
+print read_line(), read_line()
+#< only
+#> Some(only) None

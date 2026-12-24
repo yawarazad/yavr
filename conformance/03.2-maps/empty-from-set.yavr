@@ -1,0 +1,3 @@
+# A first update gives an empty map its type
+print {}.set("tea", 1)
+#> {tea: 1}

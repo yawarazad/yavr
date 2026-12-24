@@ -1,0 +1,10 @@
+# A record contains itself through a list
+record Folder { name: Text, folders: List<Folder> }
+fn count(f: Folder) -> Int:
+    n = 1
+    for inner in f.folders:
+        n += count(inner)
+    return n
+leaf = Folder(name: "b", folders: [])
+print count(Folder(name: "a", folders: [leaf, leaf]))
+#> 3

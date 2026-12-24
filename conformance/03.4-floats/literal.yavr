@@ -1,0 +1,2 @@
+# A literal must be finite
+print 1e309f #! E102 7

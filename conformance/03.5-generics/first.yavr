@@ -1,0 +1,8 @@
+# One generic function serves many types
+record Book { title: Text }
+fn first<T>(items: List<T>) -> Option<T> = items.get(0)
+print first([42, 7]), first(["tea"]), first([Book(title: "Dune")])
+let empty: Option<Int> = first([])
+print empty
+#> Some(42) Some(tea) Some(Book(title: Dune))
+#> None

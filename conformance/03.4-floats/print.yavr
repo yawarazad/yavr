@@ -1,0 +1,5 @@
+# Printing gives the shortest text that reads back
+print 0.1f + 0.2f, 0.1f + 0.2f == 0.3f, 1.5f, 2f, 1e2f
+print 1e21f, 1e20f, 1e-6f, 1e-7f, 5e-324f, 1.7976931348623157e308f
+#> 0.30000000000000004 false 1.5 2 100
+#> 1e+21 100000000000000000000 0.000001 1e-7 5e-324 1.7976931348623157e+308

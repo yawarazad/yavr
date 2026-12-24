@@ -1,0 +1,9 @@
+# A loop visits the original keys
+m = {"a": 1, "b": 2}
+for key in m:
+    m = m.remove("b").set(key + "x", 0)
+    print key
+print m
+#> a
+#> b
+#> {a: 1, ax: 0, bx: 0}

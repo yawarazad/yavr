@@ -1,0 +1,5 @@
+# parse_time accepts the documented forms
+print parse_time("1970-01-01"), parse_time("1970-01-01T00:00:30Z"), parse_time("1970-01-01 05:30+05:30"), parse_time("1969-12-31 23:59:59")
+print parse_time("2026-02-29"), parse_time("2026-13-01"), parse_time("24-12-2026"), parse_time("2026-12-24 25:00"), parse_time("")
+#> Some(0) Some(30) Some(0) Some(-1)
+#> None None None None None

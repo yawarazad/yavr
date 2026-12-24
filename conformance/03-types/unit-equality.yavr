@@ -1,0 +1,4 @@
+# Unit cannot be compared
+fn quiet() -> Unit:
+    return
+print quiet() == quiet() #! E102 7

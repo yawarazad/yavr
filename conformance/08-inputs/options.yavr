@@ -1,0 +1,10 @@
+# Options may come before or after positional values
+input name
+input times = 1
+input very_loud = false
+print name, times + 1, very_loud
+#$ --times
+#$ 3
+#$ Ada
+#$ --very-loud
+#> Ada 4 true

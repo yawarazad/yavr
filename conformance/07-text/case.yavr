@@ -1,0 +1,3 @@
+# Case and whitespace rules are ASCII
+print upper("café"), lower("ÀB"), "[" + trim(" \t a b \n") + "]", words("  a  b\tc ")
+#> CAFé Àb [a b] [a, b, c]

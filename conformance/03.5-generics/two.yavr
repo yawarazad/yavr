@@ -1,0 +1,4 @@
+# Type parameters are independent
+fn choose<A, B>(left: A, right: B) -> B = right
+print choose(1, "tea"), choose("tea", 1.5)
+#> tea 1.5

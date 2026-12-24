@@ -1,0 +1,3 @@
+# Empty input has no lines
+print len(lines())
+#> 0

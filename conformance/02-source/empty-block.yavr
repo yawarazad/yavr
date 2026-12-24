@@ -1,0 +1,4 @@
+# A colon needs a block
+#! E001 @4:1
+if true:
+print 1

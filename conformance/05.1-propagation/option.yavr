@@ -1,0 +1,3 @@
+# A question mark needs a Result
+fn f(xs: List<Int>) -> Result<Int, Text> = Ok(xs.get(0)?) #! E102 56
+print f([1])

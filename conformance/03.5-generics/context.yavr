@@ -1,0 +1,3 @@
+# An empty list needs context
+fn first<T>(items: List<T>) -> Option<T> = items.get(0)
+print first([]) #! E102 7

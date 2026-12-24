@@ -1,0 +1,6 @@
+# A loop evaluates its list once
+xs = [1, 2]
+for x in xs:
+    xs = xs.append(x * 10)
+print xs
+#> [1, 2, 10, 20]

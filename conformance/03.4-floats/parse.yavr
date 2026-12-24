@@ -1,0 +1,3 @@
+# parse_float has no suffix and no spaces
+print parse_float("1.5e3"), parse_float("-007"), parse_float("+.5"), parse_float("1f"), parse_float(" 1"), parse_float("1e999"), parse_float("nan")
+#> Some(1500) Some(-7) None None None None None

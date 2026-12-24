@@ -1,0 +1,4 @@
+# Equality works for every type argument
+fn same<T>(a: T, b: T) -> Bool = a == b
+print same([1], [1]), same("a", "b")
+#> true false

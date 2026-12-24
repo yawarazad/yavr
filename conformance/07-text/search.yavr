@@ -1,0 +1,3 @@
+# Searches are case-sensitive
+print contains("Tea", "ea"), contains("Tea", "tea"), starts_with("Tea", "T"), ends_with("Tea", "ea"), contains("a", "")
+#> true false true true true

@@ -1,0 +1,3 @@
+# A discarded update is a mistake
+m = {"a": 1}
+m.set("b", 2) #! E102 3

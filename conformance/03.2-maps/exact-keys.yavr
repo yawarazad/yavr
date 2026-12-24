@@ -1,0 +1,4 @@
+# Keys compare exactly
+m = {"é": 1, "é": 2, "": 3, "E": 4, " E": 5}
+print len(m), m[""]
+#> 5 3

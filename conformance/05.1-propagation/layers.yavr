@@ -1,0 +1,5 @@
+# Each question mark opens one layer
+fn inner() -> Result<Result<Int, Text>, Text> = Ok(Ok(5))
+fn both() -> Result<Int, Text> = Ok(inner()?? + 1)
+print both()
+#> Ok(6)

@@ -1,0 +1,2 @@
+# A negative number has no square root
+print sqrt(-1f) #! R001 7

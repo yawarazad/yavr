@@ -1,0 +1,4 @@
+# An unused variable is only a warning
+totl = 5
+print 1
+#> 1

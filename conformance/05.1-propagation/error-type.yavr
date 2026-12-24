@@ -1,0 +1,4 @@
+# Error types match exactly
+fn a() -> Result<Int, Int> = Err(1)
+fn b() -> Result<Int, Text> = Ok(a()?) #! E102 37
+print b()

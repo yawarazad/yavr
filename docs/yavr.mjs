@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha25";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha25";
+import { timeOperation } from "./time.mjs?v=alpha26";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha26";
 import {
   textFunctions,
   textOperation,
@@ -14,18 +14,18 @@ import {
   valueFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha25";
-import { Json, jsonOperation } from "./json.mjs?v=alpha25";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha25";
+} from "./standard.mjs?v=alpha26";
+import { Json, jsonOperation } from "./json.mjs?v=alpha26";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha26";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha25";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha25";
-import { validate } from "./check.mjs?v=alpha25";
-import { method, shape } from "./hints.mjs?v=alpha25";
-import { isFunction } from "./types.mjs?v=alpha25";
+} from "./decimal.mjs?v=alpha26";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha26";
+import { validate } from "./check.mjs?v=alpha26";
+import { method, shape } from "./hints.mjs?v=alpha26";
+import { isFunction } from "./types.mjs?v=alpha26";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),
@@ -2162,6 +2162,12 @@ function prepareProgram(project) {
     ...describeProject(units),
     ...(command ? { inputs: command.schema } : {}),
   });
+  function startable() {
+    if (!functions.has("main"))
+      fail(
+        "No program to run. Call your function on a new line, or choose test mode.",
+      );
+  }
   function executeMode(mode, observer) {
     if (observer) accelerate = undefined;
     if (mode === "inspect") return formatProject(inspect());
@@ -2228,10 +2234,7 @@ function prepareProgram(project) {
       }
       return mode === "test-json" ? { output, tests: results } : output;
     } else {
-      if (!functions.has("main"))
-        fail(
-          "No program to run. Call your function on a new line, or choose test mode.",
-        );
+      startable();
       interpreted(functions.get("main"));
       if (command) {
         const parsed = readInputs(command, argv, fail);
@@ -2255,6 +2258,7 @@ function prepareProgram(project) {
     invoke,
     apply,
     executeMode,
+    startable,
     entry,
     inspect,
     command,

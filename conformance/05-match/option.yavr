@@ -1,0 +1,8 @@
+# A match covers both cases
+fn first(items: List<Text>) -> Text:
+    match items.get(0) {
+        Some(item) => { return item },
+        None => { return "empty" }
+    }
+print first(["lake"]), first([])
+#> lake empty

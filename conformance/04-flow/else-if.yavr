@@ -1,0 +1,10 @@
+# The first true branch runs
+fn size(n: Int) -> Text:
+    if n < 10:
+        return "small"
+    else if n < 100:
+        return "medium"
+    else:
+        return "large"
+print size(5), size(50), size(500)
+#> small medium large

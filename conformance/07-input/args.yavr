@@ -1,0 +1,5 @@
+# A missing argument is empty text or the fallback
+print args(), arg(0), arg(5, "none"), "[" + arg(5) + "]"
+#$ one
+#$ two words
+#> [one, two words] one none []

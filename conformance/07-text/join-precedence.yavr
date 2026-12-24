@@ -1,0 +1,3 @@
+# Text joins with plus and compares by code point
+print "a" + "b" == "ab", "a" < "b", "B" < "a"
+#> true true true

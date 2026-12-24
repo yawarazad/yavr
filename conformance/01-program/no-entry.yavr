@@ -1,0 +1,3 @@
+# A module of declarations has nothing to run
+#! E001 @4:1
+fn f(n: Int) = n

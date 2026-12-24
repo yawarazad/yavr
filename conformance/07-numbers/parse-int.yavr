@@ -1,0 +1,5 @@
+# parse_int accepts a sign and digits
+print parse_int("42"), parse_int("-007"), parse_int("+5"), parse_int("9223372036854775807")
+print parse_int(""), parse_int(" 1"), parse_int("1.0"), parse_int("9223372036854775808"), parse_int("-"), parse_int("٣")
+#> Some(42) Some(-7) Some(5) Some(9223372036854775807)
+#> None None None None None None

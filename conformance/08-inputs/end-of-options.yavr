@@ -1,0 +1,7 @@
+# Two dashes end the options
+input name
+print name
+#$ --
+#$ --
+#$ --times
+#> --times

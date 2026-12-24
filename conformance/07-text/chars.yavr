@@ -1,0 +1,3 @@
+# chars gives one code point in each item
+print chars("a😀é"), chars("")
+#> [a, 😀, é] []

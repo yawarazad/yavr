@@ -10,7 +10,7 @@ param([switch]$Uninstall, [switch]$NoPath, [switch]$Update)
   $ErrorActionPreference = 'Stop'
   # The progress display makes downloads many times slower in older versions.
   $ProgressPreference = 'SilentlyContinue'
-  $version = '0.1.0-alpha.25'
+  $version = '0.1.0-alpha.26'
   $site = if ($env:YAVR_SITE) { $env:YAVR_SITE } else { 'https://yavr.in' }
   $place = if ($env:YAVR_HOME) { $env:YAVR_HOME } else { Join-Path $env:USERPROFILE '.yavr' }
   if (-not [IO.Path]::IsPathRooted($place) -or $place.Contains(';')) { throw 'YAVR_HOME must be a full path without a semicolon.' }

@@ -5514,6 +5514,12 @@ function prepareProgram(project) {
     ...describeProject(units),
     ...(command ? { inputs: command.schema } : {}),
   });
+  function startable() {
+    if (!functions.has("main"))
+      fail(
+        "No program to run. Call your function on a new line, or choose test mode.",
+      );
+  }
   function executeMode(mode, observer) {
     if (observer) accelerate = undefined;
     if (mode === "inspect") return formatProject(inspect());
@@ -5580,10 +5586,7 @@ function prepareProgram(project) {
       }
       return mode === "test-json" ? { output, tests: results } : output;
     } else {
-      if (!functions.has("main"))
-        fail(
-          "No program to run. Call your function on a new line, or choose test mode.",
-        );
+      startable();
       interpreted(functions.get("main"));
       if (command) {
         const parsed = readInputs(command, argv, fail);
@@ -5607,6 +5610,7 @@ function prepareProgram(project) {
     invoke,
     apply,
     executeMode,
+    startable,
     entry,
     inspect,
     command,

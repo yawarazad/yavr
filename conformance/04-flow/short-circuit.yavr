@@ -1,0 +1,11 @@
+# The other side runs only when needed
+fn say(b: Bool) -> Bool uses {ConsoleWrite}:
+    print "ran"
+    return b
+print false and say(true)
+print true or say(true)
+print true and say(false)
+#> false
+#> true
+#> ran
+#> false

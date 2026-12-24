@@ -1,0 +1,4 @@
+# The smallest integer has no remainder by minus one
+m = -9223372036854775808
+print m % -1
+#> 0

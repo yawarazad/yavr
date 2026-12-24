@@ -1,0 +1,4 @@
+# An imported module has no statements
+#! E107 @2:1 helper.yavr
+from helper import one
+print one()

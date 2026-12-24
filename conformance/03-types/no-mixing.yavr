@@ -1,0 +1,2 @@
+# Numbers of different types do not mix
+print 1 + 1.0 #! E102 11

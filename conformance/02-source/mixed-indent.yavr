@@ -1,0 +1,4 @@
+# One indentation cannot mix tabs and spaces
+#! E001 @4:3
+if true:
+ 	print 1

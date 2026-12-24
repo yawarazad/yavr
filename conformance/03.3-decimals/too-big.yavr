@@ -1,0 +1,2 @@
+# A decimal literal must fit
+print 9223372036854.775808 #! E102 7

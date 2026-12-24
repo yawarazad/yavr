@@ -1,0 +1,6 @@
+# Names are case-sensitive ASCII identifiers
+total = 1
+Total2 = 2
+_x9 = 3
+print total, Total2, _x9
+#> 1 2 3

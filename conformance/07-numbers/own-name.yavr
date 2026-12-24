@@ -1,0 +1,4 @@
+# Your own function comes before a built-in one
+fn max(a, b) = a + b
+print max(1, 2)
+#> 3

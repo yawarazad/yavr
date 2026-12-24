@@ -1,0 +1,4 @@
+# Equality compares the case and its values
+enum Shape { Rect(Int, Int), Point }
+print Shape.Rect(1, 2) == Shape.Rect(1, 2), Shape.Rect(1, 2) == Shape.Rect(2, 1), Shape.Point == Shape.Rect(0, 0)
+#> true false false

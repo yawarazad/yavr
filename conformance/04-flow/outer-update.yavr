@@ -1,0 +1,6 @@
+# A block can update an outer variable
+total = 0
+if true:
+    total = 5
+print total
+#> 5

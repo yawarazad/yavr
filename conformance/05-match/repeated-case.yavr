@@ -1,0 +1,9 @@
+# A case appears once
+enum Light { Red, Green }
+light = Light.Red
+#! E104 @7:5
+match light {
+    Light.Red => { print 1 },
+    Light.Red => { print 2 },
+    Light.Green => { print 3 }
+}

@@ -1,0 +1,9 @@
+# The fallback is always evaluated
+fn other() -> Int uses {ConsoleWrite}:
+    print "asked"
+    return 0
+m = {"a": 1}
+print m.get("a", other()), m.get("b", other())
+#> asked
+#> asked
+#> 1 0

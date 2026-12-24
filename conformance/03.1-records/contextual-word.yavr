@@ -1,0 +1,4 @@
+# A variable may be called record
+record = 3
+print record
+#> 3

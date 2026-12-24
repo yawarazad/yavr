@@ -1,0 +1,5 @@
+# Operators bind in the documented order
+print 1 + 2 * 3 - 4 / 2, (1 + 2) * 3, -2 * 3, 10 - 3 - 2, 20 / 2 / 5
+print true or false and false, not true or true, not (true or true), 1 + 1 == 2 and 3 > 2
+#> 5 9 -6 5 2
+#> true true false true

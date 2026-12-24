@@ -1,0 +1,9 @@
+# lines removes line endings and one final empty part
+for line in lines():
+    print "[" + line + "]"
+#< a
+#< 
+#< b
+#> [a]
+#> []
+#> [b]

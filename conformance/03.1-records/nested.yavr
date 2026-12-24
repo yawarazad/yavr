@@ -1,0 +1,6 @@
+# Reads chain through records and lists
+record Line { name: Text, prices: List<Int> }
+record Order { line: Line, by: Map<Text, Int> }
+o = Order(line: Line(name: "Tea", prices: [4, 5]), by: {"Ada": 7})
+print o.line.name, o.line.prices[1], o.by["Ada"], -o.line.prices[0]
+#> Tea 5 7 -4

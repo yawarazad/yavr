@@ -1,0 +1,6 @@
+# Braced blocks mean the same as indented ones
+fn sign(n: Int) -> Int {
+    if n < 0 { return -1 } else { return 1 }
+}
+print sign(-4), sign(4)
+#> -1 1

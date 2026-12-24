@@ -1,0 +1,5 @@
+# A function with an explicit result declares that it prints
+fn loud(n: Int) -> Int:
+    print n #! E105 5
+    return n
+print loud(1)

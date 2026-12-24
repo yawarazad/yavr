@@ -1,0 +1,2 @@
+# The smallest integer has no opposite
+print abs(-9223372036854775807 - 1) #! R001 7

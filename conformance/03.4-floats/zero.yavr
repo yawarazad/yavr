@@ -1,0 +1,4 @@
+# There is one zero
+zero = 0f
+print -zero, 0f * -1f, format_float(-0.001f, 2), -zero == zero
+#> 0 0 0.00 true

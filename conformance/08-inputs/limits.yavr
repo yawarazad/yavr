@@ -1,0 +1,6 @@
+# A whole number may use all 64 bits
+input n = 0
+print n
+#$ --n
+#$ -9223372036854775808
+#> -9223372036854775808

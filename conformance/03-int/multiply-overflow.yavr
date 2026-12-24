@@ -1,0 +1,3 @@
+# Multiplication is checked
+x = 4611686018427387904
+print x * 2 #! R001 7

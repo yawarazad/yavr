@@ -1,0 +1,9 @@
+# Top-level statements run in source order
+print 1
+x = 2
+print x
+x = 3
+print x
+#> 1
+#> 2
+#> 3

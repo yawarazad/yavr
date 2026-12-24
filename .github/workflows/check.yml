@@ -43,6 +43,16 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/system_check.py ${{ matrix.only }} --archive "docs/downloads/yavr-$version-${{ matrix.file }}"
+      # The same small programs must give the same answers on every system.
+      - name: Compare with the specification
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
+          python -c "import shutil, sys; shutil.unpack_archive(sys.argv[1], 'conformance-tool')" "docs/downloads/yavr-$version-${{ matrix.file }}"
+          tool=$(ls -d conformance-tool/*/yavr conformance-tool/*/yavr.exe 2>/dev/null | head -1)
+          node conformance/run.mjs --command "$tool" ${{ matrix.only && '--no-targets' || '' }}
+          ${{ matrix.only && 'true' || 'node conformance/run.mjs --native --command "$tool"' }}
       # Use the one-line commands of the website the way a visitor would.
       - name: Install with one command
         if: ${{ !cancelled() }}

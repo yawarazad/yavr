@@ -1,0 +1,3 @@
+# A call needs every argument
+fn add(a: Int, b: Int) = a + b
+print add(1) #! E102 7

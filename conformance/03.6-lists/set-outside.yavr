@@ -1,0 +1,4 @@
+# set stops outside the list
+xs = [1]
+xs = xs.set(1, 5) #! R003 9
+print xs

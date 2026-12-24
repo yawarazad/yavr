@@ -1,0 +1,6 @@
+# A copy with changes leaves the original alone
+record Size { wide: Int, high: Int }
+old = Size(wide: 1, high: 2)
+new = Size(old, wide: 3)
+print old, new
+#> Size(wide: 1, high: 2) Size(wide: 3, high: 2)

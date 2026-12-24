@@ -1,0 +1,4 @@
+# Test mode needs a test
+#@ test
+#! E001 @5:1
+print 1

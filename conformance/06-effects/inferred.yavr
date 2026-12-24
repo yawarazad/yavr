@@ -1,0 +1,7 @@
+# An inferred result infers the effect too
+fn loud(n):
+    print "n is", n
+    return n + 1
+print loud(1)
+#> n is 1
+#> 2

@@ -1,0 +1,5 @@
+# A fault names the line where it happened
+fn bad(n: Int) -> Int = 10 / n #! R001 25
+print bad(5)
+print bad(0)
+#> 2

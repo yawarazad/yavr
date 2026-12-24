@@ -1,0 +1,4 @@
+# Brackets read a present key
+m = {"a": {"b": 5}}
+print m["a"]["b"]
+#> 5

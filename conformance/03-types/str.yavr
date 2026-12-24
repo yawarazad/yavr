@@ -1,0 +1,3 @@
+# str spells numbers and booleans
+print str(12) + str(-3) + str(true) + str(1.50) + str(2f) + str("t")
+#> 12-3true1.52t

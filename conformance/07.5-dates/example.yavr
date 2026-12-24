@@ -1,0 +1,9 @@
+# Times count seconds in UTC
+match parse_time("2026-12-24 09:00") {
+    Some(at) => {
+        date = date_of(at + 7 * 86400)
+        print format_time(at), weekday(at), date.year, date.month, date.day
+    },
+    None => { print "no" }
+}
+#> 2026-12-24 09:00:00 4 2026 12 31

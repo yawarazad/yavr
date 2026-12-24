@@ -1,0 +1,2 @@
+# Conversion is checked
+print decimal(9223372036855) #! R001 7

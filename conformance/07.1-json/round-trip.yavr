@@ -1,0 +1,6 @@
+# Spelling, order and duplicates survive
+match parse_json(" { \"b\" : 1.0, \"a\":[ ], \"b\":1e2 } ") {
+    Ok(data) => { print data, json_kind(data) },
+    Err(problem) => { print problem }
+}
+#> {"b":1.0,"a":[],"b":1e2} object

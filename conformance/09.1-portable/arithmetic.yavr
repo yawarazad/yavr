@@ -1,0 +1,23 @@
+# Compiled functions agree with the interpreter
+#@ targets
+pub fn tip(bill, percent) = (bill * percent + 50) / 100
+pub fn odd(n) = n % 2 != 0
+pub fn gcd(a, b):
+    x = a
+    y = b
+    while y != 0:
+        rest = x % y
+        x = y
+        y = rest
+    return x
+test "rounding":
+    assert tip(105, 10) == 11
+    assert tip(-105, 10) == -10
+test "signs":
+    assert odd(-3) and not odd(-4)
+    assert gcd(48, 36) == 12
+test "limits":
+    assert tip(0, 9223372036854775807) == 0
+#> PASS rounding
+#> PASS signs
+#> PASS limits

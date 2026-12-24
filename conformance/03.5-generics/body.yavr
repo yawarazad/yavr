@@ -1,0 +1,3 @@
+# The body must work for every type
+fn double<T>(x: T) -> T = x + x #! E102 27
+print 1

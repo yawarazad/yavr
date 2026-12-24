@@ -1,0 +1,4 @@
+# An ordinary function has one signature
+fn same(x) = x
+print same(1)
+print same("a") #! E102 12

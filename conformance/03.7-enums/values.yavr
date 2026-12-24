@@ -1,0 +1,11 @@
+# A case can carry values
+enum Shape { Rect(Int, Int), Point }
+fn area(shape: Shape) -> Int:
+    match shape {
+        Shape.Rect(width, height) => { return width * height },
+        _ => { return 0 }
+    }
+for shape in [Shape.Rect(2, 3), Shape.Point]:
+    print shape, area(shape)
+#> Shape.Rect(2, 3) 6
+#> Shape.Point 0

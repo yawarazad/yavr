@@ -1,0 +1,11 @@
+# Each key runs before its value
+fn t(s: Text) -> Text uses {ConsoleWrite}:
+    print s
+    return s
+m = {t("k1"): t("v1"), t("k2"): t("v2")}
+print len(m)
+#> k1
+#> v1
+#> k2
+#> v2
+#> 2

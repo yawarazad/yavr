@@ -1,0 +1,4 @@
+# A dedent must return to an outer block
+if true:
+        print 1
+    print 2 #! E001 5

@@ -1,0 +1,6 @@
+# Functions can be passed and returned
+fn adder(by: Int) -> fn(Int) -> Int = fn(n) = n + by
+fn twice(f: fn(Int) -> Int, n: Int) -> Int = f(f(n))
+fn inc(n: Int) -> Int = n + 1
+print twice(adder(5), 1), twice(inc, 1)
+#> 11 3

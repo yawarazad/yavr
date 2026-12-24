@@ -1,0 +1,16 @@
+# Loops and conditions agree on every target
+#@ targets
+pub fn count(n: Int) -> Int:
+    total = 0
+    for i in range(n):
+        if i % 3 == 0:
+            continue
+        if i > 10:
+            break
+        total += i
+    return total
+test "counting":
+    assert count(5) == 7
+    assert count(-1) == 0
+    assert count(100) == 37
+#> PASS counting
