@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,13 +24,15 @@ failures = 0
 
 
 class Files(SimpleHTTPRequestHandler):
-    damaged = False
+    damaged = gone = False
 
     def log_message(self, *words):
         pass
 
     def do_GET(self):
-        if self.damaged and self.path.endswith((".xz", ".zip")):
+        if self.gone:
+            self.send_error(503)
+        elif self.damaged and self.path.endswith((".xz", ".zip")):
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b"not the real file")
@@ -58,10 +61,15 @@ def main():
     env = {**os.environ, "HOME": str(root), "YAVR_SITE": site, "SHELL": "/bin/bash"}
     if not WINDOWS:
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-    for name in ("YAVR_HOME", "ZDOTDIR", "XDG_CONFIG_HOME"):
+    for name in ("YAVR_HOME", "ZDOTDIR"):
         env.pop(name, None)
     if WINDOWS:
         env["YAVR_HOME"] = str(place)
+    # Kept programs and the signing key, in folders of this check.
+    cache, config = root / "cache", root / "config"
+    env.update({"LOCALAPPDATA": str(cache), "APPDATA": str(config)} if WINDOWS else
+               {"XDG_CACHE_HOME": str(cache), "XDG_CONFIG_HOME": str(config)})
+    fish = config / "fish/conf.d/yavr.fish"
 
     def run(option="", **more):
         if WINDOWS:
@@ -71,6 +79,11 @@ def main():
         else:
             words = [shell, "-c", f"curl -fsSL {site}/install.sh | {shell} -s -- {option}"]
         done = subprocess.run(words, env={**env, **more}, capture_output=True, text=True, timeout=300, cwd=root)
+        return done.returncode, done.stdout + done.stderr
+
+    def yavr(*words):
+        """The commands that a person has after installing."""
+        done = subprocess.run([program, *words], env=env, capture_output=True, text=True, timeout=300, cwd=root)
         return done.returncode, done.stdout + done.stderr
 
     def path():
@@ -107,6 +120,14 @@ def main():
         code, out = run()
         check("updates", code == 0 and program.exists() and not (place / "old").exists(), out)
         check("changes the settings only once", path() == after, path())
+        code, out = yavr("update")
+        check("yavr update knows the newest version", code == 0 and "newest version" in out, out)
+        (place / ".installed-by-yavr").write_text("0.1.0-alpha.1\n")
+        (place / "old").write_text("from the version before")
+        code, out = yavr("update")
+        check("yavr update replaces an older one", code == 0 and "0.1.0-alpha.1 to " + version in out
+              and not (place / "old").exists() and yavr("--version") == (0, version + "\n"), out)
+        check("and leaves the settings alone", path() == after, path())
         Files.damaged = True
         code, out = run()
         Files.damaged = False
@@ -118,18 +139,42 @@ def main():
         for option in ("", "-Uninstall" if WINDOWS else "--uninstall"):
             code, out = run(option, YAVR_HOME=str(mine))
             check("leaves other folders alone", code != 0 and (mine / "letter.txt").read_text() == "keep me", out)
-        code, out = run("-Uninstall" if WINDOWS else "--uninstall")
-        check("uninstalls", code == 0 and not place.exists(), out)
+        kept = cache / "yavr"
+        kept.mkdir(parents=True)
+        (kept / ("0" * 32 + ".c")).write_text("/* kept */")
+        (kept / ("0" * 32 + (".exe" if WINDOWS else ""))).write_text("kept")
+        key = config / "yavr/android-key.txt"
+        key.parent.mkdir(parents=True)
+        key.write_text("secret")
+        mark = place / ".installed-by-yavr"
+        mark.rename(place / "hidden")
+        code, out = yavr("uninstall")
+        check("yavr uninstall leaves a copy that it did not install", code == 2 and program.exists(), out)
+        (place / "hidden").rename(mark)
+        Files.gone = True
+        code, out = yavr("uninstall")
+        Files.gone = False
+        check("yavr uninstall removes it without internet", code == 0 and not place.exists(), out)
+        check("with the programs it kept", not kept.exists(), out)
+        check("but not the signing key", key.read_text() == "secret" and "signing key" in out, out)
+        shutil.rmtree(config)
+        shutil.rmtree(cache, ignore_errors=True)
         check("restores the settings", path() == (([w for w in [";".join(x for x in before[0].split(";") if x)]][0], before[1] or path()[1])
                                                   if WINDOWS else "alias a=b\nlast line without an end\n"), path())
-        left = [f.name for f in root.iterdir() if "yavr" in f.name.lower()]
+        # Windows deletes the running program a moment after it has ended.
+        for _ in range(60):
+            left = [f.name for f in root.iterdir() if "yavr" in f.name.lower()]
+            if not left:
+                break
+            time.sleep(0.5)
         check("leaves nothing behind", not left, left)
         if not WINDOWS:
-            for name, file in (("zsh", ".zshrc"), ("fish", ".config/fish/conf.d/yavr.fish"), ("other", ".profile")):
+            for name, file in (("zsh", ".zshrc"), ("fish", fish), ("other", ".profile")):
                 run(SHELL="/bin/" + name)
                 check(f"knows {name}", (root / file).exists() and str(place / "bin") in (root / file).read_text())
                 run("--uninstall", SHELL="/bin/" + name)
-                check(f"cleans up after {name}", not (root / file).read_text(), (root / file).read_text())
+                left = (root / file).read_text() if (root / file).exists() else ""
+                check(f"cleans up after {name}", not left and not fish.exists(), left)
             (root / ".profile").unlink()
             # The same terminal finds yavr at once, through a folder it already searches.
             folder = root / ".local/bin"

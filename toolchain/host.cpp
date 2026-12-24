@@ -23,6 +23,10 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <signal.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #endif
 #include "quickjs.h"
 #include "bundle.h"
@@ -242,6 +246,19 @@ static void compile(const string &code, const fs::path &output, bool library) {
     fs::copy_file(target,output);
 }
 
+#ifndef _WIN32
+[[noreturn]] static void become(const fs::path &program,const std::vector<string> &args) {
+    std::vector<char*> argv{const_cast<char*>(program.c_str())};
+    for (const auto &arg:args) argv.push_back(const_cast<char*>(arg.c_str()));
+    argv.push_back(nullptr);
+    // The other program starts with the usual signals.
+    sigset_t none;
+    sigemptyset(&none);
+    sigprocmask(SIG_SETMASK,&none,nullptr);
+    execv(program.c_str(),argv.data());
+    throw runtime_error("Cannot start "+program.string());
+}
+#endif
 // Build a program once, keep it in the user's cache and become it. Windows
 // cannot replace a running program, so there it runs beside this one.
 static int runNative(const string &code,const std::vector<string> &args) {
@@ -310,16 +327,45 @@ static int runNative(const string &code,const std::vector<string> &args) {
     for (const auto &arg:args) words.push_back(fs::u8path(arg).wstring());
     return int(launch(program,words));
 #else
-    std::vector<char*> argv{const_cast<char*>(program.c_str())};
-    for (const auto &arg:args) argv.push_back(const_cast<char*>(arg.c_str()));
-    argv.push_back(nullptr);
-    execv(program.c_str(),argv.data());
-    throw runtime_error("Cannot start "+program.string());
+    become(program,args);
+#endif
+}
+// The file of this program, without links.
+static fs::path ownFile() {
+#ifdef _WIN32
+    std::wstring name(32768,L'\0');
+    name.resize(GetModuleFileNameW(nullptr,name.data(),DWORD(name.size())));
+    return name;
+#else
+    std::error_code ec;
+#ifdef __APPLE__
+    char name[4096];
+    uint32_t size=sizeof(name);
+    if (_NSGetExecutablePath(name,&size)) return {};
+    return fs::canonical(name,ec);
+#else
+    return fs::read_symlink("/proc/self/exe",ec);
+#endif
+#endif
+}
+// Hand over to the installer. It learns which folder to change from YAVR_HOME.
+static int runInstaller(const string &shell,const std::vector<string> &args,const string &home) {
+    const auto program=findProgram(fs::u8path(shell));
+    if (program.empty()) throw runtime_error("Cannot find "+shell);
+    std::cout.flush();std::cerr.flush();
+#ifdef _WIN32
+    SetEnvironmentVariableW(L"YAVR_HOME",fs::u8path(home).wstring().c_str());
+    std::vector<std::wstring> words;
+    for (const auto &arg:args) words.push_back(fs::u8path(arg).wstring());
+    return int(launch(program,words));
+#else
+    setenv("YAVR_HOME",home.c_str(),1);
+    become(program,args);
 #endif
 }
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
               ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact,
-              WriteBytes, ReadBytes, Secret, Pending, Terminal };
+              WriteBytes, ReadBytes, Secret, Pending, Terminal, Program, Installer };
 #include "http.h"
 static bool validText(const string &s);
 [[maybe_unused]] static int files_text(const unsigned char *s,size_t size) {
@@ -560,7 +606,8 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
             compile(arg(0),fs::u8path(arg(1)),JS_ToBool(ctx,args[2]));
             return JS_UNDEFINED;
         }
-        if (action==RunNative) {
+        if (action==Program) return js(ctx,ownFile().u8string());
+        if (action==RunNative || action==Installer) {
             std::vector<string> list;
             JSValue length=JS_GetPropertyStr(ctx,args[1],"length");
             int32_t count=0;
@@ -570,7 +617,7 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
                 list.push_back(utf8(ctx,item));
                 JS_FreeValue(ctx,item);
             }
-            return JS_NewInt32(ctx,runNative(arg(0),list));
+            return JS_NewInt32(ctx,action==Installer?runInstaller(arg(0),list,arg(2)):runNative(arg(0),list));
         }
         if (action==Write || action==Warn) {
             auto &out=action==Write?std::cout:std::cerr;
@@ -879,6 +926,8 @@ static int start(int argc,char **argv) {
     fn("write",1,Write);
     fn("warn",1,Warn);
     fn("terminal",1,Terminal);
+    fn("program",0,Program);
+    fn("installer",3,Installer);
     auto fileFn=[&](const char *name,int n,FileAction action){
         JS_SetPropertyStr(ctx,api,name,JS_NewCFunctionMagic(ctx,files,name,n,JS_CFUNC_generic_magic,action));
     };
@@ -913,6 +962,11 @@ static int start(int argc,char **argv) {
     JS_SetPropertyStr(ctx,api,"folders",dirs);
     JS_SetPropertyStr(ctx,api,"windows",JS_NewBool(ctx,windows));
     JS_SetPropertyStr(ctx,api,"cc",js(ctx,compiler()));
+#ifdef _WIN32
+    JS_SetPropertyStr(ctx,api,"installSite",js(ctx,setting(L"YAVR_SITE").u8string()));
+#else
+    JS_SetPropertyStr(ctx,api,"installSite",js(ctx,getenv("YAVR_SITE")?getenv("YAVR_SITE"):""));
+#endif
     JS_SetPropertyStr(ctx,api,"platform",js(ctx,platform_name));
     JS_SetPropertyStr(ctx,global,"__host",api);
     JS_SetPropertyStr(ctx,global,"__args",args);

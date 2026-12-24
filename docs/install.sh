@@ -1,8 +1,7 @@
 #!/bin/sh
 # Install or update YAVR on Linux and macOS.
 #   curl -fsSL https://yavr.in/install.sh | sh
-# Remove it again with
-#   curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall
+# Later, yavr update gets the newest version and yavr uninstall removes it.
 # Everything goes into ~/.yavr and needs no administrator. YAVR_HOME chooses
 # another folder. --no-path leaves the settings of your shell alone.
 # A script cannot change the terminal that starts it. So yavr is also linked
@@ -14,12 +13,13 @@ main() {
   version=0.1.0-alpha.24
   site=${YAVR_SITE:-https://yawarazad.github.io/yavr}
   home=${YAVR_HOME:-$HOME/.yavr}
-  change_path=yes remove=no
+  change_path=yes remove=no update=no
   for word in "$@"; do
     case $word in
       --no-path) change_path=no ;;
       --uninstall) remove=yes ;;
-      *) fail "Unknown option $word. Use --no-path or --uninstall." ;;
+      --update) update=yes change_path=no ;;
+      *) fail "Unknown option $word. Use --no-path, --update or --uninstall." ;;
     esac
   done
   case $home in
@@ -120,11 +120,33 @@ uninstall() {
   done
   rm -rf "$home"
   step Files "$(short "$home")"
-  if [ -f "$file" ] && grep -Fqx "$line" "$file"; then
+  # Any shell may have been the usual one when YAVR was installed.
+  fish=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/yavr.fish
+  for file in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" "${ZDOTDIR:-$HOME}/.zshrc" "$fish"; do
+    line="export PATH=\"$home/bin:\$PATH\" # YAVR"
+    [ "$file" != "$fish" ] || line="set -gx PATH \"$home/bin\" \$PATH # YAVR"
+    [ -f "$file" ] && grep -Fqx "$line" "$file" || continue
     # Write into the same file, because it may be a link.
     rest=$(grep -Fvx "$line" "$file" || true; echo .)
     printf %s "${rest%.}" >"$file"
-    step Settings "$(short "$file")"
+    if [ "$file" = "$fish" ] && [ ! -s "$file" ]; then rm -f "$file"; fi
+    step PATH "$(short "$file")"
+  done
+  # Programs that yavr --native kept. Their names are 32 digits.
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/yavr
+  if [ -d "$cache" ]; then
+    find "$cache" -maxdepth 1 -type f | while IFS= read -r kept; do
+      printf '%s\n' "${kept##*/}" | grep -Eq '^[0-9a-f]{32}(\.new-[0-9]+)?(\.c)?$' || continue
+      rm -f "$kept"
+    done
+    rmdir "$cache" 2>/dev/null || true
+    [ -d "$cache" ] || step Cache "$(short "$cache")"
+  fi
+  key=${XDG_CONFIG_HOME:-$HOME/.config}/yavr/android-key.txt
+  if [ -e "$key" ]; then
+    echo
+    echo "Kept $(short "$key"), the signing key of your apps."
+    echo "Phones need it for updates. Delete it only if you share no apps."
   fi
   echo
   echo "YAVR is gone. Your programs and saved data are untouched."
@@ -158,6 +180,10 @@ install() {
   trap 'exit 1' HUP INT TERM
   before=
   [ ! -e "$home" ] || before=$(cat "$home/.installed-by-yavr")
+  if [ $update = yes ] && [ "$before" = "$version" ]; then
+    echo "YAVR $version is the newest version."
+    return
+  fi
   case $before in
     '') echo "${bold}Installing YAVR $version$off" ;;
     "$version") echo "${bold}Installing YAVR $version again$off" ;;
@@ -194,6 +220,7 @@ Build it from source instead: $site/platforms.html#source"
     fail "Cannot write $home"
   fi
 
+  if [ -f "$home/examples/install.sh" ]; then mv "$home/examples/install.sh" "$home/install.sh"; fi
   step Program "$(short "$home/bin/yavr") ($(size "$(wc -c <"$home/bin/yavr")"))"
   count=$(find "$home/examples" -name '*.yavr' | wc -l | tr -d ' ')
   step Examples "$(short "$home/examples") ($count programs)"
@@ -213,6 +240,12 @@ Build it from source instead: $site/platforms.html#source"
   fi
 
   echo
+  if [ $update = yes ]; then
+    echo "${bold}YAVR is up to date.$off"
+    echo
+    echo "${dim}What is new  https://yavr.in/releases.html$off"
+    return
+  fi
   other=$(command -v yavr 2>/dev/null || true)
   if [ "$other" = "$home/bin/yavr" ] || ours "$other"; then
     echo "${bold}YAVR is ready.$off"
@@ -235,8 +268,8 @@ Build it from source instead: $site/platforms.html#source"
   hint "yavr help" "See every command"
   echo
   echo "${dim}Guide   https://yavr.in/docs.html"
-  echo "Update  Run the same command again"
-  echo "Remove  curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall$off"
+  echo "Update  yavr update"
+  echo "Remove  yavr uninstall$off"
   # With no folder to link from, carry on in a new shell that finds yavr.
   if [ "${fresh:-no}" = yes ]; then
     rm -rf "$work"

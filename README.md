@@ -37,7 +37,7 @@ curl -fsSL https://yavr.in/install.sh | sh
 irm https://yavr.in/install.ps1 | iex
 ```
 
-No administrator, Node.js or Python is needed. Run the same command again to update. [Downloads, removal and what works on each system](https://yavr.in/platforms.html)
+No administrator, Node.js or Python is needed. `yavr update` gets the newest version and `yavr uninstall` removes everything again. [Downloads, removal and what works on each system](https://yavr.in/platforms.html)
 
 It is ready at once. Write your first program.
 

@@ -40,12 +40,20 @@ test("help lists every command and explains each one", () => {
   const commands = [...all.stdout.matchAll(/^ {2}([a-z]+) {2,}/gm)].map(
     ([, name]) => name,
   );
-  assert.equal(commands.length, 15);
+  assert.equal(commands.length, 17);
   for (const name of commands) {
     const one = run([name, "--help"]);
     assert.equal(one.status, 0, name);
     assert.match(one.stdout, new RegExp(`yavr ${name === "run" ? "" : name}`));
     if (name === "run") assert.equal(run(["help", name]).stdout, one.stdout);
+  }
+});
+test("only an installed copy updates or removes itself", () => {
+  for (const command of ["update", "uninstall"]) {
+    const { status, stderr } = run([command]);
+    assert.equal(status, 2);
+    assert.match(stderr, /source folder|was not installed with the install/);
+    assert.equal(run([command, "now"]).status, 2);
   }
 });
 test("a wrong command says what to write", () => {

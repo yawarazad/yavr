@@ -55,6 +55,47 @@ export function main(argv, host) {
   const json = !fast && argv.at(-1) === "--json";
   if (json) argv.pop();
   if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
+  // The installer marks its folder. It alone knows what belongs to it.
+  function changeInstallation(mode) {
+    const program = host.program?.();
+    if (!program)
+      return refuse(
+        `This yavr runs from its source folder. ${mode === "update" ? "Update it with git pull" : "Delete the folder to remove it"}`,
+      );
+    const home = program.slice(0, end(program) - 1).replace(/[\\/]bin$/, "");
+    if (host.readText(join(home, ".installed-by-yavr")) === undefined)
+      return refuse(
+        `This yavr was not installed with the install command. ${mode === "update" ? "Get a newer one from https://yavr.in/platforms.html#install" : `Delete ${program} to remove it`}`,
+      );
+    const site = host.installSite || "https://yavr.in";
+    const words = host.windows
+      ? mode === "update"
+        ? [
+            "-Command",
+            `& ([scriptblock]::Create((irm '${site}/install.ps1'))) -Update`,
+          ]
+        : ["-File", join(home, "install.ps1"), "-Uninstall"]
+      : mode === "update"
+        ? [
+            "-c",
+            'if command -v curl >/dev/null; then new=$(curl -fsSL "$1"); else new=$(wget -qO- "$1"); fi || { echo "error: Cannot reach $1" >&2; exit 1; }\nprintf "%s\\n" "$new" | sh -s -- --update',
+            "yavr",
+            site + "/install.sh",
+          ]
+        : [join(home, "install.sh"), "--uninstall"];
+    try {
+      const code = host.windows
+        ? host.installer(
+            "powershell.exe",
+            ["-NoProfile", "-ExecutionPolicy", "Bypass", ...words],
+            home,
+          )
+        : host.installer("sh", words, home);
+      return { code, text: "" };
+    } catch (e) {
+      return refuse(e.message);
+    }
+  }
   const explain = (command) => ({
     code: 2,
     text: help(version, isCommand(command) ? command : "", err),
@@ -99,6 +140,10 @@ export function main(argv, host) {
       unknownCommand(mode, (path) => host.readText(path) !== undefined) +
         "\nSee every command with yavr help",
     );
+  if (mode === "update" || mode === "uninstall") {
+    if (argv.length > 1 || separator >= 0) return explain(mode);
+    return changeInstallation(mode);
+  }
   const words = { add: [1, 2], remove: [1, 1], install: [0, 0] }[mode];
   if (words && separator < 0) {
     const given = argv.slice(1);

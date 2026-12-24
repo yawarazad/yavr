@@ -70,6 +70,8 @@ def package(target, version):
         "signal.yavr": ROOT / "examples/portable/signal.yavr",
         "repeat.yavr": ROOT / "examples/commands/repeat.yavr",
         "README.txt": ROOT / "toolchain" / readme,
+        # The installer keeps it, so that yavr uninstall works offline.
+        **({"install.ps1": ROOT / "docs/install.ps1"} if windows else {"install.sh": ROOT / "docs/install.sh"}),
     }
     if system in ("linux-aarch64", "windows-aarch64"):
         # The same text for another processor.

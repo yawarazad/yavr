@@ -6,6 +6,7 @@
 
 macOS and Linux: curl -fsSL https://yavr.in/install.sh | sh
 Windows PowerShell: irm https://yavr.in/install.ps1 | iex
+Update: yavr update. Remove: yavr uninstall.
 
 ## Write a program
 

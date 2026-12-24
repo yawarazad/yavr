@@ -168,11 +168,19 @@ yavr test hello/main.yavr</pre
           >
           <p>Not ready to install? <a href="playground.html">Try YAVR in your browser</a>.</p>
           <h2 id="update">Update or remove</h2>
-          <p>Run the same command again to update. To remove YAVR on macOS or Linux, run</p>
-          <pre>curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall</pre>
-          <p>On Windows, run</p>
-          <pre>&amp; ([scriptblock]::Create((irm https://yavr.in/install.ps1))) -Uninstall</pre>
-          <p>Your programs and the data they saved stay where they are.</p>
+          <pre>yavr update</pre>
+          <p>
+            It gets the newest version and leaves your settings alone. Your old version stays until the new one is checked.
+          </p>
+          <pre>yavr uninstall</pre>
+          <p>
+            It works offline and removes everything the installer made: the program, the examples, the link, the
+            <code>PATH</code> setting and the programs kept by <code>--native</code>. It lists each one. Your own programs
+            and their data stay, and so does the signing key of your phone apps.
+          </p>
+          <p>
+            <strong>Alpha 23 or older</strong> · Run the install command once more. After that both commands are there.
+          </p>
           <h2 id="download">Download it yourself</h2>
           <p>
             Every download is one folder with the command, examples and a README. It needs no Node.js or Python.

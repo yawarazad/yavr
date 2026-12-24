@@ -1,13 +1,12 @@
 # Install or update YAVR on Windows 10 and 11.
 #   irm https://yavr.in/install.ps1 | iex
-# Remove it again with
-#   & ([scriptblock]::Create((irm https://yavr.in/install.ps1))) -Uninstall
+# Later, yavr update gets the newest version and yavr uninstall removes it.
 # Everything goes into the folder .yavr of your account and needs no
 # administrator. YAVR_HOME chooses another folder. -NoPath leaves Path alone.
-param([switch]$Uninstall, [switch]$NoPath)
+param([switch]$Uninstall, [switch]$NoPath, [switch]$Update)
 
 & {
-  param([bool]$Uninstall, [bool]$NoPath)
+  param([bool]$Uninstall, [bool]$NoPath, [bool]$Update)
   $ErrorActionPreference = 'Stop'
   # The progress display makes downloads many times slower in older versions.
   $ProgressPreference = 'SilentlyContinue'
@@ -50,17 +49,51 @@ param([switch]$Uninstall, [switch]$NoPath)
     [Environment]::SetEnvironmentVariable('YAVR_INSTALLER', $null, 'User')
   }
 
+  # Windows does not delete a program while it runs, such as the yavr that
+  # started this script. It may be renamed, though. Delete it a little later.
+  function Clear-Program {
+    $running = Join-Path $bin 'yavr.exe'
+    if (-not (Test-Path -LiteralPath $running)) { return }
+    $aside = $place + '-old-' + [guid]::NewGuid().ToString('N') + '.exe'
+    Move-Item -LiteralPath $running -Destination $aside
+    $quoted = $aside.Replace("'", "''")
+    $later = "foreach (`$i in 1..60) { Remove-Item -LiteralPath '$quoted' -Force -ErrorAction SilentlyContinue; if (-not (Test-Path -LiteralPath '$quoted')) { break }; Start-Sleep -Milliseconds 500 }"
+    $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($later))
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -WorkingDirectory $env:SystemRoot -ArgumentList '-NoProfile', '-EncodedCommand', $code
+  }
+
   if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $place)) { throw "There is no YAVR in $place." }
     Write-Host 'Removing YAVR'
     Write-Host ''
+    Clear-Program
     Remove-Item -LiteralPath $place -Recurse -Force
     Write-Step 'Files' $place
     if (-not $NoPath) { Edit-Path $false; Write-Step 'Path' 'your account' }
+    # Programs that yavr --native kept. Their names are 32 digits.
+    $cache = Join-Path $env:LOCALAPPDATA 'yavr'
+    if (Test-Path -LiteralPath $cache) {
+      Get-ChildItem -LiteralPath $cache -File | Where-Object { $_.Name -match '^[0-9a-f]{32}(\.new-[0-9]+)?\.(exe|c)$' } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+      if (-not (Get-ChildItem -LiteralPath $cache -Force | Select-Object -First 1)) {
+        Remove-Item -LiteralPath $cache -Force
+        Write-Step 'Cache' $cache
+      }
+    }
+    $key = Join-Path $env:APPDATA 'yavr\android-key.txt'
+    if (Test-Path -LiteralPath $key) {
+      Write-Host ''
+      Write-Host "Kept $key, the signing key of your apps."
+      Write-Host 'Phones need it for updates. Delete it only if you share no apps.'
+    }
     Write-Host ''
     Write-Host 'YAVR is gone. Your programs and saved data are untouched.'
     return
   }
+
+  $before = if (Test-Path -LiteralPath $mark) { (Get-Content -LiteralPath $mark -Raw).Trim() }
+  if ($Update -and $before -eq $version) { Write-Host "YAVR $version is the newest version."; return }
+  if ($Update) { $NoPath = $true }
 
   # A 32-bit or emulated PowerShell names the real processor in the second one.
   $chips = "$env:PROCESSOR_ARCHITECTURE $env:PROCESSOR_ARCHITEW6432"
@@ -72,7 +105,6 @@ param([switch]$Uninstall, [switch]$NoPath)
   $work = Join-Path $parent ('.yavr-new-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $work | Out-Null
   try {
-    $before = if (Test-Path -LiteralPath $mark) { (Get-Content -LiteralPath $mark -Raw).Trim() }
     if (-not $before) { Write-Host "Installing YAVR $version" }
     elseif ($before -eq $version) { Write-Host "Installing YAVR $version again" }
     else { Write-Host "Updating YAVR $before to $version" }
@@ -99,7 +131,15 @@ param([switch]$Uninstall, [switch]$NoPath)
     $old = Join-Path $work 'old'
     if (Test-Path -LiteralPath $place) {
       try { Move-Item -LiteralPath $place -Destination $old }
-      catch { throw "Close every program that uses YAVR, such as your editor, then try again. $_" }
+      catch {
+        Clear-Program
+        try { Move-Item -LiteralPath $place -Destination $old }
+        catch {
+          # Something else is open in the folder. Leave a working program.
+          Copy-Item -LiteralPath (Join-Path $new 'bin\yavr.exe') -Destination (Join-Path $bin 'yavr.exe')
+          throw "Close every program that uses YAVR, such as your editor, then try again. $_"
+        }
+      }
     }
     try { Move-Item -LiteralPath $new -Destination $place }
     catch {
@@ -108,6 +148,8 @@ param([switch]$Uninstall, [switch]$NoPath)
     }
   } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 
+  $script = Join-Path $place 'examples\install.ps1'
+  if (Test-Path -LiteralPath $script) { Move-Item -LiteralPath $script -Destination (Join-Path $place 'install.ps1') }
   $program = Join-Path $bin 'yavr.exe'
   Write-Step 'Program' "$program ($(Get-Size $program))"
   $examples = Join-Path $place 'examples'
@@ -119,6 +161,12 @@ param([switch]$Uninstall, [switch]$NoPath)
     Write-Step 'Path' 'your account, and this window'
   }
   Write-Host ''
+  if ($Update) {
+    Write-Host 'YAVR is up to date.'
+    Write-Host ''
+    Write-Host 'What is new  https://yavr.in/releases.html' -ForegroundColor DarkGray
+    return
+  }
   if ($NoPath) { Write-Host "Add $bin to Path to find yavr from every folder." }
   else { Write-Host 'YAVR is ready.' }
   Write-Host ''
@@ -131,6 +179,6 @@ param([switch]$Uninstall, [switch]$NoPath)
   }
   Write-Host ''
   Write-Host 'Guide   https://yavr.in/docs.html' -ForegroundColor DarkGray
-  Write-Host 'Update  Run the same command again' -ForegroundColor DarkGray
-  Write-Host 'Remove  & ([scriptblock]::Create((irm https://yavr.in/install.ps1))) -Uninstall' -ForegroundColor DarkGray
-} $Uninstall.IsPresent $NoPath.IsPresent
+  Write-Host 'Update  yavr update' -ForegroundColor DarkGray
+  Write-Host 'Remove  yavr uninstall' -ForegroundColor DarkGray
+} $Uninstall.IsPresent $NoPath.IsPresent $Update.IsPresent

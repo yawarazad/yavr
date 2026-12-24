@@ -700,7 +700,7 @@ After an event the app calls `update`, then `view`, then `save`. Changes made by
 
 Messages also know common habits from other languages, such as `def`, `elif`, `x++` and `items[0]`, and say how YAVR writes them. A misspelled function, variable or field names the closest one that exists. [The hints](docs/hints.mjs) are only words: the codes and positions do not change.
 
-In a terminal the line of code follows each message, tests end with a count and the time, and builds show their size. Pipes, files and `--json` never get these extras. `NO_COLOR` turns the colors off and `CLICOLOR_FORCE=1` shows everything everywhere. `yavr help` lists the commands and `yavr COMMAND --help` explains one. [Terminal tests](console.test.mjs)
+In a terminal the line of code follows each message, tests end with a count and the time, and builds show their size. Pipes, files and `--json` never get these extras. `NO_COLOR` turns the colors off and `CLICOLOR_FORCE=1` shows everything everywhere. `yavr update` and `yavr uninstall` change only a copy that the install command made. `yavr help` lists the commands and `yavr COMMAND --help` explains one. [Terminal tests](console.test.mjs)
 
 A program with several mistakes gets one line for each, in source order and up to 20. Mistakes that only follow from another are left out: a statement is reported once, and a name whose value is wrong is not reported where it is used. Syntax errors come first, because types are checked only when every line can be read. With `--json`, the usual fields describe the first mistake the checker met and `errors` lists all of them when there are several.
 

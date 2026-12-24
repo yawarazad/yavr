@@ -76,6 +76,16 @@ wasm, lib, header  functions for the web, or for C programs on Linux`,
     about: "Show what this computer can build",
     more: "--verify builds and runs a small program in every way.",
   },
+  update: {
+    use: ["update"],
+    about: "Get the newest version of YAVR",
+    more: "It needs the internet. Your settings and programs stay as they are.",
+  },
+  uninstall: {
+    use: ["uninstall"],
+    about: "Remove YAVR from this computer",
+    more: "Your programs, their data and the signing key of your apps stay.",
+  },
   lsp: { use: ["lsp"], about: "Help an editor while you type" },
   dap: { use: ["dap"], about: "Let an editor debug a program" },
 };
@@ -83,7 +93,8 @@ const groups = [
   ["Write", ["new", "run", "check", "test", "format"]],
   ["Share", ["build"]],
   ["Packages", ["add", "install", "remove"]],
-  ["Look closer", ["inspect", "call", "compare", "doctor"]],
+  ["Look closer", ["inspect", "call", "compare"]],
+  ["This computer", ["doctor", "update", "uninstall"]],
   ["For editors", ["lsp", "dap"]],
 ];
 export const isCommand = (word) => Object.hasOwn(topics, word);
