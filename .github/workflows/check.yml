@@ -43,6 +43,13 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/system_check.py ${{ matrix.only }} --archive "docs/downloads/yavr-$version-${{ matrix.file }}"
+      # Use the one-line commands of the website the way a visitor would.
+      - name: Install with one command
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: python toolchain/install_check.py
       # A new Windows covers the desktop with its privacy settings.
       - name: Close the first-start page
         if: matrix.os == 'windows-11-arm'
@@ -50,7 +57,7 @@ jobs:
         run: Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
       # Use an app in its own window. The Linux window needs a desktop session.
       - name: Check an app window
-        if: runner.os != 'Linux'
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
         shell: bash
         env:
           PYTHONUTF8: "1"

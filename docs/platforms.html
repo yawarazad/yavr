@@ -6,7 +6,7 @@
     <title>Install YAVR on Windows, macOS and Linux</title>
     <meta
       name="description"
-      content="Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+      content="Install YAVR on Windows, macOS or Linux with one command. Update or remove it, or download it yourself with checksums."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/platforms.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/platforms.html" />
     <meta
       property="og:description"
-      content="Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C."
+      content="Install YAVR on Windows, macOS or Linux with one command. Update or remove it, or download it yourself with checksums."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha23" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -33,7 +33,7 @@
         "@type": "WebPage",
         "name": "Install YAVR on Windows, macOS and Linux",
         "url": "https://yawarazad.github.io/yavr/platforms.html",
-        "description": "Get the standalone YAVR command for Windows, macOS and Linux. Declare inputs, check and test code, compile to WebAssembly and call a shared function from JavaScript or C.",
+        "description": "Install YAVR on Windows, macOS or Linux with one command. Update or remove it, or download it yourself with checksums.",
         "inLanguage": "en",
         "author": {
           "@type": "Person",
@@ -59,7 +59,7 @@
           ><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
-          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search ⌘ K, search the documentation">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -129,7 +129,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#install">Download</a><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#inputs">Command inputs</a
+          <a href="#install">One command</a><a href="#update">Update or remove</a><a href="#download">Downloads</a><a href="#works">What works where</a><a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#linux">Linux</a><a href="#inputs">Command inputs</a
           ><a href="#web">Build WebAssembly</a><a href="#native">Build for Linux</a
           ><a href="#limits">Portable functions</a><a href="#source">Build from source</a>
           <hr />
@@ -140,12 +140,45 @@
         <article class="prose">
           <div class="crumb"><a href="./">YAVR</a> / Tools</div>
           <h1>Install YAVR</h1>
+          <h2 id="install">One command</h2>
+          <p>Paste this into a terminal. On Windows, open PowerShell from the Start menu.</p>
+          <div class="install" role="group" aria-label="Install YAVR">
+            <div class="systems">
+              <button data-system="unix" aria-pressed="false" hidden>macOS and Linux</button>
+              <button data-system="windows" aria-pressed="false" hidden>Windows</button>
+            </div>
+            <div class="command" data-for="unix">
+              <span class="where">macOS and Linux</span><code id="installUnix">curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh</code>
+              <button data-copy="installUnix" aria-label="Copy the command for macOS and Linux"><span>Copy</span></button>
+            </div>
+            <div class="command" data-for="windows">
+              <span class="where">Windows PowerShell</span><code id="installWindows">irm https://yawarazad.github.io/yavr/install.ps1 | iex</code>
+              <button data-copy="installWindows" aria-label="Copy the command for Windows"><span>Copy</span></button>
+            </div>
+          </div>
           <p>
-            Try the <a href="playground.html#split">browser editor</a> without installing anything, or run the
-            same code from a terminal on Windows, macOS or Linux. The standalone tool includes the precompiled frontend, QuickJS and wasm3.
-            It runs without a separate Node.js or Python installation.
+            It downloads YAVR for your computer, compares its checksum and puts it into <code>.yavr</code> in your home
+            folder. It adds that folder to your <code>PATH</code> and needs no administrator. Read
+            <a href="install.sh">install.sh</a> or <a href="install.ps1">install.ps1</a> first if you like. Then open a new
+            terminal and write your first program.
           </p>
-          <h2 id="install">Download</h2>
+          <pre>
+yavr new hello
+yavr hello/main.yavr
+yavr test hello/main.yavr</pre
+          >
+          <p>Not ready to install? <a href="playground.html">Try YAVR in your browser</a>.</p>
+          <h2 id="update">Update or remove</h2>
+          <p>Run the same command again to update. To remove YAVR on macOS or Linux, run</p>
+          <pre>curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh -s -- --uninstall</pre>
+          <p>On Windows, run</p>
+          <pre>&amp; ([scriptblock]::Create((irm https://yawarazad.github.io/yavr/install.ps1))) -Uninstall</pre>
+          <p>Your programs and the data they saved stay where they are.</p>
+          <h2 id="download">Download it yourself</h2>
+          <p>
+            Every download is one folder with the command, examples and a README. It needs no Node.js or Python.
+            To update, use the folder of a newer version. To remove it, delete the folder.
+          </p>
           <ul>
             <li><a download href="downloads/yavr-0.1.0-alpha.23-windows-x86_64.zip">Windows 10 and 11, x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.23-windows-x86_64.zip.sha256">SHA-256 checksum</a></li>
             <li><a download href="downloads/yavr-0.1.0-alpha.23-windows-aarch64.zip">Windows 11, ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.23-windows-aarch64.zip.sha256">SHA-256 checksum</a></li>
@@ -154,10 +187,7 @@
             <li><a download href="downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz">Linux x86-64</a> · <a download href="downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a></li>
             <li><a download href="downloads/yavr-0.1.0-alpha.23-linux-aarch64.tar.xz">Linux ARM64</a> · <a download href="downloads/yavr-0.1.0-alpha.23-linux-aarch64.tar.xz.sha256">SHA-256 checksum</a></li>
           </ul>
-          <p>
-            Every download is one folder with the command, examples and a README. Nothing is installed, so
-            deleting the folder removes YAVR. To update, use the folder of a newer version instead.
-          </p>
+          <h2 id="works">What works where</h2>
           <table>
             <thead><tr><th>What works</th><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead>
             <tbody>
@@ -185,15 +215,15 @@
             <tbody>
               <tr><td>Windows 10 and 11, x86-64</td><td>Yes</td><td>Yes</td></tr>
               <tr><td>Windows 11, ARM64</td><td>Yes</td><td>Not yet</td></tr>
-              <tr><td>macOS 11 or later, Apple silicon and Intel</td><td>Yes</td><td>Not yet</td></tr>
+              <tr><td>macOS 11 or later, Apple silicon and Intel</td><td>Yes</td><td>Yes</td></tr>
               <tr><td>Linux x86-64</td><td>Yes</td><td>Yes</td></tr>
               <tr><td>Linux ARM64</td><td>Yes</td><td>Not yet</td></tr>
               <tr><td>Android 10 or later</td><td>—</td><td>Emulator</td></tr>
-              <tr><td>iPhone and iPad, iOS 16 or later</td><td>—</td><td>Not yet</td></tr>
+              <tr><td>iPhone and iPad, iOS 16 or later</td><td>—</td><td>Simulator</td></tr>
               <tr><td>Chromium 156, Firefox 162 and WebKit 27, the engine of Safari</td><td>—</td><td>Yes</td></tr>
             </tbody>
           </table>
-          <h2 id="windows">Windows</h2>
+          <h2 id="windows">Windows by hand</h2>
           <p>
             In PowerShell, compare the checksum with the downloaded one, then extract the folder and start a
             program. These builds are not signed by a paid publisher, so Windows may say that it protected your PC.
@@ -212,7 +242,7 @@ cd yavr-0.1.0-alpha.23-windows-x86_64
             your account</strong> and add the folder to <code>Path</code>. For native programs install MinGW-w64 GCC, for
             example with <code>winget install BrechtSanders.WinLibs.POSIX.UCRT</code>.
           </p>
-          <h2 id="macos">macOS</h2>
+          <h2 id="macos">macOS by hand</h2>
           <p>
             Choose the Intel download on a Mac with an Intel processor. macOS may refuse a file from a browser because
             these builds are not signed by a registered Apple developer. Once the checksum matches,
@@ -232,107 +262,22 @@ xattr -d com.apple.quarantine yavr
           </p>
           <h2 id="linux">Linux</h2>
           <p>
-            This is an experimental build for trusted programs. The x86-64 command requires glibc 2.38 or
-            later and libstdc++ with GLIBCXX_3.4.29 or later. The ARM64 command requires glibc 2.31 or later. On older systems,
-            <a href="#source">build locally</a>.
+            YAVR runs on systems with glibc 2.31 or later, such as Ubuntu 20.04, Debian 11, Fedora 32 and newer ones.
+            Alpine Linux uses another C library, so <a href="#source">build it there</a>. After a download by hand, check
+            it before you extract it. Continue if it prints <code>OK</code>.
           </p>
-          <div class="binary-links">
-            <a class="primary" download href="downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz"
-              >Download Linux x86-64 ↓</a
-            ><a download href="downloads/yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256">SHA-256 checksum</a>
-          </div>
-          <p>
-            Save both downloads in a fresh directory. In that directory, check the archive before extracting
-            it. Continue if the check prints <code>OK</code>.
-          </p>
-          <pre>sha256sum -c yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256</pre>
           <pre>
+sha256sum -c yavr-0.1.0-alpha.23-linux-x86_64.tar.xz.sha256
 tar -xf yavr-0.1.0-alpha.23-linux-x86_64.tar.xz
 cd yavr-0.1.0-alpha.23-linux-x86_64
 ./yavr doctor
 ./yavr hello.yavr
-./yavr measurements.yavr
-./yavr test measurements.yavr
-./yavr readings.yavr
-./yavr test readings.yavr
-./yavr first.yavr
-./yavr test first.yavr
-./yavr measure.yavr
-./yavr test measure.yavr
-./yavr prices.yavr
-./yavr test prices.yavr
-./yavr frequency.yavr
-./yavr test frequency.yavr
-./yavr receipt.yavr
-./yavr test receipt.yavr
-./yavr test signal.yavr</pre
+./yavr build bounce.yavr --target app</pre
           >
           <p>
-            These commands use the extracted folder. To use <code>yavr</code> in other directories in this
-            shell, run <code>export PATH="$PWD:$PATH"</code> here. Removing the folder removes the
-            installation. To build native programs and libraries, install GCC or Clang as <code>cc</code>.
+            Native programs need GCC or Clang as <code>cc</code>. <code>yavr doctor --verify</code> builds a small one and
+            compares it with WebAssembly.
           </p>
-          <p>
-            The <a href="docs.html#json">JSON example</a> prints <code>{"count":3,"total":21.75}</code>.
-            Feed a different array to the CLI, then try a trailing comma in the native executable.
-            The last command reports a JSON error on line 2, column 5.
-          </p>
-          <pre>printf '[1.25, 3e1, -2]\n' | ./yavr measurements.yavr stdin
-./yavr build measurements.yavr -o measurements
-printf '[1,\n  2,]\n' | ./measurements stdin</pre>
-          <p>
-            The <a href="match.html#propagation">readings example</a> prints
-            <code>Ok(Total 42)</code> and <code>Err(InvalidLine(number: 2, text: skip))</code>.
-            Pipe in your own readings with the <code>stdin</code> argument. The CLI and the
-            native executable both report the error on line 2 for this input.
-          </p>
-          <pre>printf '10\nskip\n20\n' | ./yavr readings.yavr stdin
-./yavr build readings.yavr -o readings
-printf '10\nskip\n20\n' | ./readings stdin</pre>
-          <p>
-            The <a href="docs.html#generics">generic function example</a> prints
-            <code>Some(42)</code>, <code>Some(tea)</code>, <code>Some(Book(title: Dune))</code>
-            and <code>None</code>. Inspect its single declaration and run the same program natively.
-          </p>
-          <pre>./yavr inspect first.yavr --json
-./yavr build first.yavr -o first
-./first</pre>
-          <p>
-            The <a href="docs.html#floats">measurement example</a> prints
-            <code>Diagonal 1.442 m</code>. Inspect the inferred types and check the result
-            in a native build.
-          </p>
-          <pre>./yavr inspect measure.yavr --json
-./yavr build measure.yavr -o measure
-./measure</pre>
-          <p>
-            The <a href="docs.html#decimals">price example</a> prints <code>Service 1.01</code> and
-            <code>Each 5.53</code>. Native decimal arithmetic requires a compiler with
-            <code>__int128</code> support, available in GCC and Clang on Linux x86-64.
-          </p>
-          <pre>./yavr build prices.yavr -o prices
-./prices</pre>
-          <p>
-            The <a href="docs.html#records">receipt example</a> prints <code>Tea 50</code>,
-            <code>Toast 30</code> and <code>Total 80</code>. Inspect its fields or compile it with a C compiler installed.
-          </p>
-          <pre>./yavr inspect receipt.yavr --json
-./yavr build receipt.yavr -o receipt
-./receipt</pre>
-          <p>
-            The <a href="docs.html#maps">word counter</a> prints <code>tea 3</code>,
-            <code>café 2</code> and <code>चाय 1</code>. Pass your own text as one argument.
-          </p>
-          <pre>./yavr inspect frequency.yavr --json
-./yavr build frequency.yavr -o frequency
-./frequency "red blue red"</pre>
-          <p>
-            Rebuild native programs made before Alpha 11 to reclaim unused storage automatically.
-            The included <a href="verification.html#memory">memory example</a> updates eight
-            map keys a million times and checks an earlier snapshot.
-          </p>
-          <pre>./yavr build memory.yavr -o memory
-./memory 1000000</pre>
           <h2 id="verify">Check both targets</h2>
           <p>
             With a C compiler installed, check that YAVR can compile and run a small program. Then test

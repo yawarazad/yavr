@@ -42,5 +42,5 @@ body:
       label: What did you use?
       options:
         - Playground in the browser
-        - Linux command
-        - Linux command with VS Code
+        - The yavr command
+        - The yavr command with VS Code

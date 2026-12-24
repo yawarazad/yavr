@@ -6,7 +6,7 @@
     <title>Learn YAVR — Simple Syntax, Functions, Lists and Native Builds</title>
     <meta
       name="description"
-      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
+      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build apps and native programs."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/docs.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/docs.html" />
     <meta
       property="og:description"
-      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux."
+      content="Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build apps and native programs."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha23" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -33,7 +33,7 @@
         "@type": "TechArticle",
         "name": "Learn YAVR — Simple Syntax, Functions, Lists and Native Builds",
         "url": "https://yawarazad.github.io/yavr/docs.html",
-        "description": "Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build a native executable on Linux.",
+        "description": "Run your first YAVR script. Learn variables, strings, loops and functions, then write tests and build apps and native programs.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -68,7 +68,7 @@
           ><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
-          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search ⌘ K, search the documentation">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -140,7 +140,7 @@
           <div class="kicker">On this page</div>
           <a href="#code">Names and numbers</a><a href="#decimals">Decimals</a><a href="#floats">Floating point</a><a href="#values">Lists</a><a href="#sorting">Sorting</a><a href="#records">Records</a
           ><a href="#maps">Maps</a><a href="#json">JSON</a><a href="#decisions">Decisions and for</a><a href="#loops">While loops</a
-          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#function-values">Functions as values</a><a href="#enums">Enums with values</a><a href="#files">Files and input</a><a href="#folders">Folders</a><a href="#dates">Dates and time</a><a href="#http">Web services</a><a href="#tests">Tests</a><a href="#local">Run locally</a
+          ><a href="#functions">Functions</a><a href="#generics">Generic functions</a><a href="#function-values">Functions as values</a><a href="#enums">Enums with values</a><a href="#files">Files and input</a><a href="#folders">Folders</a><a href="#dates">Dates and time</a><a href="#http">Web services</a><a href="#tests">Tests</a><a href="#local">Install and run</a
           ><a href="#native">Build a program</a><a href="#inspect">Inspect projects</a
           ><a href="#review">Compare edits</a><a href="#types">Optional types</a><a href="#errors">Errors</a
           ><a href="#builtins">Built-in reference</a><a href="#preview">Current limits</a><a href="#help">Contribute</a>
@@ -167,7 +167,8 @@
           <h1>Get started with YAVR</h1>
           <p>
             One line is a complete YAVR program. Open the <a href="playground.html#hello">playground</a>,
-            change the message and press Run.
+            change the message and press Run. Ready for your own computer? <a href="#local">Install YAVR with one
+            command</a>.
           </p>
           <pre><code>print &quot;Hello, world!&quot;</code></pre>
           <p>
@@ -714,32 +715,52 @@ test &quot;next page&quot;:
             press Run. Change <code>+ 9</code> to <code>+ 10</code> and try again. The first test catches the
             extra page.
           </p>
-          <h2 id="local">Run locally</h2>
-          <p><a href="platforms.html#install">Get the standalone YAVR command</a> for Windows, macOS or Linux. You can run, check, test and build WebAssembly without Node.js. Use <code>./yavr</code> in the extracted folder in place of <code>node yavr</code> in source examples. The full set of examples is in the repository.</p>
-          <p>Prefer to run from source?</p>
+          <h2 id="local">Install and run</h2>
+          <p>Install the <code>yavr</code> command. Paste this into a terminal, or into PowerShell on Windows.</p>
+          <div class="install" role="group" aria-label="Install YAVR">
+            <div class="systems">
+              <button data-system="unix" aria-pressed="false" hidden>macOS and Linux</button>
+              <button data-system="windows" aria-pressed="false" hidden>Windows</button>
+            </div>
+            <div class="command" data-for="unix">
+              <span class="where">macOS and Linux</span><code id="installUnix">curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh</code>
+              <button data-copy="installUnix" aria-label="Copy the command for macOS and Linux"><span>Copy</span></button>
+            </div>
+            <div class="command" data-for="windows">
+              <span class="where">Windows PowerShell</span><code id="installWindows">irm https://yawarazad.github.io/yavr/install.ps1 | iex</code>
+              <button data-copy="installWindows" aria-label="Copy the command for Windows"><span>Copy</span></button>
+            </div>
+          </div>
           <p>
-            <a href="https://github.com/yawarazad/yavr/archive/refs/heads/main.zip">Download the source</a> or
-            use Git. Install Node.js 22 or 24. The interpreter has no npm dependencies.
+            Open a new terminal. This creates a small project, runs it and tests it.
+          </p>
+          <pre>
+yavr new hello
+yavr hello/main.yavr
+yavr test hello/main.yavr</pre
+          >
+          <p>
+            Save your own file as <code>first.yavr</code> and run <code>yavr first.yavr</code>. Use <code>yavr -</code> to
+            read a program from standard input. The guide also
+            runs files such as <code>examples/lines.yavr</code>. They come with YAVR. Go to them with <code>cd ~/.yavr</code>.
+            <a href="platforms.html">Update, remove or download YAVR by hand</a>.
+          </p>
+          <p>
+            To work on YAVR itself, clone the repository and install Node.js 22 or 24. There,
+            <code>node yavr</code> does the same as <code>yavr</code>.
           </p>
           <pre>
 git clone https://github.com/yawarazad/yavr.git
 cd yavr
-node yavr examples/hello.yavr
-node yavr examples/cart.yavr
-node yavr test examples/pages.yavr</pre
+node yavr examples/hello.yavr</pre
           >
-          <p>
-            Save your own file as <code>hello.yavr</code> and run <code>node yavr hello.yavr</code>. Use
-            <code>node yavr -</code> to read a program from standard input. The older <code>run</code> command
-            still works.
-          </p>
           <h2 id="native">Build a native program</h2>
           <p>
             Install GCC or Clang as <code>cc</code>. <a href="platforms.html#windows">Windows</a> needs MinGW-w64 GCC. Choose an unused output path and run these
             commands in the project folder.
           </p>
           <pre>
-node yavr build examples/double.yavr -o double
+yavr build examples/double.yavr -o double
 ./double</pre
           >
           <p>
@@ -748,7 +769,7 @@ node yavr build examples/double.yavr -o double
           </p>
           <h2 id="inspect">Inspect a project</h2>
           <p>
-            Run <code>node yavr inspect examples/hello_app/main.yavr</code> to see the inferred types of
+            Run <code>yavr inspect examples/hello_app/main.yavr</code> to see the inferred types of
             functions, imports and tests across files. Editors and coding assistants can
             <a href="tools.html">request JSON output</a>.
           </p>
@@ -758,7 +779,7 @@ node yavr build examples/double.yavr -o double
             number from 1 through 30. The two versions give different answers at 10, 20 and 30.
           </p>
           <pre>
-node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 --json</pre
+yavr compare examples/review/before.yavr examples/review/after.yavr pages 1 30 --json</pre
           >
           <p>
             Editors and AI tools can read the <code>changes</code> array. Check the exit code first. Zero
@@ -793,7 +814,7 @@ node yavr compare examples/review/before.yavr examples/review/after.yavr pages 1
             <code>sum += reading(row, line)?</code> adds a valid integer or returns the first bad line.
           </p>
           <h2 id="errors">Understand an error</h2>
-          <pre>node yavr check examples/hello.yavr --json</pre>
+          <pre>yavr check examples/hello.yavr --json</pre>
           <p>
             Read the line number and message first. <code>E101</code> points to a name, <code>E102</code> to a
             type, <code>E103</code> to an immutable value, <code>E104</code> to a match, <code>E105</code> to

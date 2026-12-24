@@ -2,6 +2,11 @@
 
 > YAVR 0.1.0-alpha.23 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
+## Install
+
+macOS and Linux: curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh
+Windows PowerShell: irm https://yawarazad.github.io/yavr/install.ps1 | iex
+
 ## Write a program
 
 ```yavr
@@ -75,18 +80,18 @@ test "extra spaces":
 
 ## Local tools
 
-Use the standalone command for Windows, macOS or Linux (replace node yavr below with yavr) or run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
+Use the standalone command for Windows, macOS or Linux (replace yavr below with yavr) or run from the repository root with Node.js 22 or 24. Replace main.yavr with your entry file.
 
-- node yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
-- node yavr format main.yavr rewrites a file in the standard layout. Add --check to report without changing it. Use - to read stdin and print the result.
-- node yavr lsp is a language server for editors. node yavr dap is a debug adapter for them.
-- node yavr build FILE --target app writes one offline HTML file. --target android writes a signed APK and needs no Android tools. --target play --id com.example.app --version N writes the .aab for Google Play, --target ios --id com.example.app an Xcode project that needs a Mac. --target windows writes a .exe and --target macos a .zip with a .app, on any computer and without a compiler. --target desktop makes one for this computer. Write from ui import View, Event, then pub fn start(saved: Text) -> State, view(state: State) -> View, update(state: State, event: Event) -> State and optionally save(state: State) -> Text and language() -> Text = "en" for screen readers. State is any type.
+- yavr inspect main.yavr --json returns file names, imports, inferred signatures, enums, records with field names and types, tests and source locations without executing code.
+- yavr format main.yavr rewrites a file in the standard layout. Add --check to report without changing it. Use - to read stdin and print the result.
+- yavr lsp is a language server for editors. yavr dap is a debug adapter for them.
+- yavr build FILE --target app writes one offline HTML file. --target android writes a signed APK and needs no Android tools. --target play --id com.example.app --version N writes the .aab for Google Play, --target ios --id com.example.app an Xcode project that needs a Mac. --target windows writes a .exe and --target macos a .zip with a .app, on any computer and without a compiler. --target desktop makes one for this computer. Write from ui import View, Event, then pub fn start(saved: Text) -> State, view(state: State) -> View, update(state: State, event: Event) -> State and optionally save(state: State) -> Text and language() -> Text = "en" for screen readers. State is any type.
 - Views: View.Title(text), Note(text), Status(text), Button(label, name), Toggle(label, name, on), Field(label, name, value), Check(label, name, checked), Row(list), Column(list), Items(list), Grid(columns, list), Form(name, list), Drawing(label, name, width, height, shapes), Keys(pressed_name, released_name), Clock(name, ms), Sound(count, hertz, ms). event.name is the control and event.value its text or "true"/"false".
 - For games also import Shape, point and elapsed from ui. Shapes: Shape.Box(x, y, w, h, colour), Circle(x, y, r, colour), Line(x1, y1, x2, y2, thickness, colour), Label(text, x, y, size, colour). point(event) has kind ("press", "move" or "release"), x and y. elapsed(event) is the milliseconds of a clock. Coordinates are Int. See examples/apps/bounce.yavr.
 - Records are immutable. Item(old, price: 3) copies old with one field changed. old must be a variable or a field.
-- node yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers. If there are several, the errors array lists them all.
-- node yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
-- node yavr main.yavr runs trusted code. node yavr build main.yavr -o app builds a native executable with GCC or Clang (MinGW-w64 GCC on Windows).
+- yavr check main.yavr --json checks types. Read errors from stderr with one-based line and column numbers. If there are several, the errors array lists them all.
+- yavr test main.yavr --json runs named tests. Read tests on stdout for success or stderr for failure.
+- yavr main.yavr runs trusted code. yavr build main.yavr -o app builds a native executable with GCC or Clang (MinGW-w64 GCC on Windows).
 - Rebuild native executables with Alpha 11 or later for automatic reclamation of temporary storage. Live data can still exhaust memory. The CLI has no step, output or input limit. The browser playground stops after 50,000 steps. Build a native executable for heavy work.
 - On Linux with GCC or Clang, run yavr doctor --verify then yavr test math.yavr --targets native,wasm --json. Use the extracted CLI directly. The Node source launcher needs Python 3 for this feature.
 - Named tests run in the interpreter. Only exported calls are replayed. Read coveredTests and checked.native / checked.wasm. No covered calls is an error. Avoid inferring coverage for untested inputs.

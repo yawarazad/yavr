@@ -6,7 +6,7 @@
     <title>YAVR Projects — Modules, Arguments and Standard Input</title>
     <meta
       name="description"
-      content="Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code on Linux."
+      content="Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code."
     />
     <link rel="canonical" href="https://yawarazad.github.io/yavr/projects.html" />
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://yawarazad.github.io/yavr/projects.html" />
     <meta
       property="og:description"
-      content="Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code on Linux."
+      content="Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code."
     />
     <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha23" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
@@ -33,7 +33,7 @@
         "@type": "TechArticle",
         "name": "YAVR Projects — Modules, Arguments and Standard Input",
         "url": "https://yawarazad.github.io/yavr/projects.html",
-        "description": "Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code on Linux.",
+        "description": "Build a command-line tool in YAVR. Share functions between files, read arguments, process piped text and compile the same code.",
         "inLanguage": "en",
         "author": { "@type": "Person", "name": "Yawar Azad", "url": "https://www.yawar.in/" },
         "isPartOf": { "@type": "WebSite", "name": "YAVR", "url": "https://yawarazad.github.io/yavr/" },
@@ -67,7 +67,7 @@
           ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
-          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search ⌘ K, search the documentation">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -175,11 +175,11 @@
           </p>
           <h2 id="new">Start a project</h2>
           <p>
-            These examples use a <a href="docs.html#local">source checkout</a> with Node.js 22 or 24. With the <a href="platforms.html#install">standalone Linux CLI</a> on your path, replace <code>node yavr</code> with <code>yavr</code>.
+            <a href="platforms.html#install">Install YAVR</a> first if you have not yet.
           </p>
           <pre>
-node yavr new welcome
-node yavr welcome/main.yavr Ada</pre
+yavr new welcome
+yavr welcome/main.yavr Ada</pre
           >
           <p>
             The first command creates a new folder with two files and a test. Choose an unused folder name.
@@ -244,9 +244,9 @@ print table([["Tea", "12"], ["Scones", "3"]])</code></pre>
           </p>
           <h2 id="test">Test and build</h2>
           <pre>
-node yavr check welcome/main.yavr
-node yavr test welcome/main.yavr
-node yavr build welcome/main.yavr -o hello
+yavr check welcome/main.yavr
+yavr test welcome/main.yavr
+yavr build welcome/main.yavr -o hello
 ./hello Ada</pre
           >
           <p>
@@ -264,7 +264,7 @@ for value in args():
     total += int(value)
 
 print &quot;Total&quot;, total</code></pre>
-          <pre>node yavr examples/numbers.yavr 10 12 20</pre>
+          <pre>yavr examples/numbers.yavr 10 12 20</pre>
           <p>
             This prints <code>Total 42</code>. <code>int</code> reads a signed decimal integer. The
             interpreter reports <code>R003</code> for invalid text and <code>R001</code> for a number outside
@@ -296,13 +296,13 @@ for line in lines():
     if line != &quot;&quot;:
         count += 1
         print str(count) + &quot;. &quot; + line</code></pre>
-          <pre>printf 'red\n\nblue\ngreen\n' | node yavr examples/lines.yavr</pre>
+          <pre>printf 'red\n\nblue\ngreen\n' | yavr examples/lines.yavr</pre>
           <pre><code>1. red
 2. blue
 3. green</code></pre>
           <p>
             Repeated calls return the same lines. A final line break adds no extra item. The input must be text without NUL bytes. The playground accepts up to 65,536 bytes. When you run the source itself from standard input
-            with <code>node yavr -</code>, there is no separate input stream or folder for imports.
+            with <code>yavr -</code>, there is no separate input stream or folder for imports.
           </p>
           <a href="playground.html#lines">Try your own text →</a>
           <h2 id="play">Work in the browser</h2>

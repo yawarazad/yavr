@@ -68,7 +68,7 @@
           ><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
-          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search ⌘ K, search the documentation">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -201,7 +201,7 @@
             <code>greet</code> even though the author left out the types. From the
             <a href="docs.html#local">YAVR repository</a>, run this command.
           </p>
-          <pre><code>node yavr inspect examples/hello_app/main.yavr</code></pre>
+          <pre><code>yavr inspect examples/hello_app/main.yavr</code></pre>
           <pre><code>main.yavr
   from greetings import greet
   top-level script
@@ -213,7 +213,7 @@ greetings.yavr
             read its input or execute tests. It lists only the files reachable from the entry file.
           </p>
           <h2 id="json">Get a machine-readable result</h2>
-          <pre><code>node yavr inspect examples/hello_app/main.yavr --json</code></pre>
+          <pre><code>yavr inspect examples/hello_app/main.yavr --json</code></pre>
           <p>
             Schema 1 includes <code>entry</code> and <code>files</code>. Each file describes its imports,
             functions, enums, records and tests. This is the entry for <code>greet</code> from the example.
@@ -282,8 +282,8 @@ greetings.yavr
             tests for the new behavior. Check the types, then run the tests for code you trust.
           </p>
           <pre>
-node yavr check examples/hello_app/main.yavr --json
-node yavr test examples/hello_app/main.yavr --json</pre
+yavr check examples/hello_app/main.yavr --json
+yavr test examples/hello_app/main.yavr --json</pre
           >
           <p>
             On success, read standard output. The test command includes a <code>tests</code> array with a name

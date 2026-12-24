@@ -13,7 +13,11 @@ const dialog = document.querySelector("#finder");
 const field = dialog.querySelector("input");
 const hits = dialog.querySelector("#hits");
 const pages = [
-  ["Native memory", "verification.html#memory", "memory, garbage collection, compiler, lifetime, native, benchmark"],
+  [
+    "Native memory",
+    "verification.html#memory",
+    "memory, garbage collection, compiler, lifetime, native, benchmark",
+  ],
   [
     "Test on Linux and WebAssembly",
     "verification.html",
@@ -99,8 +103,16 @@ const pages = [
     "get, Some, None, empty lists",
   ],
   ["Result and errors", "match.html#result", "Ok, Err, typed errors, compass"],
-  ["Propagating errors with ?", "match.html#propagation", "Result, Ok, Err, early return, recoverable errors"],
-  ["Find the first invalid line", "playground.html#readings", "readings, Result, stdin, InvalidLine, propagate"],
+  [
+    "Propagating errors with ?",
+    "match.html#propagation",
+    "Result, Ok, Err, early return, recoverable errors",
+  ],
+  [
+    "Find the first invalid line",
+    "playground.html#readings",
+    "readings, Result, stdin, InvalidLine, propagate",
+  ],
   [
     "Names, numbers and text",
     "docs.html#code",
@@ -123,18 +135,66 @@ const pages = [
     "playground.html#welcome",
     "modules, greeting, download",
   ],
-  ["Records and fields", "docs.html#records", "record, type, named fields, item, receipt"],
-  ["Maps and keys", "docs.html#maps", "map, dictionary, key, value, get, set, option"],
-  ["Read and write JSON", "docs.html#json", "parse_json, format_json, json_object, json_fields, json_items, JsonError, serialize"],
-  ["Summarize measurements", "playground.html#measurements", "JSON, array, total, input, line, column"],
-  ["Count words", "playground.html#frequency", "map, words, counts, frequency, text"],
-  ["Decimal arithmetic", "docs.html#decimals", "price, decimal, round, format_decimal, parse_decimal, precision, overflow"],
-  ["Round a service charge", "playground.html#prices", "prices, bill, split, decimal, cents"],
-  ["Floating point", "docs.html#floats", "Float, binary64, sqrt, parse_float, format_float, trunc, rounding, precision"],
-  ["Measure a diagonal", "playground.html#measure", "measurement, panel, height, width, distance, square root"],
-  ["Generic functions", "docs.html#generics", "type parameters, generics, infer, generic signature, first"],
-  ["Get the first item", "playground.html#first", "lists, generic, empty, Option, Some, None, Book"],
-  ["Print a receipt", "playground.html#receipt", "record, list, receipt, items, subtotal, field"],
+  [
+    "Records and fields",
+    "docs.html#records",
+    "record, type, named fields, item, receipt",
+  ],
+  [
+    "Maps and keys",
+    "docs.html#maps",
+    "map, dictionary, key, value, get, set, option",
+  ],
+  [
+    "Read and write JSON",
+    "docs.html#json",
+    "parse_json, format_json, json_object, json_fields, json_items, JsonError, serialize",
+  ],
+  [
+    "Summarize measurements",
+    "playground.html#measurements",
+    "JSON, array, total, input, line, column",
+  ],
+  [
+    "Count words",
+    "playground.html#frequency",
+    "map, words, counts, frequency, text",
+  ],
+  [
+    "Decimal arithmetic",
+    "docs.html#decimals",
+    "price, decimal, round, format_decimal, parse_decimal, precision, overflow",
+  ],
+  [
+    "Round a service charge",
+    "playground.html#prices",
+    "prices, bill, split, decimal, cents",
+  ],
+  [
+    "Floating point",
+    "docs.html#floats",
+    "Float, binary64, sqrt, parse_float, format_float, trunc, rounding, precision",
+  ],
+  [
+    "Measure a diagonal",
+    "playground.html#measure",
+    "measurement, panel, height, width, distance, square root",
+  ],
+  [
+    "Generic functions",
+    "docs.html#generics",
+    "type parameters, generics, infer, generic signature, first",
+  ],
+  [
+    "Get the first item",
+    "playground.html#first",
+    "lists, generic, empty, Option, Some, None, Book",
+  ],
+  [
+    "Print a receipt",
+    "playground.html#receipt",
+    "record, list, receipt, items, subtotal, field",
+  ],
   ["Bindings and lists", "docs.html#values", "sum, len, cart, collections"],
   ["Functions", "docs.html#functions", "fn, double, parameters, returns"],
   [
@@ -219,6 +279,54 @@ for (const btn of document.querySelectorAll("[data-copy]"))
     }
     setTimeout(() => (label.textContent = "Copy"), 1800);
   };
+
+// Show the install command for this computer. Without scripts both are there.
+const systems = [...document.querySelectorAll("[data-system]")];
+function choose(system) {
+  for (const button of systems)
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.system === system),
+    );
+  for (const row of document.querySelectorAll("[data-for]"))
+    row.hidden = row.dataset.for !== system;
+  reachable();
+}
+for (const button of systems) {
+  button.hidden = false;
+  button.onclick = () => choose(button.dataset.system);
+}
+if (systems.length)
+  choose(/Windows/.test(navigator.userAgent) ? "windows" : "unix");
+// Every block of code in the guides can be copied.
+for (const pre of document.querySelectorAll(".prose pre")) {
+  if (pre.closest(".editor, .copyable") || !pre.textContent.trim()) continue;
+  const frame = document.createElement("div"),
+    button = document.createElement("button");
+  frame.className = "copyable";
+  button.textContent = "Copy";
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent.trim() + "\n");
+      button.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(pre);
+      button.textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => (button.textContent = "Copy"), 1800);
+  };
+  pre.replaceWith(frame);
+  frame.append(pre, button);
+}
+
+// Keyboards can scroll only what they can reach.
+function reachable() {
+  for (const box of document.querySelectorAll(".prose pre, .install code"))
+    if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+    else box.removeAttribute("tabindex");
+}
+addEventListener("resize", reachable);
+document.fonts.ready.then(reachable);
 
 // Keep links from older versions of the guide working.
 if (location.hash === "#compare" && document.querySelector(".hero"))

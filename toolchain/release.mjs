@@ -72,6 +72,8 @@ for (const file of [
   "SPEC.md",
   "docs/llms.txt",
   "docs/platforms.html",
+  "docs/install.sh",
+  "docs/install.ps1",
   "docs/index.html",
   "toolchain/README.txt",
   "toolchain/README-windows.txt",

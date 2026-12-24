@@ -58,7 +58,7 @@
           ><a href="benchmarks.html">Benchmarks</a><a href="roadmap.html">Roadmap</a><a href="releases.html">Releases</a>
         </div>
         <div class="utilities">
-          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search documentation">
+          <button id="search" title="Search docs (Ctrl or Cmd + K)" aria-label="Search ⌘ K, search the documentation">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -172,7 +172,21 @@
                 Playground</a
               >
             </div>
-            <div class="hero-links"><a href="platforms.html#install">Download for Windows, macOS or Linux</a><span>·</span><a href="roadmap.html">See the roadmap</a></div>
+            <div class="install" role="group" aria-label="Install YAVR">
+              <div class="systems">
+                <button data-system="unix" aria-pressed="false" hidden>macOS and Linux</button>
+                <button data-system="windows" aria-pressed="false" hidden>Windows</button>
+              </div>
+              <div class="command" data-for="unix">
+                <span class="where">macOS and Linux</span><code id="installUnix">curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh</code>
+                <button data-copy="installUnix" aria-label="Copy the command for macOS and Linux"><span>Copy</span></button>
+              </div>
+              <div class="command" data-for="windows">
+                <span class="where">Windows PowerShell</span><code id="installWindows">irm https://yawarazad.github.io/yavr/install.ps1 | iex</code>
+                <button data-copy="installWindows" aria-label="Copy the command for Windows"><span>Copy</span></button>
+              </div>
+            </div>
+            <div class="hero-links"><a href="platforms.html#install">Other ways to install</a><span>·</span><a href="roadmap.html">See the roadmap</a></div>
           </div>
           <div class="hero-code">
             <section class="editor" id="play" aria-label="Run YAVR in the browser">

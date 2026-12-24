@@ -125,14 +125,15 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 - [ ] Add concurrency beyond HTTP requests if a program needs it, and explicit access to platform capabilities.
 - [x] Test apps in Chromium, Firefox and Safari's engine, and look for accessibility problems with axe in all three. Apps can [say their language](SPEC.md#95-apps-and-games). [Results](bench/apps/alpha23.json)
 - [ ] Listen to apps with real screen readers, TalkBack included, and try Safari itself.
-- [ ] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. They are built. [One check](toolchain/window_check.py), which types, closes and reopens an app, still has to pass on real computers.
+- [x] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. [One check](toolchain/window_check.py) types, closes and reopens an app on real computers.
 - [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
 - [x] Add downloads for Linux and Windows on ARM. Both pass their checks on real machines, except native programs on Windows ARM, which are not checked yet.
+- [x] Install, update and remove YAVR with [one command](https://yawarazad.github.io/yavr/platforms.html#install). [One check](toolchain/install_check.py) does it on every system.
 - [ ] Sign the Windows and macOS downloads. This needs paid certificates.
 - [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
 - [x] Write the [format that Google Play needs](SPEC.md#95-apps-and-games). Google's bundletool accepts it, and the app it makes runs on an emulator.
 - [ ] Try Android apps on real phones, and publish one through Google Play.
-- [ ] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. They are written. [One check](toolchain/ios_check.py), which builds an app and uses it on a simulated iPhone, still has to pass on a Mac.
+- [x] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. [One check](toolchain/ios_check.py) builds an app with Xcode and uses it on a simulated iPhone.
 - [ ] Try an iPhone app on a real iPhone. Add permission handling and native APIs when a program needs them.
 - [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Keep the [support table](https://yawarazad.github.io/yavr/platforms.html#checked) up to date.
 

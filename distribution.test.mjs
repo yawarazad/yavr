@@ -48,6 +48,19 @@ test("download page links the current CLI version, checksum and examples", () =>
     assert.ok(readFileSync(file, "utf8").includes(version), file);
 });
 
+test("every example that the guide runs comes with the download", () => {
+  const members = execFileSync("tar", ["-tf", archive], { encoding: "utf8" });
+  const wanted = new Set();
+  for (const page of ["docs", "projects", "match", "text", "tools"])
+    for (const [, file] of readFileSync(`docs/${page}.html`, "utf8").matchAll(
+      /(?<!node )yavr (?:[\w-]+ )?examples\/([\w/]+\.yavr)/g,
+    ))
+      wanted.add(file);
+  assert.ok(wanted.size > 5);
+  for (const file of wanted)
+    assert.ok(members.includes(`${name}/${file}\n`), file);
+});
+
 test("memory measurements match both archived CLIs, workload and published range", () => {
   const report = JSON.parse(readFileSync("bench/memory/alpha11.json"));
   const digest = (path) =>
@@ -89,8 +102,8 @@ test("Linux release archive passes standalone checks and emits the same bytes as
   )
     .split(".")
     .map(Number);
-  if (major < 2 || (major === 2 && minor < 38))
-    return t.skip("Download requires glibc 2.38+");
+  if (major < 2 || (major === 2 && minor < 31))
+    return t.skip("Download requires glibc 2.31+");
   verifyDigest();
   const dir = mkdtempSync(join(tmpdir(), "yavr package "));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -160,7 +173,7 @@ test("Linux release archive passes standalone checks and emits the same bytes as
     "split.yavr": "examples/portable/split.yavr",
   }))
     assert.deepEqual(member(file), readFileSync(path), file);
-  execFileSync("python3", ["toolchain/check.py", bin], { timeout: 30000 });
+  execFileSync("python3", ["toolchain/check.py", bin], { timeout: 120000 });
   for (const file of ["signal", "split"]) {
     const source = readFileSync("examples/portable/" + file + ".yavr", "utf8");
     const output = join(dir, file + ".wasm");

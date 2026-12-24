@@ -181,6 +181,16 @@ def main():
             check("it holds the same app", same.returncode == 0, same.stdout + same.stderr)
             app = root / "sent" / app.name
     window = (Windows if WINDOWS else Mac)(app)
+    take = window.picture
+
+    def picture(path):
+        # Pictures help people. A slow computer must not fail the check for one.
+        try:
+            take(path)
+        except subprocess.TimeoutExpired:
+            print("No picture for " + path.name, flush=True)
+
+    window.picture = picture
     try:
         for again, task in enumerate(("Buy tea", "Call Ada")):
             window.open()

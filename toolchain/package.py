@@ -1,6 +1,6 @@
 """Package the YAVR command for the download page without build paths or timestamps.
 
-Without --target this packages the Linux x86-64 build.
+Without --target it packages every system.
 """
 import argparse
 from hashlib import sha256
@@ -15,23 +15,28 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/downloads"
 BIN = ROOT / ".build/yavr"
-TARGETS = ("windows-x86_64", "windows-aarch64", "macos-aarch64", "macos-x86_64", "linux-aarch64")
+TARGETS = ("linux-x86_64", "windows-x86_64", "windows-aarch64", "macos-aarch64", "macos-x86_64", "linux-aarch64")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS)
-    target = parser.parse_args().target
+    chosen = parser.parse_args().target
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SystemExit("Package on Linux x86-64.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
     if version != json.loads((ROOT / "package.json").read_text())["version"]:
         raise SystemExit("Build the current version with toolchain/build.py before packaging.")
-    system = target or "linux-x86_64"
+    for target in [chosen] if chosen else TARGETS:
+        package(target, version)
+
+
+def package(target, version):
+    system = target
     windows = system.startswith("windows")
     program = "yavr.exe" if windows else "yavr"
-    binary = ROOT / ".build" / target / program if target else BIN
-    frozen = ROOT / ".build" / (target or "") / "bundle.h"
+    binary = ROOT / ".build" / target / program
+    frozen = ROOT / ".build" / target / "bundle.h"
     # Both hold the same frontend after their first line, the platform name.
     if frozen.read_text().split("\n", 1)[1] != (ROOT / ".build/bundle.h").read_text().split("\n", 1)[1]:
         raise SystemExit(f"Build {system} from the current sources before packaging.")
@@ -44,13 +49,6 @@ def main():
         "LICENSE": ROOT / "LICENSE",
         "QuickJS-LICENSE.txt": ROOT / "toolchain/QuickJS-LICENSE.txt",
         "Wasm3-LICENSE.txt": ROOT / "toolchain/Wasm3-LICENSE.txt",
-        "receipt.yavr": ROOT / "examples/receipt.yavr",
-        "frequency.yavr": ROOT / "examples/frequency.yavr",
-        "prices.yavr": ROOT / "examples/prices.yavr",
-        "measure.yavr": ROOT / "examples/measure.yavr",
-        "first.yavr": ROOT / "examples/first.yavr",
-        "readings.yavr": ROOT / "examples/readings.yavr",
-        "measurements.yavr": ROOT / "examples/measurements.yavr",
         **{name + ".yavr": ROOT / "examples/programs" / (name + ".yavr")
            for name in ("todo", "sales", "logs", "calculator", "adventure", "organise", "remind", "links")},
         **{"service/" + name + ".yavr": ROOT / "examples/service" / (name + ".yavr")
@@ -63,8 +61,11 @@ def main():
                         "scores/packages/table/table.yavr")},
         **{name + ".yavr": ROOT / "examples/apps" / (name + ".yavr") for name in ("tasks", "bounce")},
         **{name + ".yavr": ROOT / "examples/portable" / (name + ".yavr") for name in ("lamps", "bill")},
+        # Every example that the guide runs.
+        **{path.name: path for path in sorted((ROOT / "examples").glob("*.yavr"))},
+        **{folder + "/" + path.name: path for folder in ("hello_app", "review")
+           for path in sorted((ROOT / "examples" / folder).glob("*.yavr"))},
         "memory.yavr": ROOT / "bench/memory/main.yavr",
-        "hello.yavr": ROOT / "examples/hello.yavr",
         "split.yavr": ROOT / "examples/portable/split.yavr",
         "signal.yavr": ROOT / "examples/portable/signal.yavr",
         "repeat.yavr": ROOT / "examples/commands/repeat.yavr",
@@ -73,25 +74,24 @@ def main():
     if system in ("linux-aarch64", "windows-aarch64"):
         # The same text for another processor.
         words = contents["README.txt"].read_text().replace("x86-64", "ARM64").replace("x86_64", "aarch64")
-        words = words.replace("glibc 2.38 or newer and libstdc++ with\nGLIBCXX_3.4.29 or newer.", "glibc 2.31 or newer.")
         words = words.replace("needs Windows 10 or 11.", "needs Windows 11.")
         contents["README.txt"] = ROOT / ".build" / target / "README.txt"
         contents["README.txt"].write_text(words)
     if windows:
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as package:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as files:
             for member, path in contents.items():
                 info = zipfile.ZipInfo(name + "/" + member)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
-                package.writestr(info, path.read_bytes())
+                files.writestr(info, path.read_bytes())
     else:
-        with tarfile.open(archive, "w:xz", format=tarfile.USTAR_FORMAT) as package:
+        with tarfile.open(archive, "w:xz", format=tarfile.USTAR_FORMAT) as files:
             for member, path in contents.items():
                 data = path.read_bytes()
                 info = tarfile.TarInfo(name + "/" + member)
                 info.size = len(data)
                 info.mode = 0o755 if member == program else 0o644
-                package.addfile(info, BytesIO(data))
+                files.addfile(info, BytesIO(data))
     digest = sha256(archive.read_bytes()).hexdigest()
     manifest = f"{digest}  {archive.name}\n"
     (OUT / (archive.name + ".sha256")).write_text(manifest, encoding="ascii")

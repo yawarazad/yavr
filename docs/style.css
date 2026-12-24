@@ -2052,3 +2052,20 @@ td.bars {
     font-size: 18px;
   }
 }
+
+/* Install command and copy buttons */
+.install{margin:26px 0 6px;max-width:100%;border:1px solid #d9dfe9;border-radius:12px;background:white;overflow:hidden}
+.install .systems{display:flex;gap:4px;padding:7px 8px 0}
+.install .systems button{font-size:13px;font-weight:570;color:var(--soft);padding:7px 11px;border-radius:7px;background:none}
+.install .systems button:hover{background:var(--light)}
+.install .systems button[aria-pressed=true]{background:var(--peach);color:var(--deep)}
+.install .command{display:flex;align-items:center;gap:12px;padding:9px 9px 9px 17px}
+.install .where{display:none}
+.install .command code{flex:1;min-width:0;overflow-x:auto;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.65;padding:0;border:0;background:none;color:var(--ink)}
+.install .command button,.copyable button{flex:none;font-size:13px;font-weight:600;color:var(--ink);background:white;border:1px solid #d9dfe9;border-radius:8px;padding:7px 13px}
+.install .command button:hover,.copyable button:hover{background:var(--light)}
+.copyable{position:relative}
+.copyable button{position:absolute;top:10px;right:10px;padding:4px 10px;font-size:12px;opacity:.85}
+.copyable button:focus-visible{opacity:1}
+.prose .copyable pre{padding-right:78px}
+@media(max-width:550px){.install .command{padding-left:13px}.install .command code{font-size:12px}}
