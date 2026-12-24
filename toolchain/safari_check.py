@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import socket
+from socketserver import TCPServer
 import subprocess
 from threading import Thread
 import time
@@ -20,6 +21,13 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 ENTER, LEFT = "\ue007", "\ue012"
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
+
+
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """Skip looking up this computer's name, or macOS may ask about finding devices, in front of Safari."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -90,7 +98,7 @@ class Safari:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT / "docs")))
+    server = Server(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT / "docs")))
     Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{server.server_port}/"
     safari = Safari()

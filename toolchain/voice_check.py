@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from socketserver import TCPServer
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 import time
@@ -31,6 +32,13 @@ for name in CommandLine.arguments.dropFirst() {
   print((words.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " "))
 }
 '''
+
+
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """Skip looking up this computer's name, or macOS may ask about finding devices, in front of Safari."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -55,7 +63,7 @@ def main():
     pictures.mkdir(parents=True, exist_ok=True)
     (root / "read.swift").write_text(READER)
     subprocess.run(["swiftc", "read.swift", "-o", "read"], cwd=root, check=True, timeout=120)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT / "docs")))
+    server = Server(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT / "docs")))
     Thread(target=server.serve_forever, daemon=True).start()
     taken = []
 
