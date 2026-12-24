@@ -152,13 +152,13 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 On 24 December 2026 we tried 59 small things that people coming from Python, JavaScript, Go or Rust would expect. Most of what failed is on this list. The order can change when a real program needs something sooner.
 
-**Decide before 1.0**
+**Before 1.0**
 
-- [ ] Values inside text. `"n is {n}"` prints the braces today, so giving them a meaning later would change what existing programs print. Either add it before 1.0 or keep joining text with `+` for good.
 - [ ] Fix what the first outside testers find confusing. Rules are cheap to change now and expensive later.
 
 **1.1 · Everyday gaps** · Program to write first: a dice game with a high score table, and a report from a CSV file.
 
+- [ ] Values inside text, written `"n is \{n}"`. `\{` is a mistake today, so no existing program changes and JSON inside text stays easy to write.
 - [ ] Random numbers, with a seed so that tests can repeat them.
 - [ ] Mathematics: `floor`, `ceil`, powers, logarithms, sine and cosine.
 - [ ] Lists: find an item, test whether a list contains it, reverse, and loop with a position.
@@ -226,4 +226,4 @@ On 24 December 2026 we tried 59 small things that people coming from Python, Jav
 
 **WebAssembly experiment** · Eight whole programs, including all five above, compiled to WebAssembly from the C backend's output and matched their native versions. [Read the findings](spec/wasm-from-c.md).
 
-**Next** · Hear from the first outside testers, settle the two decisions above, and release 1.0. Then start with the [everyday gaps](#phase-7--after-10).
+**Next** · Hear from the first outside testers, fix what confuses them, and release 1.0. Then start with the [everyday gaps](#phase-7--after-10).
