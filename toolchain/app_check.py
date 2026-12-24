@@ -6,6 +6,7 @@ Needs Playwright. NAME is chromium, firefox or webkit, the engine of Safari.
 --axe names the axe.min.js of axe-core, which looks for accessibility problems.
 --desktop also needs .build/yavr, WebKitGTK, broadwayd and
 dbus-run-session. Its windows open on a private display that nobody sees.
+That display does not show drawings, so its pictures of a game are empty.
 """
 import argparse
 from functools import partial
@@ -25,6 +26,10 @@ ROOT = Path(__file__).resolve().parents[1]
 APPS = ROOT / "docs/apps"
 
 
+# Firefox says this when a page closes while its sound is still starting.
+CLOSED = "InvalidStateError: Navigated away from page"
+
+
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -35,11 +40,20 @@ def same(actual, expected):
         raise AssertionError(f"Expected {expected!r}, found {actual!r}")
 
 
+def until(page, condition):
+    """Wait for something. The policy of an app forbids Playwright's own way, which needs eval."""
+    end = time.monotonic() + 30
+    while not page.evaluate(condition):
+        if time.monotonic() > end:
+            raise AssertionError(f"{condition} did not happen")
+        page.wait_for_timeout(50)
+
+
 def check(browser, url):
     context = browser.new_context()
     page, problems, requests = context.new_page(), [], []
     page.on("pageerror", lambda e: problems.append(str(e)))
-    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" and CLOSED not in m.text else None)
     page.on("request", lambda r: requests.append(r.url))
     page.goto(url)
     same(page.title(), "My tasks")
@@ -74,7 +88,7 @@ def check(browser, url):
     other.goto(url)
     same(other.get_by_role("checkbox").first.is_checked(), True)
     other.get_by_role("button", name="Remove Buy tea").click()
-    page.wait_for_function("document.querySelectorAll('input[type=checkbox]').length === 2")
+    until(page, "document.querySelectorAll('input[type=checkbox]').length === 2")
     # No connection is needed, and focus stays in the app after a removal.
     context.set_offline(True)
     page.get_by_role("button", name="Remove Écrire 🍵").click()
@@ -143,7 +157,7 @@ def compose(browser):
         field, note = page.get_by_label("Word"), page.locator("[data-kind=Note]")
         field.evaluate(COMPOSE, "tea")
         before = int(note.inner_text())
-        page.wait_for_function("(n) => Number(document.querySelector('[data-kind=Note]').innerText) > n + 3", arg=before)
+        until(page, f"Number(document.querySelector('[data-kind=Note]').innerText) > {before + 3}")
         same(field.input_value(), "tea")
         page.get_by_role("button", name="Send").evaluate("(b) => b.click()")
         same(page.get_by_role("status").inner_text(), "tea")
@@ -176,14 +190,14 @@ def games(browser, report):
     context = browser.new_context(viewport={"width": 420, "height": 760}, device_scale_factor=2)
     page, problems = context.new_page(), []
     page.on("pageerror", lambda e: problems.append(str(e)))
-    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" and CLOSED not in m.text else None)
     page.goto((APPS / "bounce.html").as_uri())
     report["startup_ms"] = page.evaluate("Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd)")
     same(page.get_by_role("img").get_attribute("aria-label"), "A ball, a paddle and a wall of bricks")
     # Sharp on a dense screen, and again after the window changes size.
     same(page.evaluate("(c => c.width === c.clientWidth * 2)(document.querySelector('canvas'))"), True)
     page.set_viewport_size({"width": 340, "height": 700})
-    page.wait_for_function("(c => c.width === c.clientWidth * 2)(document.querySelector('canvas'))")
+    until(page, "(c => c.width === c.clientWidth * 2)(document.querySelector('canvas'))")
     same(page.evaluate("document.documentElement.scrollWidth > innerWidth"), False)
     page.set_viewport_size({"width": 420, "height": 760})
     # Keys move the paddle, and Space serves and pauses.
@@ -272,7 +286,7 @@ def accessible(browser, axe):
     return looks
 
 
-def windows(browser, folder, report):
+def windows(browser, folder, report, pictures):
     """Build, install, use, close, reopen and remove two desktop apps."""
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
     runtime = folder / "run"
@@ -296,7 +310,8 @@ def windows(browser, folder, report):
                 page.goto("http://127.0.0.1:8097/")
                 running = subprocess.Popen(["dbus-run-session", "--", home / "app"], env=env, stdout=log, stderr=log, start_new_session=True)
                 try:
-                    time.sleep(4)
+                    # The first window also loads WebKit from the disk.
+                    time.sleep(10 if name == "tasks" and visit == 1 else 4)
                     if visit == 1 and name == "tasks":
                         page.mouse.click(350, 224)
                         time.sleep(.4)  # The click travels through three processes.
@@ -309,6 +324,10 @@ def windows(browser, folder, report):
                         same(saved.read_text(), before)
                     report[f"{name}_window_memory_mb"] = memory(running.pid)
                     time.sleep(.5)
+                    if pictures:
+                        pictures.mkdir(exist_ok=True)
+                        page.screenshot(path=pictures / f"{name}-{visit}.png")
+                        (pictures / "log.txt").write_text((folder / "log").read_text())
                     page.mouse.click(585, 141)  # The window's own close button.
                     same(running.wait(5), 0)
                 finally:
@@ -338,6 +357,7 @@ def main():
     options.add_argument("--browser", choices=("chromium", "firefox", "webkit"), default="chromium")
     options.add_argument("--axe", type=Path, help="Also look for accessibility problems")
     options.add_argument("--desktop", action="store_true", help="Also check desktop windows")
+    options.add_argument("--pictures", type=Path, help="Keep pictures of the desktop windows in this folder")
     options.add_argument("--report", type=Path, help="Write the measurements to this file")
     chosen = options.parse_args()
     report = {"version": json.loads((ROOT / "package.json").read_text())["version"], "system": platform.platform(terse=True)}
@@ -356,7 +376,7 @@ def main():
             report[f"{name}_page_kb"] = round((APPS / (name + ".html")).stat().st_size / 1024)
         if chosen.desktop:
             with TemporaryDirectory() as folder:
-                windows(browser, Path(folder), report)
+                windows(browser, Path(folder), report, chosen.pictures)
         browser.close()
     # What each host still needs besides the YAVR program.
     report["host_lines"] = {"browser": len((ROOT / "docs/app.mjs").read_text().splitlines()),

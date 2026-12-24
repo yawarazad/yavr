@@ -12,6 +12,7 @@ on:
       - "toolchain/ios/**"
       - "toolchain/ios-touch/**"
       - "toolchain/android_check.py"
+      - "toolchain/app_check.py"
       - "toolchain/ios_check.py"
       - "toolchain/safari_check.py"
       - "toolchain/voice_check.py"
@@ -61,7 +62,7 @@ jobs:
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
       IMAGE: system-images;${{ matrix.image }};google_apis;x86_64
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Start the phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -80,7 +81,7 @@ jobs:
           mkdir tool && tar xf docs/downloads/yavr-$version-linux-x86_64.tar.xz -C tool
           python3 toolchain/android_check.py --yavr tool/*/yavr --serial emulator-5554 \
             --adb $ANDROID_HOME/platform-tools/adb --pictures pictures ${{ matrix.more }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: pictures-android-${{ matrix.name }}
@@ -97,16 +98,47 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Use the apps
         run: |
           version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
           python3 toolchain/ios_check.py --archive "docs/downloads/yavr-$version-macos-aarch64.tar.xz" \
             --device ${{ matrix.device }} --pictures pictures
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: pictures-${{ matrix.device }}
+          path: pictures
+          retention-days: 14
+  # Linux on ARM, so that this also shows that apps work there.
+  browsers:
+    needs: new
+    if: needs.new.outputs.passed == '0' || github.event_name == 'workflow_dispatch'
+    name: Chromium, Firefox and Linux windows
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Get the browsers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y libwebkit2gtk-4.1-0 libgtk-3-bin dbus > apt.log
+          python3 -m venv python && python/bin/pip install -q playwright==1.66.1
+          python/bin/playwright install --with-deps chromium firefox webkit > browsers.log
+          npm pack --silent axe-core@4.14.1
+          echo "e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745  axe-core-4.14.1.tgz" | sha256sum --check
+          tar xzf axe-core-4.14.1.tgz package/axe.min.js
+      - name: Use the apps
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          mkdir -p .build && tar xf docs/downloads/yavr-$version-linux-aarch64.tar.xz -C .build --strip-components 1
+          python/bin/python toolchain/app_check.py --axe package/axe.min.js --desktop --pictures pictures
+          python/bin/python toolchain/app_check.py --axe package/axe.min.js --browser firefox
+          python/bin/python toolchain/app_check.py --axe package/axe.min.js --browser webkit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: pictures-linux
           path: pictures
           retention-days: 14
   safari:
@@ -116,7 +148,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Use the apps and the website
         run: |
           sudo safaridriver --enable
@@ -124,7 +156,7 @@ jobs:
       - name: Listen to an app
         if: ${{ !cancelled() }}
         run: python3 toolchain/voice_check.py --pictures pictures
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
           name: pictures-voice

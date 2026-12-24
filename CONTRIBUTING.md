@@ -48,7 +48,7 @@ GitHub Pages serves `yavr.in` from docs. Keep the file `docs/CNAME`.
 
 **iPhone** · `app-ios.mjs` writes the Xcode project from `toolchain/ios/`. Run `node toolchain/release.mjs` after changing that folder. On a Mac with Xcode, `python3 toolchain/ios_check.py --archive FILE --device iPad` builds apps and uses them on a simulated iPad, or an iPhone without `--device`. The taps are in `toolchain/ios-touch/`.
 
-**Without phones or a Mac** · GitHub runs the Android, iPhone, iPad, Safari and VoiceOver checks when a push changes something that apps use. See `.github/workflows/phones.yml`. To run them by hand, choose Phones and Safari under Actions, then Run workflow. Pictures of every screen are kept for two weeks. A commit that already passed is not checked again.
+**Without phones or a Mac** · GitHub runs the Android, iPhone, iPad, Safari, VoiceOver, Chromium, Firefox and Linux window checks when a push changes something that apps use. See `.github/workflows/phones.yml`. To run them by hand, choose Phones and Safari under Actions, then Run workflow. Pictures of every screen are kept for two weeks. A commit that already passed is not checked again.
 
 Update the table under What we have tried in `docs/platforms.html` after a check passes on a system for the first time.
 
