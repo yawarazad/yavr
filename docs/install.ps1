@@ -11,12 +11,21 @@ param([switch]$Uninstall, [switch]$NoPath)
   $ErrorActionPreference = 'Stop'
   # The progress display makes downloads many times slower in older versions.
   $ProgressPreference = 'SilentlyContinue'
-  $version = '0.1.0-alpha.23'
+  $version = '0.1.0-alpha.24'
   $site = if ($env:YAVR_SITE) { $env:YAVR_SITE } else { 'https://yawarazad.github.io/yavr' }
   $place = if ($env:YAVR_HOME) { $env:YAVR_HOME } else { Join-Path $env:USERPROFILE '.yavr' }
   if (-not [IO.Path]::IsPathRooted($place) -or $place.Contains(';')) { throw 'YAVR_HOME must be a full path without a semicolon.' }
   $place = [IO.Path]::GetFullPath($place).TrimEnd('\')
   $bin = Join-Path $place 'bin'
+  function Write-Step([string]$name, [string]$fact) {
+    Write-Host '  ok ' -ForegroundColor Green -NoNewline
+    Write-Host ($name.PadRight(12) + $fact)
+  }
+  function Get-Size([string]$path) {
+    $bytes = (Get-Item -LiteralPath $path).Length
+    $by = [Globalization.CultureInfo]::InvariantCulture
+    if ($bytes -lt 1e6) { ($bytes / 1e3).ToString('0', $by) + ' KB' } else { ($bytes / 1e6).ToString('0.0', $by) + ' MB' }
+  }
   # Only a folder that this script made is ever replaced or removed.
   $mark = Join-Path $place '.installed-by-yavr'
   if ((Test-Path -LiteralPath $place) -and -not (Test-Path -LiteralPath $mark) -and
@@ -43,9 +52,13 @@ param([switch]$Uninstall, [switch]$NoPath)
 
   if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $place)) { throw "There is no YAVR in $place." }
+    Write-Host 'Removing YAVR'
+    Write-Host ''
     Remove-Item -LiteralPath $place -Recurse -Force
-    if (-not $NoPath) { Edit-Path $false }
-    Write-Host "Removed YAVR from $place. Your programs and saved data are untouched."
+    Write-Step 'Files' $place
+    if (-not $NoPath) { Edit-Path $false; Write-Step 'Path' 'your account' }
+    Write-Host ''
+    Write-Host 'YAVR is gone. Your programs and saved data are untouched.'
     return
   }
 
@@ -59,13 +72,20 @@ param([switch]$Uninstall, [switch]$NoPath)
   $work = Join-Path $parent ('.yavr-new-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $work | Out-Null
   try {
-    Write-Host "Downloading YAVR $version for Windows $chip"
+    $before = if (Test-Path -LiteralPath $mark) { (Get-Content -LiteralPath $mark -Raw).Trim() }
+    if (-not $before) { Write-Host "Installing YAVR $version" }
+    elseif ($before -eq $version) { Write-Host "Installing YAVR $version again" }
+    else { Write-Host "Updating YAVR $before to $version" }
+    Write-Host ''
+    Write-Step 'System' "Windows $chip"
     foreach ($file in "$name.zip", "$name.zip.sha256") {
       Invoke-WebRequest -UseBasicParsing -Uri "$site/downloads/$file" -OutFile (Join-Path $work $file)
     }
     $zip = Join-Path $work "$name.zip"
+    Write-Step 'Download' "$name.zip ($(Get-Size $zip))"
     $wanted = (Get-Content -LiteralPath "$zip.sha256" -Raw).Split(' ')[0]
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $wanted) { throw 'The download is damaged. Try again.' }
+    Write-Step 'Checksum' "SHA-256 $($wanted.Substring(0, 12))...$($wanted.Substring(56, 8)) matches"
     Expand-Archive -LiteralPath $zip -DestinationPath $work
     $new = Join-Path $work 'yavr'
     New-Item -ItemType Directory -Path (Join-Path $new 'bin') | Out-Null
@@ -75,6 +95,7 @@ param([switch]$Uninstall, [switch]$NoPath)
     # Try it before touching what is there.
     $found = & (Join-Path $new 'bin\yavr.exe') --version
     if ($found -ne $version) { throw "This computer cannot run the download. $found" }
+    Write-Step 'Test' "yavr --version prints $found"
     $old = Join-Path $work 'old'
     if (Test-Path -LiteralPath $place) {
       try { Move-Item -LiteralPath $place -Destination $old }
@@ -87,17 +108,29 @@ param([switch]$Uninstall, [switch]$NoPath)
     }
   } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 
-  Write-Host "Installed YAVR in $place"
-  if ($NoPath) { Write-Host "Add $bin to Path to find yavr from every folder." }
-  else {
+  $program = Join-Path $bin 'yavr.exe'
+  Write-Step 'Program' "$program ($(Get-Size $program))"
+  $examples = Join-Path $place 'examples'
+  $count = @(Get-ChildItem -LiteralPath $examples -Recurse -Filter '*.yavr').Count
+  Write-Step 'Examples' "$examples ($count programs)"
+  if (-not $NoPath) {
     Edit-Path $true
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
+    Write-Step 'Path' 'your account, and this window'
   }
   Write-Host ''
-  Write-Host 'It is ready. Try'
+  if ($NoPath) { Write-Host "Add $bin to Path to find yavr from every folder." }
+  else { Write-Host 'YAVR is ready.' }
   Write-Host ''
-  Write-Host '  yavr new hello'
-  Write-Host '  yavr hello\main.yavr'
+  foreach ($line in @(
+      @('yavr new hello', 'Create a project'),
+      @('yavr hello\main.yavr', 'Run it'),
+      @('yavr help', 'See every command'))) {
+    Write-Host ('  ' + $line[0].PadRight(23)) -NoNewline
+    Write-Host $line[1] -ForegroundColor DarkGray
+  }
   Write-Host ''
-  Write-Host "Examples are in $place\examples and the guide is at https://yavr.in/docs.html"
+  Write-Host 'Guide   https://yavr.in/docs.html' -ForegroundColor DarkGray
+  Write-Host 'Update  Run the same command again' -ForegroundColor DarkGray
+  Write-Host 'Remove  & ([scriptblock]::Create((irm https://yavr.in/install.ps1))) -Uninstall' -ForegroundColor DarkGray
 } $Uninstall.IsPresent $NoPath.IsPresent

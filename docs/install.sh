@@ -11,7 +11,7 @@ set -eu
 
 # The whole script is one function, so a broken download runs nothing.
 main() {
-  version=0.1.0-alpha.23
+  version=0.1.0-alpha.24
   site=${YAVR_SITE:-https://yawarazad.github.io/yavr}
   home=${YAVR_HOME:-$HOME/.yavr}
   change_path=yes remove=no
@@ -35,12 +35,37 @@ main() {
       fail "$home holds something else. Move it away or set YAVR_HOME."
   fi
   settings
+  looks
   if [ $remove = yes ]; then uninstall; else install; fi
 }
 
 fail() {
-  echo "YAVR: $*" >&2
+  echo "${red:-}error:${off:-} $*" >&2
   exit 1
+}
+
+# Colors and a progress bar are for people, not for files and logs.
+looks() {
+  bold='' dim='' green='' red='' off='' mark=ok
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    esc=$(printf '\033')
+    bold="$esc[1m" dim="$esc[2m" green="$esc[32m" red="$esc[1;31m" off="$esc[0m"
+  fi
+  case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in *UTF-8* | *utf8* | *utf-8*) mark=✓ ;; esac
+}
+
+step() {
+  printf '  %s%s%s %-11s %s\n' "$green" "$mark" "$off" "$1" "$2"
+}
+
+# 1234567 becomes 1.2 MB.
+size() {
+  awk -v n="$1" 'BEGIN { if (n < 1e6) printf "%.0f KB", n / 1e3; else printf "%.1f MB", n / 1e6 }'
+}
+
+# A path as people write it.
+short() {
+  case $1 in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf %s "$1" ;; esac
 }
 
 # The file that the shell reads when it starts.
@@ -85,16 +110,24 @@ link() {
 
 uninstall() {
   [ -d "$home" ] || fail "There is no YAVR in $home."
+  echo "${bold}Removing YAVR$off"
+  echo
   places | while IFS= read -r folder; do
-    if ours "$folder/yavr"; then rm -f "$folder/yavr"; fi
+    if ours "$folder/yavr"; then
+      rm -f "$folder/yavr"
+      step Link "$(short "$folder/yavr")"
+    fi
   done
   rm -rf "$home"
+  step Files "$(short "$home")"
   if [ -f "$file" ] && grep -Fqx "$line" "$file"; then
     # Write into the same file, because it may be a link.
     rest=$(grep -Fvx "$line" "$file" || true; echo .)
     printf %s "${rest%.}" >"$file"
+    step Settings "$(short "$file")"
   fi
-  echo "Removed YAVR from $home. Your programs and saved data are untouched."
+  echo
+  echo "YAVR is gone. Your programs and saved data are untouched."
 }
 
 install() {
@@ -123,14 +156,26 @@ install() {
   work=$(mktemp -d "$home-new.XXXXXX")
   trap 'rm -rf "$work"' EXIT
   trap 'exit 1' HUP INT TERM
-  echo "Downloading YAVR $version for $system $chip"
-  get "$name.tar.xz"
+  before=
+  [ ! -e "$home" ] || before=$(cat "$home/.installed-by-yavr")
+  case $before in
+    '') echo "${bold}Installing YAVR $version$off" ;;
+    "$version") echo "${bold}Installing YAVR $version again$off" ;;
+    *) echo "${bold}Updating YAVR $before to $version$off" ;;
+  esac
+  echo
+  step System "$system $chip"
+  get "$name.tar.xz" show
   get "$name.tar.xz.sha256"
+  packed=$(wc -c <"$work/$name.tar.xz")
+  step Download "$name.tar.xz ($(size "$packed"))"
   (cd "$work" && if command -v sha256sum >/dev/null; then
     sha256sum -c "$name.tar.xz.sha256"
   else
     shasum -a 256 -c "$name.tar.xz.sha256"
   fi) >/dev/null 2>&1 || fail "The download is damaged. Try again."
+  sum=$(cut -c 1-64 "$work/$name.tar.xz.sha256")
+  step Checksum "SHA-256 $(printf %s "$sum" | cut -c 1-12)...$(printf %s "$sum" | cut -c 57-64) matches"
   tar -xf "$work/$name.tar.xz" -C "$work"
   mkdir "$work/yavr" "$work/yavr/bin"
   mv "$work/$name/yavr" "$work/yavr/bin/yavr"
@@ -141,6 +186,7 @@ install() {
   [ "$found" = "$version" ] ||
     fail "This computer cannot run the download. $found
 Build it from source instead: $site/platforms.html#source"
+  step Test "yavr --version prints $found"
 
   if [ -e "$home" ]; then mv "$home" "$work/old"; fi
   if ! mv "$work/yavr" "$home"; then
@@ -148,40 +194,49 @@ Build it from source instead: $site/platforms.html#source"
     fail "Cannot write $home"
   fi
 
+  step Program "$(short "$home/bin/yavr") ($(size "$(wc -c <"$home/bin/yavr")"))"
+  count=$(find "$home/examples" -name '*.yavr' | wc -l | tr -d ' ')
+  step Examples "$(short "$home/examples") ($count programs)"
+
   if [ $change_path = yes ]; then
     case :$PATH: in *":$home/bin:"*) ;; *) link ;; esac
+    places | while IFS= read -r folder; do
+      if ours "$folder/yavr"; then step Link "$(short "$folder/yavr")"; fi
+    done
     mkdir -p "$(dirname "$file")"
     if ! grep -Fqx "$line" "$file" 2>/dev/null; then
       # Do not join a last line that has no end.
       if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >>"$file"; fi
       echo "$line" >>"$file"
     fi
+    step PATH "$(short "$file")"
   fi
 
-  echo "Installed YAVR $version in $home"
   echo
   other=$(command -v yavr 2>/dev/null || true)
   if [ "$other" = "$home/bin/yavr" ] || ours "$other"; then
-    echo "It is ready. Try"
+    echo "${bold}YAVR is ready.$off"
   else
     if [ -n "$other" ]; then
       echo "Another yavr is in $other and may be found first."
-      echo
     fi
     if [ $change_path = no ]; then
-      echo "To find yavr from every folder, add $home/bin to PATH. Then try"
+      echo "To find yavr from every folder, add $home/bin to PATH."
     elif (: </dev/tty >/dev/tty) 2>/dev/null && [ -t 1 ] && [ -x "${SHELL:-}" ]; then
       fresh=yes
-      echo "It is ready. Try"
+      echo "${bold}YAVR is ready.$off"
     else
-      echo "Open a new terminal and try"
+      echo "${bold}YAVR is ready in every new terminal.$off"
     fi
   fi
   echo
-  echo "  yavr new hello"
-  echo "  yavr hello/main.yavr"
+  hint "yavr new hello" "Create a project"
+  hint "yavr hello/main.yavr" "Run it"
+  hint "yavr help" "See every command"
   echo
-  echo "Examples are in $home/examples and the guide is at https://yavr.in/docs.html"
+  echo "${dim}Guide   https://yavr.in/docs.html"
+  echo "Update  Run the same command again"
+  echo "Remove  curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall$off"
   # With no folder to link from, carry on in a new shell that finds yavr.
   if [ "${fresh:-no}" = yes ]; then
     rm -rf "$work"
@@ -192,9 +247,17 @@ Build it from source instead: $site/platforms.html#source"
   fi
 }
 
+hint() {
+  printf '  %-22s %s%s%s\n' "$1" "$dim" "$2" "$off"
+}
+
 get() {
   if command -v curl >/dev/null; then
-    curl -fsSL --retry 2 -o "$work/$1" "$site/downloads/$1"
+    if [ "${2:-}" = show ] && [ -t 2 ]; then
+      curl -fL --progress-bar --retry 2 -o "$work/$1" "$site/downloads/$1" && printf '\033[1A\033[2K' >&2
+    else
+      curl -fsSL --retry 2 -o "$work/$1" "$site/downloads/$1"
+    fi
   elif command -v wget >/dev/null; then
     wget -q -O "$work/$1" "$site/downloads/$1"
   else

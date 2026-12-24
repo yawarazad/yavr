@@ -1,4 +1,4 @@
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha23";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha24";
 // People bring habits from other languages. When something does not exist here,
 // say how YAVR writes it. Every piece of code in these texts is tested.
 const written = new Map([

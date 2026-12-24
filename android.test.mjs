@@ -277,5 +277,5 @@ test("names and versions for Google Play are checked", () => {
     run("android", "--version", "1.5"),
     /E201 Give --version a whole number/,
   );
-  assert.match(run("app", "--version", "2"), /E000 YAVR/);
+  assert.match(run("app", "--version", "2"), /This is not how build works/);
 });

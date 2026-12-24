@@ -1,6 +1,6 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha23";
-import { portable } from "./docs/portable.mjs?v=alpha23";
-import { emitCheckedWasm } from "./docs/wasm.mjs?v=alpha23";
+import { prepare } from "./docs/yavr.mjs?v=alpha24";
+import { portable } from "./docs/portable.mjs?v=alpha24";
+import { emitCheckedWasm } from "./docs/wasm.mjs?v=alpha24";
 import { emitCheckedC } from "./compiler.mjs";
 
 const limit = 10000;

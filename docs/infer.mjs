@@ -1,6 +1,6 @@
-import { callable, meant } from "./hints.mjs?v=alpha23";
-import { builtins, collectionFunctions } from "./standard.mjs?v=alpha23";
-import { parameters, showType } from "./types.mjs?v=alpha23";
+import { callable, meant } from "./hints.mjs?v=alpha24";
+import { builtins, collectionFunctions } from "./standard.mjs?v=alpha24";
+import { parameters, showType } from "./types.mjs?v=alpha24";
 const handled = new Set(
   "print range len sum str int arg args lines".split(" "),
 );

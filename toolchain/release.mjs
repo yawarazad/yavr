@@ -48,6 +48,7 @@ const versioned = [
   "app-page.mjs",
   "cli.mjs",
   "compiler.mjs",
+  "console.mjs",
   "cross.mjs",
   "lsp.mjs",
   "native.mjs",

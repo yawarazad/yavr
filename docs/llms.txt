@@ -1,6 +1,6 @@
 # YAVR
 
-> YAVR 0.1.0-alpha.23 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
+> YAVR 0.1.0-alpha.24 is an open-source general-purpose language for people and AI coding tools. A single line is a valid program. Use .yavr files.
 
 ## Install
 

@@ -2,7 +2,7 @@
   "name": "yavr",
   "displayName": "YAVR",
   "description": "Errors as you type, debugging, formatting, completion and types for the YAVR language.",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "publisher": "yawarazad",
   "license": "Apache-2.0",
   "repository": {

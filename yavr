@@ -27,6 +27,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { http, serveWorker } from "./toolchain/source-http.mjs";
 import { isUtf8 } from "node:buffer";
+import { isatty } from "node:tty";
 import { writeSync } from "node:fs";
 import {
   MessageChannel,
@@ -290,6 +291,12 @@ const execute = () =>
         for (let left; (left = end - Date.now()) > 0;)
           Atomics.wait(signal, 0, 0, Math.min(left, 1e9));
       },
+    },
+    // 0 is a file or pipe, 1 a terminal and 2 a terminal with colors.
+    terminal(fd) {
+      const { NO_COLOR, TERM, CLICOLOR_FORCE } = process.env;
+      if (CLICOLOR_FORCE && CLICOLOR_FORCE !== "0") return 2;
+      return !isatty(fd) ? 0 : NO_COLOR || TERM === "dumb" ? 1 : 2;
     },
     write(text) {
       writeAll(1, text);

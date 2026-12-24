@@ -1,5 +1,5 @@
-import { timeOperation } from "./time.mjs?v=alpha23";
-import { commandInterface, readInputs } from "./command.mjs?v=alpha23";
+import { timeOperation } from "./time.mjs?v=alpha24";
+import { commandInterface, readInputs } from "./command.mjs?v=alpha24";
 import {
   textFunctions,
   textOperation,
@@ -13,18 +13,18 @@ import {
   timeFunctions,
   httpFunctions,
   compareText,
-} from "./standard.mjs?v=alpha23";
-import { Json, jsonOperation } from "./json.mjs?v=alpha23";
-import { checkedFloat, floatOperation } from "./float.mjs?v=alpha23";
+} from "./standard.mjs?v=alpha24";
+import { Json, jsonOperation } from "./json.mjs?v=alpha24";
+import { checkedFloat, floatOperation } from "./float.mjs?v=alpha24";
 import {
   Decimal,
   decimalOperation,
   decimalUnits,
-} from "./decimal.mjs?v=alpha23";
-import { link, describeProject, formatProject } from "./project.mjs?v=alpha23";
-import { validate } from "./check.mjs?v=alpha23";
-import { method, shape } from "./hints.mjs?v=alpha23";
-import { isFunction } from "./types.mjs?v=alpha23";
+} from "./decimal.mjs?v=alpha24";
+import { link, describeProject, formatProject } from "./project.mjs?v=alpha24";
+import { validate } from "./check.mjs?v=alpha24";
+import { method, shape } from "./hints.mjs?v=alpha24";
+import { isFunction } from "./types.mjs?v=alpha24";
 // YAVR preview. Parse into a small expression tree, then prepare functions to run.
 const levels = ["or", "and", "== != < > <= >=", "+ -", "* / %"].map((s) =>
   s.split(" "),

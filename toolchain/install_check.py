@@ -137,7 +137,7 @@ def main():
             known = {"PATH": f"{folder}:/usr/bin:/bin"}
             code, out = run(**known)
             found = subprocess.run(["yavr", "--version"], env={**env, **known}, capture_output=True, text=True)
-            check("works at once in the same terminal", found.stdout.strip() == version and "It is ready" in out, out)
+            check("works at once in the same terminal", found.stdout.strip() == version and "YAVR is ready." in out, out)
             run(**known)
             run("--uninstall", **known)
             check("removes its link", not (folder / "yavr").is_symlink())

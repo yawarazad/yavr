@@ -319,7 +319,7 @@ static int runNative(const string &code,const std::vector<string> &args) {
 }
 enum Action { Read, Stdin, Mkdir, Create, Compile, HasCompiler, Finish, Encode, Bytes, Targets,
               ReadLine, ReadText, WriteText, Write, Warn, HttpNext, HttpReply, HttpFetch, HttpFetchAll, RunNative, ReadExact,
-              WriteBytes, ReadBytes, Secret, Pending };
+              WriteBytes, ReadBytes, Secret, Pending, Terminal };
 #include "http.h"
 static bool validText(const string &s);
 [[maybe_unused]] static int files_text(const unsigned char *s,size_t size) {
@@ -501,6 +501,29 @@ static JSValue host(JSContext *ctx, JSValueConst, int, JSValueConst *args, int a
         if (action==Encode) {
             const auto text=arg(0);
             return JS_NewArrayBufferCopy(ctx,(const uint8_t*)text.data(),text.size());
+        }
+        // 0 is a file or pipe, 1 a terminal and 2 a terminal with colors.
+        if (action==Terminal) {
+            int32_t fd=1;
+            JS_ToInt32(ctx,&fd,args[0]);
+            auto set=[](const char *name){const char *v=std::getenv(name);return string(v?v:"");};
+            const string force=set("CLICOLOR_FORCE");
+            const bool forced=!force.empty() && force!="0";
+#ifdef _WIN32
+            bool shown=_isatty(fd);
+            bool color=true;
+            if (shown) {
+                // Consoles of Windows 10 and later understand colors when asked.
+                HANDLE console=GetStdHandle(fd==2?STD_ERROR_HANDLE:STD_OUTPUT_HANDLE);
+                DWORD flags=0;
+                color=GetConsoleMode(console,&flags) && SetConsoleMode(console,flags|0x0004);
+            }
+#else
+            const bool shown=isatty(fd),color=true;
+#endif
+            if (forced) return JS_NewInt32(ctx,2);
+            const bool plain=!set("NO_COLOR").empty() || set("TERM")=="dumb" || !color;
+            return JS_NewInt32(ctx,!shown?0:plain?1:2);
         }
         if (action==Finish) {
             int32_t code=2;
@@ -855,6 +878,7 @@ static int start(int argc,char **argv) {
     fn("writeText",2,WriteText);
     fn("write",1,Write);
     fn("warn",1,Warn);
+    fn("terminal",1,Terminal);
     auto fileFn=[&](const char *name,int n,FileAction action){
         JS_SetPropertyStr(ctx,api,name,JS_NewCFunctionMagic(ctx,files,name,n,JS_CFUNC_generic_magic,action));
     };

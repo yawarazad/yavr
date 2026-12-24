@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.23 · 23 December 2026 · Experimental**
+**0.1.0-alpha.24 · 23 December 2026 · Experimental**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -699,6 +699,8 @@ After an event the app calls `update`, then `view`, then `save`. Changes made by
 `W001` reports a variable that no code reads, as in `Unused variable totl. Did you mean total?` An assignment to a misspelled name creates a new variable, and this warning is how the checker catches it. Start a name with an underscore to silence it. Warnings go to standard error and never change the exit code. `check --json` lists them under `warnings`.
 
 Messages also know common habits from other languages, such as `def`, `elif`, `x++` and `items[0]`, and say how YAVR writes them. A misspelled function, variable or field names the closest one that exists. [The hints](docs/hints.mjs) are only words: the codes and positions do not change.
+
+In a terminal the line of code follows each message, tests end with a count and the time, and builds show their size. Pipes, files and `--json` never get these extras. `NO_COLOR` turns the colors off and `CLICOLOR_FORCE=1` shows everything everywhere. `yavr help` lists the commands and `yavr COMMAND --help` explains one. [Terminal tests](console.test.mjs)
 
 A program with several mistakes gets one line for each, in source order and up to 20. Mistakes that only follow from another are left out: a statement is reported once, and a name whose value is wrong is not reported where it is used. Syntax errors come first, because types are checked only when every line can be read. With `--json`, the usual fields describe the first mistake the checker met and `errors` lists all of them when there are several.
 

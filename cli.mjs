@@ -1,4 +1,4 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha23";
+import { compare, prepare } from "./docs/yavr.mjs?v=alpha24";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
 import { androidApp, isAndroidApp } from "./app-android.mjs";
@@ -15,12 +15,24 @@ import {
   windowsApp,
 } from "./app-window.mjs";
 import { emitC, emitHeader } from "./compiler.mjs";
+import {
+  buildReport,
+  doctorReport,
+  help,
+  isCommand,
+  mistake,
+  newProject,
+  paint,
+  testReport,
+  unknownCommand,
+} from "./console.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha23";
+import { format } from "./docs/format.mjs?v=alpha24";
 import { languageServer } from "./lsp.mjs";
 import { debugAdapter } from "./dap.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha23";
-const version = "0.1.0-alpha.23";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha24";
+const version = "0.1.0-alpha.24";
+const buildOptions = ["--entry", "-o", "--target", "--id", "--version"];
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";
   const end = (path) =>
@@ -30,6 +42,9 @@ export function main(argv, host) {
   const sibling = (path, name) => path.slice(0, end(path)) + name;
   const join = (path, name) => path + slash + name;
   const ok = (text) => ({ code: 0, text });
+  // Results go to standard output, mistakes to standard error.
+  const [out, err] = [1, 2].map((fd) => paint(host.terminal?.(fd) ?? 0));
+  const started = Date.now();
   const separator =
     argv[0] === "test" && argv.includes("--targets") ? -1 : argv.indexOf("--");
   const forwarded = separator < 0 ? [] : argv.splice(separator).slice(1);
@@ -40,6 +55,22 @@ export function main(argv, host) {
   const json = !fast && argv.at(-1) === "--json";
   if (json) argv.pop();
   if (argv[0]?.endsWith(".yavr") || argv[0] === "-") argv.unshift("run");
+  const explain = (command) => ({
+    code: 2,
+    text: help(version, isCommand(command) ? command : "", err),
+  });
+  if (unclear) return explain("run");
+  if (!argv.length || ["help", "--help", "-h"].includes(argv[0])) {
+    const topic = argv[1] ?? "";
+    if (topic && !isCommand(topic)) argv.splice(0, 2, topic);
+    else return ok(help(version, topic, out));
+  } else if (
+    isCommand(argv[0]) &&
+    argv.length === 2 &&
+    separator < 0 &&
+    ["--help", "-h"].includes(argv[1])
+  )
+    return ok(help(version, argv[0], out));
   if (
     ["run", "test", "check", "inspect", "build"].includes(argv[0]) &&
     (!argv[1] ||
@@ -55,30 +86,19 @@ export function main(argv, host) {
   )
     argv.splice(1, 0, "main.yavr");
   const [mode, file, ...rest] = argv;
-  const usage = `YAVR ${version}
-  yavr FILE.yavr [arguments...]
-  yavr --native FILE.yavr [arguments...]
-  yavr new DIRECTORY
-  yavr run FILE [--json] [-- arguments...]
-  yavr check|test|inspect FILE [--json]
-  yavr test [FILE] --targets native,wasm [--case TITLE] [--call N] [--timeout-ms N] [--json]
-  yavr call FILE FUNCTION INTEGER [--json]
-  yavr compare BEFORE AFTER FUNCTION LOW HIGH [--json]
-  yavr build [FILE] [--entry FUNCTION] [-o OUTPUT]
-  yavr build [FILE] --target app|android|desktop|windows|macos [-o OUTPUT]
-  yavr build [FILE] --target play|ios --id com.example.app [--version N] [-o OUTPUT]
-  yavr build [FILE] --target wasm|lib|header [-o OUTPUT]
-  yavr add FOLDER|GIT_ADDRESS [VERSION]
-  yavr install
-  yavr remove PACKAGE
-  yavr format FILE... [--check]
-  yavr lsp|dap
-  yavr doctor [--verify] [--json]
-
-Omit FILE for main.yavr in run, test, check, inspect or build.`;
-  if (unclear) return { code: 2, text: usage + "\n" };
-  if (!mode || mode === "--help") return ok(usage + "\n");
-  if (mode === "--version") return ok(version + "\n");
+  const refuse = (message) => ({
+    code: 2,
+    text: json
+      ? JSON.stringify({ code: "E000", message }) + "\n"
+      : `${err.bad("error:")} ${message}\n`,
+  });
+  if (mode === "--version" || mode === "-v" || mode === "version")
+    return ok(version + "\n");
+  if (!isCommand(mode))
+    return refuse(
+      unknownCommand(mode, (path) => host.readText(path) !== undefined) +
+        "\nSee every command with yavr help",
+    );
   const words = { add: [1, 2], remove: [1, 1], install: [0, 0] }[mode];
   if (words && separator < 0) {
     const given = argv.slice(1);
@@ -87,7 +107,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       given.length > words[1] ||
       given.some((word) => !word || word.startsWith("-"))
     )
-      return { code: 2, text: usage + "\n" };
+      return explain(mode);
     try {
       const output = managePackages(mode, given, host);
       return ok(json ? JSON.stringify({ output }) + "\n" : output);
@@ -111,7 +131,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     const only = argv.includes("--check");
     const files = argv.slice(1).filter((word) => word !== "--check");
     if (!files.length || files.some((name) => name.startsWith("--")))
-      return { code: 2, text: usage + "\n" };
+      return explain(mode);
     let text = "",
       code = 0;
     for (const name of files)
@@ -191,23 +211,10 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       wasmEngine: host.wasmEngine,
       found: host.hasCompiler(),
     };
-    return ok(
-      json
-        ? JSON.stringify(report) + "\n"
-        : "YAVR " +
-            report.version +
-            " · " +
-            report.platform +
-            "\nNative compiler " +
-            host.cc +
-            (report.found
-              ? " found"
-              : " missing. Install GCC or Clang to use build.") +
-            "\n",
-    );
+    return ok(json ? JSON.stringify(report) + "\n" : doctorReport(report, out));
   }
-  function invalid() {
-    throw Object.assign(new Error(usage), { code: "E000" });
+  function invalid(message = `This is not how ${mode} works.`) {
+    throw Object.assign(new Error(message), { code: "E000" });
   }
   function integer(x) {
     if (!/^-?[0-9]+$/.test(x)) invalid();
@@ -216,12 +223,16 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
   function standardInput() {
     return host.stdin(0);
   }
+  const sourceOf = (unit) =>
+    err.terminal && file !== "-"
+      ? host.readText(unit ? sibling(file, unit) : file)
+      : undefined;
   // Report warnings on standard error, away from the program's own output.
   function warned(program) {
     if (!json)
       for (const w of program.warnings)
         host.warn(
-          `${sibling(file, w.file)}:${w.line}:${w.column} ${w.code} ${w.message}\n`,
+          mistake({ ...w, file: sibling(file, w.file) }, sourceOf(w.file), err),
         );
     return program;
   }
@@ -265,13 +276,7 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
     };
     for (const [name, body] of Object.entries(files))
       host.create(join(dir, name), body);
-    return (
-      "Created " +
-      join(dir, "main.yavr") +
-      " and " +
-      join(dir, "greetings.yavr") +
-      "\n"
-    );
+    return newProject(dir, join, out);
   }
   try {
     if (!file || (separator >= 0 && mode !== "run")) invalid();
@@ -328,17 +333,10 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         for (let i = 0; i < rest.length; i += 2) {
           const key = rest[i],
             value = rest[i + 1];
+          if (key.startsWith("-") && !buildOptions.includes(key))
+            invalid(`build has no option ${key}.`);
           if (
-            ![
-              "--entry",
-              "-o",
-              "--target",
-              "--id",
-              "--version",
-              "--targets",
-              "--case",
-              "--timeout-ms",
-            ].includes(key) ||
+            !buildOptions.includes(key) ||
             !value ||
             value.startsWith("-") ||
             options.has(key)
@@ -519,7 +517,18 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
         } catch (e) {
           throw Object.assign(Error(e.message), { code: "E201" });
         }
-        output = "Built " + dest + "\n" + news;
+        const made = out.terminal && kind !== "folder" && host.readBytes(dest);
+        output =
+          buildReport(
+            {
+              dest,
+              kind,
+              bytes: made ? made.byteLength : undefined,
+              ms: Date.now() - started,
+              windows: host.windows,
+            },
+            out,
+          ) + news;
       } else if (mode === "call" && rest.length === 2)
         output =
           String(prepare(source).invoke(rest[0], integer(rest[1]))) + "\n";
@@ -545,6 +554,10 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           }
         }
         output = program.executeMode(mode);
+        if (mode === "test")
+          output = testReport(output, Date.now() - started, out);
+        else if (mode === "check" && out.terminal)
+          output = `${out.good("OK")} ${file} has no mistakes\n`;
       } else invalid();
     }
     if (!json) return ok(output);
@@ -561,11 +574,28 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
       ...e,
       file: place(e.file),
     }));
+    if (!json && code === "E000")
+      return {
+        text: `${err.bad("error:")} ${message}\n\n${help(version, mode, err)}`,
+        code: 2,
+      };
+    const sourceAt = (path) =>
+      err.terminal && path && path !== "-" ? host.readText(path) : undefined;
+    if (!json && code === "T001" && err.terminal)
+      return {
+        text: testReport(message, Date.now() - started, err, (i) => {
+          const bad = tests.filter((t) => !t.passed)[i];
+          return bad && [bad.line, bad.column, sourceAt(place(bad.file))];
+        }),
+        code: 1,
+      };
     if (errors.length > 1 && !json) {
       const shown = errors
         .slice(0, 20)
-        .map((e) => `${e.file}:${e.line}:${e.column} ${e.code} ${e.message}\n`);
+        .map((e) => mistake(e, sourceAt(e.file), err));
       if (errors.length > 20) shown.push(`${errors.length - 20} more\n`);
+      if (err.terminal)
+        shown.push(`\n${err.bad(`${errors.length} mistakes`)}\n`);
       return { text: shown.join(""), code: 2 };
     }
     const text = json
@@ -578,15 +608,11 @@ Omit FILE for main.yavr in run, test, check, inspect or build.`;
           tests,
           errors: errors.length > 1 ? errors : undefined,
         })
-      : origin +
-        ":" +
-        (line || 1) +
-        ":" +
-        (column || 1) +
-        " " +
-        code +
-        " " +
-        message;
+      : mistake(
+          { file: origin, line, column, code, message },
+          sourceAt(origin),
+          err,
+        ).trimEnd();
     return {
       text: text + "\n",
       code: code === "T001" ? 1 : code.startsWith("R") ? 3 : 2,

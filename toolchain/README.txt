@@ -1,4 +1,4 @@
-YAVR 0.1.0-alpha.23   ·   Linux x86-64
+YAVR 0.1.0-alpha.24   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build uses glibc 2.31 or newer. Use trusted code. Run from the extracted directory.

@@ -20,13 +20,13 @@
       property="og:description"
       content="See what is new in each version of YAVR, with examples to run, and what changed in earlier releases."
     />
-    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha23" />
+    <meta property="og:image" content="https://yawarazad.github.io/yavr/preview.jpg?v=alpha24" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha23" />
+    <link rel="stylesheet" href="style.css?v=alpha24" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#alpha24">Alpha 24</a><a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -166,6 +166,24 @@
             YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
             versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
+          <h2 id="alpha24">0.1.0-alpha.24</h2>
+          <p class="date">24 December 2026</p>
+          <p>
+            <strong>A terminal that explains itself.</strong> Every command now says what happened and what to do next.
+          </p>
+          <pre>main.yavr:2:7 E101 Unknown name totl. Did you mean total?
+  2 | print totl
+    |       ^^^^</pre>
+          <ul>
+            <li>Mistakes and failed tests show their line of code, with a mark below the place.</li>
+            <li><code>yavr help</code> lists all commands by purpose. <code>yavr build --help</code> explains one.
+              A misspelled command gets a suggestion.</li>
+            <li>Tests end with a count and the time. Builds show the size, the time and how to start the result.</li>
+            <li>The <a href="platforms.html#install">installer</a> shows each step: download, checksum, test and every
+              file it changes. <code>yavr</code> works at once in the same terminal.</li>
+            <li>Pipes, editors and <code>--json</code> get the same plain text as before. <code>NO_COLOR</code> turns the
+              colors off.</li>
+          </ul>
           <h2 id="alpha23">0.1.0-alpha.23</h2>
           <p class="date">24 December 2026</p>
           <p>
@@ -726,6 +744,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha23"></script>
+    <script src="ui.js?v=alpha24"></script>
   </body>
 </html>
