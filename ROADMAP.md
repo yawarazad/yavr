@@ -15,6 +15,7 @@
 | 4 · Applications and games | Complete in Alpha 20 · Apps and games work in browsers and Linux windows | Deliver an accessible app and a playable game on desktop and the web. |
 | 5 · Mobile and distribution | Nearly done · Windows, macOS, Linux, Android and iPhone | Install, run, update and debug real builds on all supported target families. |
 | 6 · 1.0 compatibility | In progress | Freeze the language and tools against a public conformance suite. |
+| 7 · After 1.0 | Planned | People who did not write YAVR choose it for real work and publish packages for it. |
 
 ## How we choose what to build
 
@@ -147,6 +148,70 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 - [x] Review [outside code](spec/outside-code.md), report handling and release provenance. GitHub rebuilds every download and compares it.
 - [ ] Test upgrades of sample projects across two release candidates. The [first](https://yavr.in/releases.html#rc1) passes from Alpha 25 and the [second](https://yavr.in/releases.html#rc2) from Alpha 25 and the first.
 
+## Phase 7 · After 1.0
+
+On 24 December 2026 we tried 59 small things that people coming from Python, JavaScript, Go or Rust would expect. Most of what failed is on this list. The order can change when a real program needs something sooner.
+
+**Decide before 1.0**
+
+- [ ] Values inside text. `"n is {n}"` prints the braces today, so giving them a meaning later would change what existing programs print. Either add it before 1.0 or keep joining text with `+` for good.
+- [ ] Fix what the first outside testers find confusing. Rules are cheap to change now and expensive later.
+
+**1.1 · Everyday gaps** · Program to write first: a dice game with a high score table, and a report from a CSV file.
+
+- [ ] Random numbers, with a seed so that tests can repeat them.
+- [ ] Mathematics: `floor`, `ceil`, powers, logarithms, sine and cosine.
+- [ ] Lists: find an item, test whether a list contains it, reverse, and loop with a position.
+- [ ] Text: find a position, pad to a width, loop over characters, and write text over several lines.
+- [ ] `match` on numbers and text, as well as on enums.
+- [ ] Maps with `Int` and enum keys, and sets.
+- [ ] Read and write CSV.
+- [ ] Environment variables, a chosen exit status, and printing to the error stream.
+
+**1.2 · Larger programs** · Program to write first: a backup tool that compares and compresses folders.
+
+- [ ] Bytes, binary files, Base64 and SHA-256.
+- [ ] Run another program and read its output.
+- [ ] Turn JSON into a record directly, with an error that names the wrong field.
+- [ ] Records and enums with type parameters, such as `Tree<T>`.
+- [ ] Say what a type parameter must support, so that one function can compare or sort any suitable type.
+- [ ] Text patterns, for searching and checking input.
+- [ ] Default values for parameters, and arguments given by name.
+
+**1.3 · Services and work at the same time** · Program to write first: a chat service with a hundred people connected.
+
+- [ ] Do several things at once without shared changing data. Requests are answered one at a time today.
+- [ ] Listen beyond this computer, stream long answers, and support WebSocket.
+- [ ] A database package, so that nobody has to write C declarations for SQLite.
+- [ ] Use several processor cores.
+
+**Apps**
+
+- [ ] Several screens, images, dates, choices from a list, and app icons.
+- [ ] Requests to the web from an app.
+- [ ] Notifications, camera and location, each with its permission, when a program needs them.
+- [ ] Publish one app on Google Play and one on the App Store.
+
+**Tools and speed**
+
+- [ ] Build native programs without installing a C compiler. This is the largest obstacle for beginners on Windows.
+- [ ] Compile whole programs to the web [through C](spec/wasm-from-c.md).
+- [ ] Bring the slowest [text task](docs/benchmarks.html#heavy) from about 7 times the time of C to under 3.
+- [ ] A profiler that shows which lines take the time, and a report of which lines the tests reach.
+- [ ] Documentation made from the comments in a package.
+- [ ] Conditional breakpoints.
+
+**Trust and people** · These decide whether a language is used, more than any feature.
+
+- [ ] A page where people can find packages, and ten useful packages, some by other authors.
+- [ ] A tutorial for a person who has never programmed, tested with such people.
+- [ ] Three programs in daily use by people who did not write YAVR.
+- [ ] More than one person who can review and release YAVR.
+- [ ] Signed downloads for Windows and macOS, and installation through winget and Homebrew.
+- [ ] An outside security review.
+
+**Not planned** · There is one way to write each thing. We do not plan classes with inheritance, exceptions, null, macros, a second form of `if` inside expressions, or list comprehensions. An exact error already names the form to use for most of these.
+
 ## Throughout development
 
 - **People and AI** · Keep a short versioned [language guide](docs/llms.txt), runnable examples and structured fixes. [Formatting, a language server](SPEC.md#94-formatting-and-editors) and a [VS Code extension](editors/vscode) work since Alpha 19. Every mistake is [reported at once](mistakes.test.mjs). [Renaming](rename.test.mjs) proves that every other name keeps its meaning. A [debugger](debug.test.mjs) works since Alpha 22. Measure first-run success, repair attempts and time to a correct program for people and models separately.
@@ -161,4 +226,4 @@ Acceptance requires recorded runs on each claimed configuration. Keep experiment
 
 **WebAssembly experiment** · Eight whole programs, including all five above, compiled to WebAssembly from the C backend's output and matched their native versions. [Read the findings](spec/wasm-from-c.md).
 
-**Next** · Choose the next programs. Then decide whether to adopt the C route for the web, which would let the [separate WebAssembly backend](docs/wasm.mjs) stay small.
+**Next** · Hear from the first outside testers, settle the two decisions above, and release 1.0. Then start with the [everyday gaps](#phase-7--after-10).
