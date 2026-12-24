@@ -7,22 +7,22 @@ import {
   valueFunctions,
   httpFunctions,
   collectionFunctions,
-} from "./docs/standard.mjs?v=alpha26";
+} from "./docs/standard.mjs?v=rc1";
 import { jsonRuntime } from "./native-json.mjs";
 import { httpRuntime, httpValues } from "./native-http.mjs";
 import { filesRuntime, filesValues, timeRuntime } from "./native-files.mjs";
 // Experimental lowering of checked programs to C11 + overflow builtins.
 // Variables get compiler-owned names. Emit each expression in source order.
-import { variants } from "./docs/check.mjs?v=alpha26";
-import { parameters, isFunction } from "./docs/types.mjs?v=alpha26";
+import { variants } from "./docs/check.mjs?v=rc1";
+import { parameters, isFunction } from "./docs/types.mjs?v=rc1";
 import { memoryRuntime, stackRuntime } from "./memory.mjs";
 import { collectionRuntime, textRuntime } from "./native-collections.mjs";
 import { mapRuntime } from "./maps.mjs";
 import { foreignRuntime } from "./native-foreign.mjs";
 import { decimalRuntime } from "./native-decimal.mjs";
 import { floatRuntime, decimalToFloat } from "./native-float.mjs";
-import { portable } from "./docs/portable.mjs?v=alpha26";
-import { prepare } from "./docs/yavr.mjs?v=alpha26";
+import { portable } from "./docs/portable.mjs?v=rc1";
+import { prepare } from "./docs/yavr.mjs?v=rc1";
 
 const prelude = String.raw`
 #include <stdlib.h>

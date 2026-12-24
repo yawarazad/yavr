@@ -23,7 +23,9 @@ const programs = execFileSync("git", ["ls-files", "*.yavr"], {
 })
   .trim()
   .split("\n")
-  .filter((file) => file !== "spec/read.yavr")
+  .filter(
+    (file) => file !== "spec/read.yavr" && !file.startsWith("conformance/"),
+  )
   .map((path) => {
     const packaged = /^(.*\/)(packages\/[^/]+\/[^/]+)$/.exec(path);
     const cut = path.lastIndexOf("/") + 1;

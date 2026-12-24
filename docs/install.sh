@@ -10,7 +10,7 @@ set -eu
 
 # The whole script is one function, so a broken download runs nothing.
 main() {
-  version=0.1.0-alpha.26
+  version=1.0.0-rc.1
   site=${YAVR_SITE:-https://yavr.in}
   home=${YAVR_HOME:-$HOME/.yavr}
   change_path=yes remove=no update=no

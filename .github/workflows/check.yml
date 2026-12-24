@@ -9,12 +9,33 @@ jobs:
       matrix:
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
       - run: node --test
       - run: node yavr run examples/hello.yavr
+  # Build every download again from the sources and compare what is inside.
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Get the exact Zig compiler
+        run: |
+          echo "ziglang==0.17.1 --hash=sha256:ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54" > zig.txt
+          python3 -m venv zig && zig/bin/pip install -q --require-hashes --only-binary :all: -r zig.txt
+      - name: Build and compare
+        run: |
+          zig=$(ls zig/lib/python3*/site-packages/ziglang/zig)
+          python3 toolchain/build.py
+          for target in linux-x86_64 windows-x86_64 windows-aarch64 macos-aarch64 macos-x86_64 linux-aarch64; do
+            python3 toolchain/build.py --target $target --zig "$PWD/$zig"
+          done
+          python3 toolchain/package.py --check
+          before=docs/downloads/yavr-0.1.0-alpha.25-linux-x86_64.tar.xz
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          python3 toolchain/upgrade_check.py $before docs/downloads/yavr-$version-linux-x86_64.tar.xz
   # Run the published downloads on real machines.
   systems:
     strategy:
@@ -32,8 +53,8 @@ jobs:
     steps:
       # Windows would otherwise change the line endings of the examples.
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
       - name: Check the download
@@ -50,9 +71,12 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python -c "import shutil, sys; shutil.unpack_archive(sys.argv[1], 'conformance-tool')" "docs/downloads/yavr-$version-${{ matrix.file }}"
-          tool=$(ls -d conformance-tool/*/yavr conformance-tool/*/yavr.exe 2>/dev/null | head -1)
-          node conformance/run.mjs --command "$tool" ${{ matrix.only && '--no-targets' || '' }}
-          ${{ matrix.only && 'true' || 'node conformance/run.mjs --native --command "$tool"' }}
+          tool=conformance-tool/yavr-$version-*/yavr
+          tool=$(echo $tool)
+          # Only Linux compares exported functions with WebAssembly.
+          node conformance/run.mjs --command "$tool" ${{ runner.os != 'Linux' && '--no-targets' || '' }}
+          ${{ matrix.only && 'exit 0' || '' }}
+          node conformance/run.mjs --native --command "$tool"
       # Use the one-line commands of the website the way a visitor would.
       - name: Install with one command
         if: ${{ !cancelled() }}
@@ -80,7 +104,7 @@ jobs:
         run: |
           version=$(python -c "import json; print(json.load(open('package.json'))['version'])")
           python toolchain/ios_check.py --archive "docs/downloads/yavr-$version-${{ matrix.file }}" --pictures pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && runner.os != 'Linux'
         with:
           name: pictures-${{ matrix.os }}

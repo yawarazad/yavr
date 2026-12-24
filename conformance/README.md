@@ -31,7 +31,7 @@ The first line says what the case shows. All other expectations are comments too
 | `#@ test` | Run the named tests instead of the program |
 | `#@ targets` | Run the tests, and compare the exported functions as native code and WebAssembly |
 
-`--no-targets` leaves out the cases with `#@ targets`, which need a C compiler and Node.js.
+`--no-targets` leaves out the cases with `#@ targets`, which need Linux and a C compiler.
 
 A case has exactly the output and the mistakes it lists. The exit status follows from them: 0 without a mistake, 1 for a failed test (`T001`), 2 for a mistake found before the start (`E…`) and 3 for a fault while running (`R…`). A native program names only the line of a fault, so its code and column are not compared. A folder with `main.yavr` is one case with several files.
 

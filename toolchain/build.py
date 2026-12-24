@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import tarfile
 from urllib.request import urlopen
@@ -17,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".build"
 TOOLS = ROOT / "toolchain"
 VERSION = "2026-06-04"
-WASM3 = "0.5.0"
+WASM3 = "0.9.0"
 JS_HASH = "b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a"
-WM_HASH = "b778dd72ee2251f4fe9e2666ee3fe1c26f06f517c3ffce572416db067546536c"
+WM_HASH = "cab79ce74bcac25bbf80b5ebe14af9795b9bac30b05ee8f620a3bc8002f3b8e6"
 JS_UNITS = ["quickjs", "libunicode", "libregexp", "cutils", "dtoa"]
-WM_UNITS = ["m3_" + name for name in "bind code compile core emit env exec function info module parse".split()]
+WM_UNITS = ["m3_" + name for name in "bind code compile core env exec function info module parse validate".split()]
 
 
 # The name of each other system: the Zig target and what the command calls it.
@@ -146,9 +147,14 @@ def build():
         if not args.clean and out.is_file() and stamp.exists():
             if stamp.read_text() == expected + sha256(out.read_bytes()).hexdigest():
                 return out
-        dest = out.with_name(f"{out.name}.{os.getpid()}.tmp")
-        subprocess.run([*cmd, "-o", dest], check=True)
-        dest.replace(out)
+        # A Mac program contains its own file name, so only the folder is temporary.
+        place = out.with_name(f"{out.name}.{os.getpid()}.tmp")
+        place.mkdir()
+        try:
+            subprocess.run([*cmd, "-o", place / out.name], check=True)
+            (place / out.name).replace(out)
+        finally:
+            shutil.rmtree(place)
         stamp.write_text(expected + sha256(out.read_bytes()).hexdigest())
         print("Built", out.name, flush=True)
         return out
@@ -156,7 +162,7 @@ def build():
     def compile_c(unit, folder=BUILD, compiler=cflags):
         quick = unit in JS_UNITS
         source = (js if quick else wm) / (unit + ".c")
-        extra = [f'-DCONFIG_VERSION="{VERSION}"'] if quick else ["-fno-strict-aliasing", "-Dd_m3HasFloat=0"]
+        extra = [f'-DCONFIG_VERSION="{VERSION}"'] if quick else ["-O3", "-fomit-frame-pointer", "-fno-strict-aliasing", "-Dd_m3HasFloat=0"]
         return cached(folder / (unit + ".o"), [*compiler, *extra, "-c", source],
                       [(JS_HASH if quick else WM_HASH).encode()])
 

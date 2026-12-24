@@ -20,13 +20,13 @@
       property="og:description"
       content="See what is new in each version of YAVR, with examples to run, and what changed in earlier releases."
     />
-    <meta property="og:image" content="https://yavr.in/preview.jpg?v=alpha26" />
+    <meta property="og:image" content="https://yavr.in/preview.jpg?v=rc1" />
     <meta property="og:image:alt" content="YAVR programming language by Yawar Azad" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin />
-    <link rel="stylesheet" href="style.css?v=alpha26" />
+    <link rel="stylesheet" href="style.css?v=rc1" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -137,7 +137,7 @@
       <div class="wrap docgrid">
         <aside>
           <div class="kicker">On this page</div>
-          <a href="#alpha26">Alpha 26</a><a href="#alpha25">Alpha 25</a><a href="#alpha24">Alpha 24</a><a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
+          <a href="#rc1">1.0 candidate 1</a><a href="#alpha25">Alpha 25</a><a href="#alpha24">Alpha 24</a><a href="#alpha23">Alpha 23</a><a href="#alpha22">Alpha 22</a><a href="#alpha21">Alpha 21</a><a href="#alpha20">Alpha 20</a><a href="#alpha19">Alpha 19</a><a href="#alpha18">Alpha 18</a><a href="#alpha17">Alpha 17</a><a href="#alpha16">Alpha 16</a><a href="#alpha15">Alpha 15</a><a href="#alpha14">Alpha 14</a><a href="#alpha13">Alpha 13</a><a href="#alpha12">Alpha 12</a><a href="#alpha11">Alpha 11</a><a href="#alpha10">Alpha 10</a>
           <a href="#alpha9">Alpha 9</a><a href="#alpha8">Alpha 8</a><a href="#alpha7">Alpha 7</a><a href="#alpha6">Alpha 6</a><a href="#alpha5">Alpha 5</a><a href="#alpha4">Alpha 4</a
           ><a href="#source">Get the source</a><a href="#alpha3">Alpha 3</a><a href="#alpha2">Alpha 2</a
           ><a href="#alpha1">Alpha 1</a><a href="#roadmap">What comes next</a>
@@ -163,12 +163,11 @@
           <div class="crumb"><a href="./">YAVR</a> / Releases</div>
           <h1>YAVR releases</h1>
           <p>
-            YAVR is an experimental general-purpose language. The syntax and tools can change between alpha
-            versions. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
+            This is a release candidate for YAVR 1.0. The language only changes now if testing finds a mistake. The source is available under the <a href="license.txt">Apache 2.0 license</a>.
           </p>
-          <h2 id="alpha26">0.1.0-alpha.26</h2>
+          <h2 id="rc1">1.0.0-rc.1</h2>
           <p class="date">24 December 2026</p>
-          <p><strong>The rules of the language are now tested in public.</strong></p>
+          <p><strong>The first release candidate for YAVR 1.0. Its rules are fixed and tested in public.</strong></p>
           <pre># Addition is checked
 x = 9223372036854775807
 print x + 1 #! R001 7</pre>
@@ -177,6 +176,14 @@ print x + 1 #! R001 7</pre>
               the code and place of its mistake. <a
                 href="https://github.com/yawarazad/yavr/tree/main/conformance">Read and run them</a>.</li>
             <li>The interpreter and compiled programs give the same answers to all of them.</li>
+            <li><a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#11-conformance-and-change-policy">What 1.0
+              promises</a>: 1.0.1 only corrects mistakes. If a later version changes a rule, the old form stops working and
+              the checker says how to write it now.</li>
+            <li>The included WebAssembly engine, wasm3, moves from 0.5.0 to 0.9.0. It brings years of security fixes, and
+              number work ran about 10% faster in our test.</li>
+            <li>Programs, saved lists, packages, apps and the signing key from Alpha 25 keep working. A new check compares
+              both versions.</li>
+            <li>Anybody can rebuild the downloads and get the same programs, byte for byte.</li>
             <li><code>yavr --native</code> on a file with nothing to run now says so, as <code>yavr</code> does.</li>
             <li>Many native runs at the same time no longer disturb each other when YAVR is started from source.</li>
           </ul>
@@ -375,7 +382,7 @@ print max(3, 7), abs(-5)</pre>
           </ul>
           <p><strong>Upgrading from Alpha 17</strong> · Rename types called
             <code>FileInfo</code> or <code>DateTime</code>. See the
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#76-migrating-from-alpha-17">migration notes</a>.</p>
+            <a href="https://github.com/yawarazad/yavr/blob/main/spec/migrating.md#from-alpha-17">migration notes</a>.</p>
           <h2 id="alpha17">0.1.0-alpha.17</h2>
           <p class="date">23 December 2026</p>
           <p>
@@ -407,7 +414,7 @@ print max(3, 7), abs(-5)</pre>
           <p>
             <strong>Upgrading from Alpha 16</strong> · Existing programs run unchanged unless they relied on
             a limit. New warnings do not change exit codes. See the
-            <a href="https://github.com/yawarazad/yavr/blob/main/SPEC.md#77-migrating-from-alpha-16">migration notes</a>.
+            <a href="https://github.com/yawarazad/yavr/blob/main/spec/migrating.md#from-alpha-16">migration notes</a>.
           </p>
           <h2 id="alpha16">0.1.0-alpha.16</h2>
           <p class="date">23 December 2026</p>
@@ -776,6 +783,6 @@ node --test</pre
         </div>
       </div>
     </footer>
-    <script src="ui.js?v=alpha26"></script>
+    <script src="ui.js?v=rc1"></script>
   </body>
 </html>

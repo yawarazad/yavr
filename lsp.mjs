@@ -1,9 +1,9 @@
-import { prepare } from "./docs/yavr.mjs?v=alpha26";
-import { format } from "./docs/format.mjs?v=alpha26";
-import { variants } from "./docs/check.mjs?v=alpha26";
-import { parameters, showType } from "./docs/types.mjs?v=alpha26";
-import { builtins, collectionFunctions } from "./docs/standard.mjs?v=alpha26";
-import { connect, table, tokenPlace } from "./docs/names.mjs?v=alpha26";
+import { prepare } from "./docs/yavr.mjs?v=rc1";
+import { format } from "./docs/format.mjs?v=rc1";
+import { variants } from "./docs/check.mjs?v=rc1";
+import { parameters, showType } from "./docs/types.mjs?v=rc1";
+import { builtins, collectionFunctions } from "./docs/standard.mjs?v=rc1";
+import { connect, table, tokenPlace } from "./docs/names.mjs?v=rc1";
 import { packageReader } from "./packages.mjs";
 import { messages } from "./wire.mjs";
 // A language server on standard input and output. It uses the same parser and

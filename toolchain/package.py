@@ -1,6 +1,7 @@
 """Package the YAVR command for the download page without build paths or timestamps.
 
-Without --target it packages every system.
+Without --target it packages every system. With --check it writes nothing and
+compares each file inside the published archives with the current build.
 """
 import argparse
 from hashlib import sha256
@@ -21,17 +22,19 @@ TARGETS = ("linux-x86_64", "windows-x86_64", "windows-aarch64", "macos-aarch64",
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS)
-    chosen = parser.parse_args().target
+    parser.add_argument("--check", action="store_true")
+    options = parser.parse_args()
+    chosen = options.target
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise SystemExit("Package on Linux x86-64.")
     version = subprocess.check_output([BIN, "--version"], text=True).strip()
     if version != json.loads((ROOT / "package.json").read_text())["version"]:
         raise SystemExit("Build the current version with toolchain/build.py before packaging.")
     for target in [chosen] if chosen else TARGETS:
-        package(target, version)
+        package(target, version, options.check)
 
 
-def package(target, version):
+def package(target, version, check=False):
     system = target
     windows = system.startswith("windows")
     program = "yavr.exe" if windows else "yavr"
@@ -79,6 +82,22 @@ def package(target, version):
         words = words.replace("needs Windows 10 or 11.", "needs Windows 11.")
         contents["README.txt"] = ROOT / ".build" / target / "README.txt"
         contents["README.txt"].write_text(words)
+    if check:
+        # Compression can differ between computers. What is inside must not.
+        if sha256(archive.read_bytes()).hexdigest() != Path(str(archive) + ".sha256").read_text().split()[0]:
+            raise SystemExit(f"Wrong checksum for {archive.name}")
+        if windows:
+            with zipfile.ZipFile(archive) as files:
+                published = {name: files.read(name) for name in files.namelist()}
+        else:
+            with tarfile.open(archive) as files:
+                published = {item.name: files.extractfile(item).read() for item in files}
+        current = {name + "/" + member: path.read_bytes() for member, path in contents.items()}
+        different = sorted(key for key in published.keys() | current.keys() if published.get(key) != current.get(key))
+        if different:
+            raise SystemExit("Not built from these sources: " + ", ".join(different))
+        print("Same as the current build:", archive.name)
+        return
     if windows:
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as files:
             for member, path in contents.items():

@@ -28,7 +28,7 @@ Submit a minimal change against main. Please explain what you tested and where t
 
 Release when a program that did not work starts working. Until then, keep finished work on `main`.
 
-`package.json` holds the version. Run `node toolchain/release.mjs 0.1.0-alpha.N` to change it everywhere, then write the release note. `node toolchain/release.mjs --check` fails if a version, a playground example or the built-in reference is stale. The site tests run the same check.
+`package.json` holds the version. Run `node toolchain/release.mjs 1.0.0-rc.N` to change it everywhere, then write the release note. `node toolchain/release.mjs --check` fails if a version, a playground example or the built-in reference is stale. The site tests run the same check.
 
 Read the [specification](SPEC.md) and update the [phase checklist](ROADMAP.md) with evidence for any completed work. Keep the website roadmap, release notes, core.ebnf and llms.txt current. The public example tests compare CLI files and browser examples byte for byte.
 
@@ -36,9 +36,11 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 **Downloads** · Build the command for this computer first, then for each system with `python3 toolchain/build.py --target NAME --zig PATH` and [Zig](https://ziglang.org/) 0.17.1. Zig lets the Linux command run on systems with glibc 2.31. `python3 toolchain/build.py --help` lists the names. `python3 toolchain/package.py` then writes all archives and checksums into docs/downloads. Never change a download after its release.
 
+**Same programs from the same sources** · GitHub builds every download again and runs `python3 toolchain/package.py --check`, which compares what is inside. `python3 toolchain/upgrade_check.py OLD_ARCHIVE NEW_ARCHIVE` runs the sample projects of an older download with both versions. Read [outside code](spec/outside-code.md) before a release.
+
 **Installer** · `docs/install.sh` and `docs/install.ps1` are the commands on the home page. `python3 toolchain/install_check.py` installs, updates and removes YAVR in a folder of its own. GitHub runs it on every system.
 
-`yavr.in` forwards every path to the GitHub Pages site. Use it in text, links and commands. Page metadata, the sitemap and the download address inside the install scripts name the GitHub address, where the files are. Do not add a `CNAME` file while the forwarding is on: the two would send visitors back and forth.
+GitHub Pages serves `yavr.in` from docs. Keep the file `docs/CNAME`.
 
 **Real machines** · On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
 

@@ -1,4 +1,4 @@
-import { compare, prepare } from "./docs/yavr.mjs?v=alpha26";
+import { compare, prepare } from "./docs/yavr.mjs?v=rc1";
 import { crossTest } from "./cross.mjs";
 import { appPage, mark } from "./app-page.mjs";
 import { androidApp, isAndroidApp } from "./app-android.mjs";
@@ -27,11 +27,11 @@ import {
   unknownCommand,
 } from "./console.mjs";
 import { managePackages, packageReader } from "./packages.mjs";
-import { format } from "./docs/format.mjs?v=alpha26";
+import { format } from "./docs/format.mjs?v=rc1";
 import { languageServer } from "./lsp.mjs";
 import { debugAdapter } from "./dap.mjs";
-import { accelerator, emitWasm } from "./docs/wasm.mjs?v=alpha26";
-const version = "0.1.0-alpha.26";
+import { accelerator, emitWasm } from "./docs/wasm.mjs?v=rc1";
+const version = "1.0.0-rc.1";
 const buildOptions = ["--entry", "-o", "--target", "--id", "--version"];
 export function main(argv, host) {
   const slash = host.windows ? "\\" : "/";

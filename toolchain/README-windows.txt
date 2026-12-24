@@ -1,7 +1,7 @@
-YAVR 0.1.0-alpha.26   ·   Windows x86-64
+YAVR 1.0.0-rc.1   ·   Windows x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
-This experimental build needs Windows 10 or 11. Use trusted code. Nothing is
+This release candidate needs Windows 10 or 11. Use trusted code. Nothing is
 installed. Open PowerShell or a command prompt in this folder and try
 
   .\yavr hello.yavr
@@ -22,7 +22,7 @@ Windows may say that it protected your PC, because this build is not signed
 by a paid publisher. Compare the checksum on the download page first. Then
 choose More info and Run anyway.
 
-  Get-FileHash yavr-0.1.0-alpha.26-windows-x86_64.zip
+  Get-FileHash yavr-1.0.0-rc.1-windows-x86_64.zip
 
 USE IT FROM ANY FOLDER
 Search the Start menu for "Edit environment variables for your account".
@@ -49,5 +49,5 @@ NOT ON WINDOWS YET
 C libraries, --target lib and tests with --targets need
 Linux. The database example uses a C library.
 
-This download includes QuickJS and wasm3 0.5.0. Keep the notices with copies.
+This download includes QuickJS and wasm3 0.9.0. Keep the notices with copies.
 Source, license and build recipe at https://github.com/yawarazad/yavr

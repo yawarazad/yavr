@@ -1,7 +1,7 @@
-YAVR 0.1.0-alpha.26   ·   macOS
+YAVR 1.0.0-rc.1   ·   macOS
 Created by Yawar Azad   ·   https://yavr.in/
 
-This experimental build needs macOS 11 or later. Use trusted code. Nothing is
+This release candidate needs macOS 11 or later. Use trusted code. Nothing is
 installed. Open Terminal in this folder and try
 
   ./yavr hello.yavr
@@ -45,5 +45,5 @@ NOT ON MACOS YET
 C libraries, --target lib and tests with --targets need
 Linux. The database example uses a C library.
 
-This download includes QuickJS and wasm3 0.5.0. Keep the notices with copies.
+This download includes QuickJS and wasm3 0.9.0. Keep the notices with copies.
 Source, license and build recipe at https://github.com/yawarazad/yavr

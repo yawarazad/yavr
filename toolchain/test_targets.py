@@ -44,7 +44,7 @@ def verify_targets(cli, root):
         shutil.copyfile(ROOT / "examples/portable" / (name + ".yavr"), root / (name + ".yavr"))
         report = check(["test", name + ".yavr", *both])
         assert report["checked"] == {"native": count, "wasm": count}
-        assert report["wasmEngine"] == "wasm3 0.5.0"
+        assert report["wasmEngine"] == "wasm3 0.9.0"
     assert check(tests, 2, "/no-such-compiler")["code"] == "E203"
     assert check(tests, 2, "/bin/false")["code"] == "E201"
     assert check(["test", "split.yavr", *both, "--case", "unknown"], 2)["code"] == "E203"

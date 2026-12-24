@@ -1,6 +1,6 @@
 // One command owns every fact that used to be copied by hand.
 //   node toolchain/release.mjs                    refresh generated text
-//   node toolchain/release.mjs 0.1.0-alpha.18     start a new version
+//   node toolchain/release.mjs 1.0.0-rc.2         start a new version
 //   node toolchain/release.mjs --check            fail if anything is stale
 // package.json holds the version, docs/standard.mjs the built-in signatures
 // and examples/ the programs shown in the playground.
@@ -31,16 +31,22 @@ function update(file, change) {
   stale.push(file);
   if (!check) writeFileSync(path, after);
 }
-const pattern = /^\d+\.\d+\.\d+-alpha\.\d+$/;
+const pattern = /^(\d+\.\d+\.\d+)(?:-(?:alpha|rc)\.(\d+))?$/;
 let { version } = JSON.parse(readFileSync(resolve(root, "package.json")));
+let before = version;
 if (argument && !check) {
-  if (!pattern.test(argument)) throw Error("Use a version like 0.1.0-alpha.18");
+  if (!pattern.test(argument))
+    throw Error("Use a version like 1.0.0-rc.2 or 1.0.1");
+  before = version;
   version = argument;
   update("package.json", (s) =>
     s.replace(/"version": "[^"]+"/, `"version": "${version}"`),
   );
 }
-const tag = "alpha" + version.split(".").at(-1);
+const [, numbers, step] = pattern.exec(version);
+const tag = version.includes("-")
+  ? version.split("-")[1].replace(".", "")
+  : numbers;
 
 // Pages and modules carry the version in their addresses so that a browser
 // never mixes files from two releases.
@@ -58,13 +64,17 @@ const versioned = [
     .map((name) => "docs/" + name),
 ];
 for (const file of versioned)
-  update(file, (s) => s.replace(/\?v=alpha\d+/g, "?v=" + tag));
-// Extension versions have three plain numbers. Alpha 19 is 0.1.19.
+  update(file, (s) =>
+    s.replace(/\?v=(?:alpha\d+|rc\d+|\d+\.\d+\.\d+)/g, "?v=" + tag),
+  );
+// Extension versions have three plain numbers. Alpha 19 is 0.1.19 and the
+// first candidate for 1.0 is 0.9.1.
+const extension = version.includes("-rc.") ? "0.9." + step : numbers;
 update("editors/vscode/package.json", (s) =>
-  s.replace(/"version": "[^"]+"/, `"version": "0.1.${tag.slice(5)}"`),
+  s.replace(/"version": "[^"]+"/, `"version": "${extension}"`),
 );
 update("docs/tools.html", (s) =>
-  s.replace(/yavr-vscode-0\.1\.\d+/g, `yavr-vscode-0.1.${tag.slice(5)}`),
+  s.replace(/yavr-vscode-\d+\.\d+\.\d+/g, `yavr-vscode-${extension}`),
 );
 // These files describe only the current version.
 for (const file of [
@@ -80,7 +90,11 @@ for (const file of [
   "toolchain/README-windows.txt",
   "toolchain/README-macos.txt",
 ])
-  update(file, (s) => s.replace(/0\.1\.0-alpha\.\d+/g, version));
+  update(file, (s) =>
+    s
+      .replaceAll(before, version)
+      .replace(/\b\d+\.\d+\.\d+-(?:alpha|rc)\.\d+\b/g, version),
+  );
 
 const exampleFile = (name) =>
   "examples/" +

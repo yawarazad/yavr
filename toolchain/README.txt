@@ -1,7 +1,7 @@
-YAVR 0.1.0-alpha.26   ·   Linux x86-64
+YAVR 1.0.0-rc.1   ·   Linux x86-64
 Created by Yawar Azad   ·   https://yavr.in/
 
-This experimental build uses glibc 2.31 or newer. Use trusted code. Run from the extracted directory.
+This release candidate uses glibc 2.31 or newer. Use trusted code. Run from the extracted directory.
 
   ./yavr doctor
   ./yavr hello.yavr
@@ -115,7 +115,7 @@ way, from a folder or a git address. Git is needed only for addresses.
 
 The service saves notes.json. The to-do list saves todo.txt in the current directory.
 
-The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0.
+The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.9.0.
 It runs without separate Node.js or Python installations. Records, maps, floats and decimals work in
 scripts and native programs. WebAssembly and shared library exports take
 integer arguments and return Int or Bool. See the guide at

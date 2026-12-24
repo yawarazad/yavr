@@ -22,8 +22,10 @@ const programs = execFileSync("git", ["ls-files", "*.yavr"], {
 })
   .trim()
   .split("\n")
-  // A sketch of syntax that does not exist yet.
-  .filter((file) => file !== "spec/read.yavr");
+  // A sketch of syntax that does not exist yet, and deliberate mistakes.
+  .filter(
+    (file) => file !== "spec/read.yavr" && !file.startsWith("conformance/"),
+  );
 function folder(t) {
   const dir = mkdtempSync(join(tmpdir(), "yavr editor é-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

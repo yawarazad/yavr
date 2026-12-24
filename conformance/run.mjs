@@ -184,7 +184,7 @@ if (
   const words = process.argv.slice(2);
   const native = words.includes("--native");
   if (native) words.splice(words.indexOf("--native"), 1);
-  // Comparing with native code and WebAssembly needs a C compiler and Node.js.
+  // Comparing with native code and WebAssembly needs Linux and a C compiler.
   const compare = !words.includes("--no-targets");
   if (!compare) words.splice(words.indexOf("--no-targets"), 1);
   let command = [process.execPath, join(root, "..", "yavr")];

@@ -1,6 +1,6 @@
 # YAVR language specification
 
-**0.1.0-alpha.26 · 24 December 2026 · Experimental**
+**1.0.0-rc.1 · 24 December 2026 · Release candidate**
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
@@ -81,8 +81,6 @@ The program prints `Tea 50`. The call fixes the parameter type as `Item`, and it
 
 **Copying with changes** · `Size(old, wide: 3)` is a new `Size` with the fields of `old`, except that `wide` is 3. `old` must be a name or a field such as `box.size`, and must have the same record type. The original does not change.
 
-**Migrating from Alpha 8** · Existing variables and functions named `record` remain valid. The word introduces a declaration when followed by a type name at the top level. Editors reading inspection schema 1 should tolerate a new `records` array and treat a missing array from older versions as empty.
-
 [Full receipt example](examples/receipt.yavr) · [Conformance cases](records.test.mjs) · [Native layout check](bench/README.md#record-layout-check)
 
 ### 3.2 Maps
@@ -108,8 +106,6 @@ This prints `Some(25) Some(28) None` followed by `tea` and `café` on separate l
 - `for key in m` evaluates `m` once and visits the original keys in order of first insertion. The loop binding is immutable. Printing follows that order and uses the same unquoted text display as records. Equality compares key sets and corresponding values recursively, independent of insertion order.
 - Native updates copy the affected path in a balanced tree and share unchanged branches. The collector preserves branches reachable from any live snapshot. Maps remain outside scalar ABI v1.
 
-**Migrating from Alpha 9** · `Map` introduces the collection type only when followed by `<` in a type annotation. Existing declarations named `Map` still work. Inspection schema 1 spells a map of integers as `Map<Text,Int>` in signatures and fields.
-
 [Word counter](examples/frequency.yavr) · [Map tests](maps.test.mjs)
 
 ### 3.3 Decimals
@@ -129,8 +125,6 @@ The fee is exactly `1.005` before rounding. Rounding it to cents gives `1.01`, s
 - Out-of-range literals and more than six fractional digits fail during checking (`E102`). Only unary minus can use the magnitude `9223372036854.775808`. Arithmetic overflow, division or remainder by zero, and overflow during conversion or rounding cause `R001`. For example, `round(9223372036854.775807, 0)` overflows. A precision outside 0 through 6 causes `R003`.
 - `print` and `str` omit trailing fractional zeroes but keep at least one fractional digit. `str(2.000)` is `"2.0"`. `format_decimal(2.0, 2)` is `"2.00"`. A rounded zero never carries a minus sign.
 
-**Migrating from Alpha 11** · Rename existing identifiers called `Decimal`, which is now reserved. User functions still take precedence over built-ins. Existing integer calculations keep their rules. Command input defaults are unchanged. Read a decimal as text and match on `parse_decimal`. Native decimal programs require GCC or Clang with `__int128` support. The portable subset still accepts only integer and boolean calculations.
-
 [Price example](examples/prices.yavr) · [Decimal tests](decimal.test.mjs)
 
 ### 3.4 Floating point
@@ -147,8 +141,6 @@ This prints `Diagonal 1.442 m`. The calculation retains binary precision until t
 - The greatest finite magnitude is `1.7976931348623157e308f`. A literal that would produce infinity fails with `E102`. Overflow during calculation, division or remainder by zero and the square root of a negative number stop execution with `R001`. Tiny results may round to zero. NaN and infinities cannot be stored.
 - `print` and `str` produce the shortest decimal representation that reads back to the same value, without the `f` suffix. They use scientific notation for nonzero magnitudes below `1e-6f` or at least `1e21f`. Generated regression tests add the suffix to preserve the type. Zero prints as `0`.
 - `format_float` rounds the stored binary value directly to the requested decimal places, with ties to even. `format_float(0.125f, 2)` returns `"0.12"`. `format_float(2.675f, 2)` returns `"2.67"` because the stored value is slightly below 2.675. A rounded zero has no minus sign.
-
-**Migrating from Alpha 12** · Rename existing identifiers called `Float`. Unsuffixed literals retain their `Int` and `Decimal` meanings. Converting either to `Float` is explicit and may lose precision. For example, `float(9007199254740993)` gives `9007199254740992f`. Input declarations still accept text, integer and flag defaults. Use `parse_float` to validate a measurement supplied as text. Native builds link the system math library. WebAssembly and shared-library exports keep the existing integer and boolean subset.
 
 [Measurement example](examples/measure.yavr) · [Floating-point tests](float.test.mjs)
 
@@ -172,8 +164,6 @@ The program prints `Some(42)`, `Some(tea)`, `Some(Book(title: Dune))` and `None`
 - The checker validates the body even when there are no calls. Operations must work for every allowed type. For example, `fn same<T>(a: T, b: T) -> Bool = a == b` is valid. `fn double<T>(x: T) -> T = x + x` fails because some types do not support addition. Type constraints and generic record declarations are outside this release.
 - Type arguments can appear inside `List`, `Option`, `Result` and the value position of `Map`. Local type annotations, calls to other generic functions, recursion, imports, tests and `uses {ConsoleWrite}` follow the ordinary rules. Type checking and specialization preserve argument evaluation order.
 - Each distinct combination of function and concrete type arguments creates one checked instance. The project limit is 256 instances, including those used by tests, and 100,000 copied syntax nodes. Inferred and substituted types are limited to 80 levels of nesting and 8,192 characters. Exceeding these limits gives `E102`.
-
-**Migrating from Alpha 13** · Existing functions keep their signatures. To make a helper generic, add type parameters and annotate its signature. Call sites keep the usual parentheses. Inspection reports the original declaration once, with an optional `typeParameters` array in schema 1. For `call`, `compare`, `--entry` and portable exports, select a concrete function that calls the generic helper.
 
 [First item example](examples/first.yavr) · [Generic function tests](generics.test.mjs)
 
@@ -304,8 +294,6 @@ print double("21"), double("bad")
 - Member access and `?` apply left to right before unary operators. In `row()?.value` the field belongs to the unwrapped row. In `nested()??` each `?` handles one layer. A standalone `r?` statement requires `T` to be `Unit`.
 - The checker reports `E102` for `?` in a top-level script or test body, a function returning a different kind of value, an operand such as `Option`, or incompatible error types. The [portable subset](#91-portable-subset) excludes `Result` and `?`.
 
-**Migrating from Alpha 14** · Existing `match` statements continue to work. Use `?` where an `Err` arm simply returns the same error. Keep `match` to convert errors, supply a fallback or handle a missing `Option` value.
-
 [Readings example](examples/readings.yavr) · [Propagation tests](propagation.test.mjs)
 
 ## 6. Modules, effects and tests
@@ -392,8 +380,6 @@ Syntax errors report the first failing position, including the position just pas
 | `json_array(items)`, `json_object(fields)` | Construct a `Json` from a `List<Json>` or `Map<Text,Json>`. Keep list order and map insertion order. |
 
 Up to 64 nested containers are allowed. During parsing an additional opening bracket or brace produces a located `JsonError`. Building a deeper value or exceeding the [text limit](#10-diagnostics-and-limits) causes `R002`. Invalid Unicode in text supplied to a string constructor causes `R003`. JSON operations are available in the interpreter and native programs. The scalar ABI excludes them.
-
-**Migrating from Alpha 15** · Rename existing identifiers named `Json` or `JsonError`. User functions still take precedence over built-ins. CLI options such as `inspect --json` keep their existing output schemas.
 
 [JSON tests](json.test.mjs) · [Measurements example](examples/measurements.yavr)
 
@@ -509,18 +495,6 @@ This prints `2026-12-24 09:00:00 4 2026 12 31`.
 
 [Reminders](examples/programs/remind.yavr)
 
-### 7.6 Migrating from Alpha 17
-
-Rename types and functions called `FileInfo` or `DateTime`, which now refer to built-in records. Your own functions still take precedence over the new built-ins `http_get_all`, `list_folder`, `file_info`, `make_folder`, `move_file`, `delete_file`, `now`, `local_offset`, `sleep`, `date_of`, `time_of`, `parse_time`, `format_time` and `weekday`.
-
-### 7.7 Migrating from Alpha 16
-
-- Rename functions and variables that share a name with a new built-in if you want to use the built-in: `sort`, `sort_by`, `keys`, `chars`, `read_line`, `read_file`, `write_file`, `http_get`, `http_send`, `next_request`, `respond` and `url_encode`. Your own functions still take precedence.
-- Rename types and functions called `HttpRequest` or `HttpResponse`. Both names now refer to built-in records.
-- `yavr check` may print warnings for existing code. They do not change exit codes.
-- Programs that relied on the command line stopping after 50,000 steps now run until they finish. Press Ctrl+C to stop one.
-- Inspection schema 1 adds an optional `payloads` object to enums with values. Its spelling of a function type is `fn(Int) -> Bool`.
-
 ## 8. Command inputs
 
 ```yavr
@@ -570,7 +544,7 @@ The two library targets accept the same restricted call graph. The entry file is
 
 ### 9.2 Testing both targets
 
-`yavr doctor --verify` checks that the interpreter, native compiler and WebAssembly runtime can produce and run a small example. The packaged CLI uses wasm3 0.5.0 for WebAssembly and the source launcher uses V8. Both need a Linux C compiler for native checks. The source launcher also uses Python 3 to call the native library.
+`yavr doctor --verify` checks that the interpreter, native compiler and WebAssembly runtime can produce and run a small example. The packaged CLI uses wasm3 0.9.0 for WebAssembly and the source launcher uses V8. Both need a Linux C compiler for native checks. The source launcher also uses Python 3 to call the native library.
 
 `yavr test FILE --targets native,wasm` runs named tests in the reference interpreter, then checks the same exported calls in both compiled modules. Select one test using `--case TITLE` and optionally a one-based call number with `--call N`. A call inside an exported function is part of that invocation. Test code that never reaches an export counts as skipped for target coverage. Zero covered calls is an error. The command checks at most 10,000 calls. Compiled calls have a 1,000 ms deadline by default. Use `--timeout-ms N` for 1 to 30,000 ms per call.
 
@@ -740,12 +714,16 @@ Values never change, so `xs = xs.set(i, x)` makes a new list. When no other vari
 
 The initial collection threshold is 512 KiB. After a collection, the next threshold is the retained allocation size plus the greater of that size or 512 KiB. This threshold controls collection frequency. It does not bound process memory. Programs that keep growing their live data can exhaust system memory. A failed allocation raises a native runtime fault when the allocator reports failure.
 
-**Migrating from Alpha 10** · Rebuild native executables to replace the cumulative 64 MiB allocation limit. No source edits are required. This change leaves interpreter limits, scalar libraries and WebAssembly unchanged. The native collector supplies no foreign ownership contract.
-
 [Runtime tests](memory.test.mjs) · [Update tests](updates.test.mjs) · [Reproducible measurements](bench/README.md#native-memory-check)
 
 ## 11. Conformance and change policy
 
 The [conformance cases](conformance/README.md) check this specification with small programs, their output and the code and place of every mistake. Run `node conformance/run.mjs` for the interpreter and add `--native` for compiled programs. GitHub runs them with every published download on Windows, macOS and Linux. If a case and this text disagree, one of them has a mistake. Please report it.
 
-Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yavr.in/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.
+Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yavr.in/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests and release notes.
+
+**What 1.0 freezes** · The syntax and rules in this document, the built-in operations, the files `yavr.lock` and `packages/`, the error codes, the commands with their options, the JSON output and the interface of exported functions. The words of a message, the speed and the generated C may change at any time.
+
+**Version numbers** · 1.0.1 only corrects mistakes. 1.1 can add something new. It can also change a rule, but only if the release notes start with that change and show the old and the new form.
+
+**Old forms stop working** · There is one way to write each thing. When a rule changes, the old form is a mistake from that version on. There is no period in which both work. The checker names the line and says how to write it now. A project that must not change can keep its version of YAVR. Every download stays available.

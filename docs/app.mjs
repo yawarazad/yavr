@@ -1,4 +1,4 @@
-import { prepare } from "./yavr.mjs?v=alpha26";
+import { prepare } from "./yavr.mjs?v=rc1";
 // Run an app in a page. The program decides what is shown and what changes.
 // This file only draws the View it returns and reports what the user did.
 const view = "ui::View",
