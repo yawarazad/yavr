@@ -11,7 +11,7 @@ set -eu
 # The whole script is one function, so a broken download runs nothing.
 main() {
   version=0.1.0-alpha.24
-  site=${YAVR_SITE:-https://yawarazad.github.io/yavr}
+  site=${YAVR_SITE:-https://yavr.in}
   home=${YAVR_HOME:-$HOME/.yavr}
   change_path=yes remove=no update=no
   for word in "$@"; do

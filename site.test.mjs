@@ -6,7 +6,7 @@ import { examples } from "./docs/examples.mjs";
 import { execute } from "./docs/yavr.mjs";
 
 const read = (name) => readFileSync("docs/" + name, "utf8");
-const base = new URL("https://yawarazad.github.io/yavr/");
+const base = new URL("https://yavr.in/");
 const pages = new Map(
   readdirSync("docs")
     .filter((name) => name.endsWith(".html"))
@@ -289,6 +289,7 @@ test("every page offers the same short install commands", () => {
   const files = ["index.html", "docs.html", "platforms.html", "llms.txt"];
   for (const text of [...files.map(read), readFileSync("README.md", "utf8")])
     for (const command of commands) assert.ok(text.includes(command), command);
-  // GitHub Pages would send visitors back to yavr.in, which forwards here.
-  assert.ok(!readdirSync("docs").includes("CNAME"));
+  // GitHub Pages serves the site at this address.
+  assert.equal(read("CNAME").trim(), base.host);
+  assert.ok(read("robots.txt").includes(urlFor("sitemap.xml")));
 });
