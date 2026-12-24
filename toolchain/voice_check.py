@@ -14,11 +14,13 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-RIGHT, SPACE = "key code 124", "key code 49"
+# VoiceOver's own keys are held together with Control and Option.
+RIGHT, LEFT, SPACE = (("key down control", "key down option", key, "key up option", "key up control")
+                for key in ("key code 124", "key code 123", "key code 49"))
 # Finds the words in the caption, which is at the bottom left of the screen.
 READER = '''import AppKit
 import Vision
@@ -57,18 +59,31 @@ def main():
     Thread(target=server.serve_forever, daemon=True).start()
     taken = []
 
-    def listen(name, wanted, press=None, tries=1):
-        """Press a VoiceOver key up to so many times, until it says the wanted words."""
+    def watch(stop):
+        while not stop.is_set():
+            picture = pictures / f"voice-{len(taken):03}.png"
+            subprocess.run(["screencapture", "-x", str(picture)], check=True, timeout=40)
+            taken.append(picture)
+            time.sleep(0.1)
+
+    def listen(name, wanted, *press, tries=1):
+        """Press keys up to so many times, until VoiceOver says the wanted words."""
         heard = []
-        for _ in range(tries):
-            if press:
-                keys("key down control", "key down option", press, "key up option", "key up control")
-            for _ in range(3):
-                time.sleep(0.7)
-                picture = pictures / f"voice-{len(taken):02}.png"
-                taken.append(picture)
-                subprocess.run(["screencapture", "-x", str(picture)], check=True, timeout=40)
-                said = subprocess.run([root / "read", picture], check=True, capture_output=True, text=True, timeout=60).stdout
+        # If a caption was missed on the way, go back and listen again.
+        for step in [press] * tries + ([LEFT] * tries if press == RIGHT else []):
+            # A caption can be gone in a second, so take pictures all the time and read them later.
+            first, stop = len(taken), Event()
+            watcher = Thread(target=watch, args=(stop,))
+            watcher.start()
+            try:
+                keys(*step)
+                # News about a change can come seconds later on a busy computer.
+                time.sleep(2 if press == RIGHT else 6)
+            finally:
+                stop.set()
+                watcher.join()
+            lines = subprocess.run([root / "read", *taken[first:]], check=True, capture_output=True, text=True, timeout=120).stdout
+            for said in lines.splitlines():
                 # The first letter is the button that closes the caption.
                 said = re.sub(r"^\W*[xX×]\W+", "", said.strip())
                 if said and said not in heard:
@@ -85,19 +100,17 @@ def main():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
     time.sleep(8)
     try:
-        listen("the title is a heading", "heading level 1.*My tasks", RIGHT, 8)
-        listen("the field has a name", "New task.*edit text", RIGHT, 3)
-        listen("the button has a name", "Add.*button", RIGHT, 2)
-        listen("the state can be read", "Nothing to do yet", RIGHT, 2)
-        keys("key code 48 using shift down", "delay 0.5", "key code 48 using shift down", "delay 0.5", "key code 48",
-             "delay 0.5")
-        listen("Tab goes to the field", "New task.*edit text", None, 2)
-        keys('keystroke "Buy tea"', "delay 0.5", "key code 36")
-        listen("adding a task is announced", "1 of 1 left", None, 3)
-        listen("the task is a tick box", "Buy tea.*(tick ?box|check ?box)", RIGHT, 6)
-        # It says both, and a picture may show either one.
-        listen("ticking it is announced", "^checked.*Buy tea|All done", SPACE, 1)
-        listen("each Remove button names its task", "Remove Buy tea.*button", RIGHT, 3)
+        listen("the title is a heading", "heading level 1.*My tasks", *RIGHT, tries=8)
+        listen("the field has a name", "New task.*edit text", *RIGHT, tries=3)
+        listen("the button has a name", "Add.*button", *RIGHT, tries=2)
+        listen("the state can be read", "Nothing to do yet", *RIGHT, tries=2)
+        back = "key code 48 using shift down"
+        listen("Tab goes to the field", "New task.*edit text", back, "delay 0.5", back, "delay 0.5", "key code 48")
+        listen("adding a task is announced", "1 of 1 left", 'keystroke "Buy tea"', "delay 0.5", "key code 36")
+        listen("the task is a tick box", "Buy tea.*(tick ?box|check ?box)", *RIGHT, tries=6)
+        # It says both, one after the other.
+        listen("ticking it is announced", "^checked.*Buy tea|All done", *SPACE)
+        listen("each Remove button names its task", "Remove Buy tea.*button", *RIGHT, tries=3)
     finally:
         subprocess.run(["pkill", "-x", "VoiceOver"])
         server.shutdown()
