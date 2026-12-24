@@ -280,3 +280,15 @@ test("current specification examples execute or pass their named tests", () => {
     ],
   );
 });
+
+test("every page offers the same short install commands", () => {
+  const commands = [
+    "curl -fsSL https://yavr.in/install.sh | sh",
+    "irm https://yavr.in/install.ps1 | iex",
+  ];
+  const files = ["index.html", "docs.html", "platforms.html", "llms.txt"];
+  for (const text of [...files.map(read), readFileSync("README.md", "utf8")])
+    for (const command of commands) assert.ok(text.includes(command), command);
+  // GitHub Pages would send visitors back to yavr.in, which forwards here.
+  assert.ok(!readdirSync("docs").includes("CNAME"));
+});

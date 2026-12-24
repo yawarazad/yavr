@@ -9,7 +9,7 @@ python3 bench/run.py --out new-run.json
 
 The first command needs Node.js 22+, cc, gcc and Python. The second runs every available implementation. Missing version commands are recorded. Missing secondary tools, build failures and incorrect answers stop the run. The output file is written only after all answers pass. Run in a fresh directory or choose an unused output name.
 
-[Explore the reference run](https://yawarazad.github.io/yavr/benchmarks.html) · [Alpha 6 samples](../docs/alpha6.json)
+[Explore the reference run](https://yavr.in/benchmarks.html) · [Alpha 6 samples](../docs/alpha6.json)
 
 ## Workloads
 

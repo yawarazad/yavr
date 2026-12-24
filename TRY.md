@@ -2,7 +2,7 @@
 
 We want to learn where YAVR confuses people. You can't do this wrong: if you get stuck, that is what we need to know. Any programming experience is enough.
 
-Use the [playground](https://yawarazad.github.io/yavr/playground.html) in your browser. On Windows, macOS or Linux you can use the [command](https://yawarazad.github.io/yavr/platforms.html#install) and the [VS Code extension](https://yawarazad.github.io/yavr/tools.html#editors) instead. Keep the [guide](https://yawarazad.github.io/yavr/docs.html) open.
+Use the [playground](https://yavr.in/playground.html) in your browser. On Windows, macOS or Linux you can use the [command](https://yavr.in/platforms.html#install) and the [VS Code extension](https://yavr.in/tools.html#editors) instead. Keep the [guide](https://yavr.in/docs.html) open.
 
 Please work without an AI assistant, so that we see what the language itself explains.
 

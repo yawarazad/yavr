@@ -1,7 +1,7 @@
 # Install or update YAVR on Windows 10 and 11.
-#   irm https://yawarazad.github.io/yavr/install.ps1 | iex
+#   irm https://yavr.in/install.ps1 | iex
 # Remove it again with
-#   & ([scriptblock]::Create((irm https://yawarazad.github.io/yavr/install.ps1))) -Uninstall
+#   & ([scriptblock]::Create((irm https://yavr.in/install.ps1))) -Uninstall
 # Everything goes into the folder .yavr of your account and needs no
 # administrator. YAVR_HOME chooses another folder. -NoPath leaves Path alone.
 param([switch]$Uninstall, [switch]$NoPath)

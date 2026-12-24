@@ -2,7 +2,7 @@
 
 See errors as you type, pause programs, format files, complete names, hover for types, jump to definitions and rename across files.
 
-1. Install the [YAVR command](https://yawarazad.github.io/yavr/platforms.html#install), Alpha 20 or later. Debugging needs Alpha 22.
+1. Install the [YAVR command](https://yavr.in/platforms.html#install), Alpha 20 or later. Debugging needs Alpha 22.
 2. If `yavr` is not on your PATH, set **YAVR: Path** in Settings to its full location.
 3. Open a `.yavr` file.
 

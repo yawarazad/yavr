@@ -4,8 +4,8 @@
 
 ## Install
 
-macOS and Linux: curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh
-Windows PowerShell: irm https://yawarazad.github.io/yavr/install.ps1 | iex
+macOS and Linux: curl -fsSL https://yavr.in/install.sh | sh
+Windows PowerShell: irm https://yavr.in/install.ps1 | iex
 
 ## Write a program
 
@@ -101,17 +101,17 @@ Use the standalone command for Windows, macOS or Linux (replace yavr below with 
 ## References
 
 - [Current language specification](https://github.com/yawarazad/yavr/blob/main/SPEC.md)
-- [Development phases](https://yawarazad.github.io/yavr/roadmap.html)
-- [Testing native and WebAssembly together](https://yawarazad.github.io/yavr/verification.html)
-- [Standalone and web builds](https://yawarazad.github.io/yavr/platforms.html)
-- [Learn YAVR](https://yawarazad.github.io/yavr/docs.html)
-- [Records and fields](https://yawarazad.github.io/yavr/docs.html#records)
-- [Maps and lookups](https://yawarazad.github.io/yavr/docs.html#maps)
-- [Text and loops](https://yawarazad.github.io/yavr/text.html)
-- [Modules and input](https://yawarazad.github.io/yavr/projects.html)
-- [Enums, Option and Result](https://yawarazad.github.io/yavr/match.html)
-- [Propagating errors](https://yawarazad.github.io/yavr/match.html#propagation)
-- [Reading and writing JSON](https://yawarazad.github.io/yavr/docs.html#json)
-- [Editor and AI tooling](https://yawarazad.github.io/yavr/tools.html)
-- [Grammar](https://yawarazad.github.io/yavr/core.ebnf)
+- [Development phases](https://yavr.in/roadmap.html)
+- [Testing native and WebAssembly together](https://yavr.in/verification.html)
+- [Standalone and web builds](https://yavr.in/platforms.html)
+- [Learn YAVR](https://yavr.in/docs.html)
+- [Records and fields](https://yavr.in/docs.html#records)
+- [Maps and lookups](https://yavr.in/docs.html#maps)
+- [Text and loops](https://yavr.in/text.html)
+- [Modules and input](https://yavr.in/projects.html)
+- [Enums, Option and Result](https://yavr.in/match.html)
+- [Propagating errors](https://yavr.in/match.html#propagation)
+- [Reading and writing JSON](https://yavr.in/docs.html#json)
+- [Editor and AI tooling](https://yavr.in/tools.html)
+- [Grammar](https://yavr.in/core.ebnf)
 - [Source and examples](https://github.com/yawarazad/yavr)

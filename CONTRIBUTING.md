@@ -38,6 +38,8 @@ On Linux use Python 3.9+, tar, XZ, a C11 compiler (GCC or Clang), a C++17 compil
 
 **Installer** · `docs/install.sh` and `docs/install.ps1` are the commands on the home page. `python3 toolchain/install_check.py` installs, updates and removes YAVR in a folder of its own. GitHub runs it on every system.
 
+`yavr.in` forwards every path to the GitHub Pages site. Use it in text, links and commands. Page metadata, the sitemap and the download address inside the install scripts name the GitHub address, where the files are. Do not add a `CNAME` file while the forwarding is on: the two would send visitors back and forth.
+
 **Real machines** · On the other system, `python3 toolchain/system_check.py --archive FILE` checks the download, its checksum and about 40 behaviours. GitHub runs it for every push. Under Wine, name the command as `wine PATH/yavr.exe`.
 
 **Android** · `app-android.mjs` writes the package and `app-android-sign.mjs` signs it. The compiled part in `app-android-shell.mjs` comes from `toolchain/android/`. After changing that folder, run `python3 toolchain/android.py --sdk ANDROID_SDK --jdk JDK` with platform 36 and build tools 36.0.0. A test fails if they differ. `app-play.mjs` writes the format of Google Play from the same parts. Start an emulator, then run `python3 toolchain/android_check.py --yavr .build/yavr --adb PATH --serial SERIAL --report FILE`.

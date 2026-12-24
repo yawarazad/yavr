@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/yawarazad/yavr/security/advisories/new
     about: Please do not describe it in a public issue.
   - name: Read the guide
-    url: https://yawarazad.github.io/yavr/docs.html
+    url: https://yavr.in/docs.html
     about: Learn the language with examples that you can run.

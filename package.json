@@ -12,6 +12,6 @@
   "license": "Apache-2.0",
   "description": "An open-source, general-purpose programming language for people and AI coding tools. Simple syntax, type inference, built-in tests and native builds.",
   "repository": "github:yawarazad/yavr",
-  "homepage": "https://yawarazad.github.io/yavr/",
+  "homepage": "https://yavr.in/",
   "author": "Yawar Azad"
 }

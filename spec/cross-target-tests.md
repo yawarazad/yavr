@@ -2,7 +2,7 @@
 
 **Implemented in Alpha 8 · Report schema 1 · Linux x86-64**
 
-Start with the extracted [Linux download](https://yawarazad.github.io/yavr/platforms.html#install). Install GCC or Clang as `cc` or set `CC` to the compiler executable. Use trusted code. The standalone app embeds QuickJS and wasm3 0.5.0 and can run offline. The contributor launcher (`node yavr`) uses V8 and Python 3 with ctypes instead.
+Start with the extracted [Linux download](https://yavr.in/platforms.html#install). Install GCC or Clang as `cc` or set `CC` to the compiler executable. Use trusted code. The standalone app embeds QuickJS and wasm3 0.5.0 and can run offline. The contributor launcher (`node yavr`) uses V8 and Python 3 with ctypes instead.
 
 ```sh
 ./yavr doctor --verify
@@ -63,4 +63,4 @@ A compiled fault replaces that target’s value with an object such as `{"error"
 - [Source tests](../cross.test.mjs) cover both examples, replay, nested calls, typed bounds, booleans, unsupported code and failed assertions.
 - [Packaged CLI checks](../toolchain/test_targets.py) exercise a real compiler, an intentionally wrong result, a missing export, arithmetic failure, a nonterminating loop and cancellation. The extracted command runs without Node.js or Python on its search path.
 - [Portable interface tests](../targets.test.mjs) check the Linux and WebAssembly contracts against independent calculations. [Browser checks](../toolchain/browser.py) run both examples in Chromium and compare downloaded modules with compiler output.
-- [Measurements and raw data](https://yawarazad.github.io/yavr/verification.html#timings) report the cost of cross-target testing, CLI timings and download size.
+- [Measurements and raw data](https://yavr.in/verification.html#timings) report the cost of cross-target testing, CLI timings and download size.

@@ -4,7 +4,7 @@
 
 This document describes the behaviour implemented in the version above. The [phase tracker](ROADMAP.md) records proposed features and acceptance criteria. The [original design sketches](docs/YAVR-Blueprint.pdf) are historical. When this specification, a test and a target disagree, record a minimal program and the observed outputs as a compatibility issue.
 
-[Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yawarazad.github.io/yavr/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
+[Grammar](docs/core.ebnf) · [Examples](examples) · [Browser editor](https://yavr.in/playground.html) · [Tooling guide](docs/llms.txt) · [Target tests](targets.test.mjs)
 
 ## 1. A program
 
@@ -741,4 +741,4 @@ The initial collection threshold is 512 KiB. After a collection, the next thresh
 
 ## 11. Conformance and change policy
 
-Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yawarazad.github.io/yavr/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.
+Run `node --test` for the source suite, `python3 toolchain/check.py` for the built Linux tool and `node --test targets.test.mjs cross.test.mjs` for the portable examples and fault boundaries. See [the installation guide](https://yavr.in/platforms.html) for prerequisites. A language change should include a positive example, a rejection case, target-specific tests, release notes and a migration note for a breaking change. Compatibility remains provisional until the 1.0 phase.

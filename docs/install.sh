@@ -1,8 +1,8 @@
 #!/bin/sh
 # Install or update YAVR on Linux and macOS.
-#   curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh
+#   curl -fsSL https://yavr.in/install.sh | sh
 # Remove it again with
-#   curl -fsSL https://yawarazad.github.io/yavr/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall
 # Everything goes into ~/.yavr and needs no administrator. YAVR_HOME chooses
 # another folder. --no-path leaves the settings of your shell alone.
 set -eu

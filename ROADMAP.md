@@ -2,7 +2,7 @@
 
 **One language. Every platform.** YAVR is a general-purpose programming language for people and AI coding tools, created by Yawar Azad. Our aim is to take a program from one line to a finished app without rewriting its rules for every platform. The long-term goal is **write it once, check it everywhere**.
 
-[Try YAVR](https://yawarazad.github.io/yavr/playground.html) · [Language specification](SPEC.md) · [Release history](https://yawarazad.github.io/yavr/releases.html) · [Contributing](CONTRIBUTING.md)
+[Try YAVR](https://yavr.in/playground.html) · [Language specification](SPEC.md) · [Release history](https://yavr.in/releases.html) · [Contributing](CONTRIBUTING.md)
 
 ## Where we are
 
@@ -52,8 +52,8 @@ Each phase ends with a reproducible check. Work can begin on a later phase befor
 
 - [x] Start with a single statement. Support indentation, functions, inferred static types, checked signed integers, booleans, text and homogeneous lists.
 - [x] Add loops, pattern matching, enums, Option, Result, local imports and named tests.
-- [x] Share one parser and type checker between the [playground](https://yawarazad.github.io/yavr/playground.html) and CLI. Build native Linux programs with the C backend.
-- [x] Expose project structure, type errors and test results to editors and AI tools as JSON. Record a [four-workload baseline](https://yawarazad.github.io/yavr/benchmarks.html) across 20 implementations.
+- [x] Share one parser and type checker between the [playground](https://yavr.in/playground.html) and CLI. Build native Linux programs with the C backend.
+- [x] Expose project structure, type errors and test results to editors and AI tools as JSON. Record a [four-workload baseline](https://yavr.in/benchmarks.html) across 20 implementations.
 
 Evidence includes the [Alpha 6 source](https://github.com/yawarazad/yavr/tree/dde1f5e122c321d97e66b77284096909feb29194), its executable examples, test suites and raw timing data. The benchmark measures short programs including startup.
 
@@ -64,9 +64,9 @@ Evidence includes the [Alpha 6 source](https://github.com/yawarazad/yavr/tree/dd
 - [x] Provide a pinned build recipe, license notices, a download with a checksum and a clean-install check.
 - [x] Verify installation on a second clean Linux distribution and automate standalone checks for each release.
 
-[Build from source](toolchain/build.py) · [Standalone smoke tests](toolchain/check.py) · [Packaged CLI tests](distribution.test.mjs) · [Linux download](https://yawarazad.github.io/yavr/platforms.html#install)
+[Build from source](toolchain/build.py) · [Standalone smoke tests](toolchain/check.py) · [Packaged CLI tests](distribution.test.mjs) · [Linux download](https://yavr.in/platforms.html#install)
 
-The standalone CLI embeds QuickJS and shares the same frontend as the browser. A self-hosted compiler is a separate research question. Alpha 8 precompiles the frontend, caches unchanged build outputs and embeds wasm3. Native builds need GCC or Clang. See the [CLI measurements](https://yawarazad.github.io/yavr/verification.html#timings) and [Alpha 7 Ubuntu checks](https://github.com/yawarazad/yavr/actions/runs/50314187854).
+The standalone CLI embeds QuickJS and shares the same frontend as the browser. A self-hosted compiler is a separate research question. Alpha 8 precompiles the frontend, caches unchanged build outputs and embeds wasm3. Native builds need GCC or Clang. See the [CLI measurements](https://yavr.in/verification.html#timings) and [Alpha 7 Ubuntu checks](https://github.com/yawarazad/yavr/actions/runs/50314187854).
 
 ## Phase 2 · Web and native
 
@@ -76,7 +76,7 @@ The standalone CLI embeds QuickJS and shares the same frontend as the browser. A
 - [x] Define [scalar ABI v1](SPEC.md#91-portable-subset) and generate a C/C++ header. Test invalid inputs, recursive code rejection, division, overflow, the native status codes and WebAssembly traps.
 - [ ] Before widening the interface, specify who owns and releases text and collections. Test Unicode and collection lifetimes across the boundary. Both types remain excluded from scalar ABI v1.
 
-The [portable tests](targets.test.mjs) cover all 512 boards × nine taps, nine starting levels and 13 bill amounts × 101 tip percentages × ten group sizes. For each bill the suite checks the tip and each guest’s share. The [live demos](https://yawarazad.github.io/yavr/lab.html) use JavaScript controls and YAVR calculations.
+The [portable tests](targets.test.mjs) cover all 512 boards × nine taps, nine starting levels and 13 bill amounts × 101 tip percentages × ten group sizes. For each bill the suite checks the tip and each guest’s share. The [live demos](https://yavr.in/lab.html) use JavaScript controls and YAVR calculations.
 
 The [packaged CLI test](toolchain/test_targets.py) reproduces a deliberately wrong result with the reported test name and call number. It also checks a missing export, timeout and cancellation. The [browser check](toolchain/browser.py) exercises the same calculations in Chromium. See the [test contract](spec/cross-target-tests.md) for the limits of these checks.
 
@@ -126,16 +126,16 @@ No program has needed concurrency beyond HTTP requests or access to platform fea
 - [x] Test apps in Chromium, Firefox and Safari's engine, and look for accessibility problems with axe in all three. Apps can [say their language](SPEC.md#95-apps-and-games). [Results](bench/apps/alpha23.json)
 - [ ] Listen to apps with real screen readers, TalkBack included, and try Safari itself.
 - [x] Open apps in [their own windows](SPEC.md#95-apps-and-games) on Windows and macOS, built on any computer without a compiler. [One check](toolchain/window_check.py) types, closes and reopens an app on real computers.
-- [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yawarazad.github.io/yavr/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
+- [x] Package the CLI for Linux, macOS and Windows with [verifiable downloads](https://yavr.in/platforms.html#install), update instructions and an uninstall path. Track CPU architectures separately. [One check](toolchain/system_check.py) runs each download on a real machine.
 - [x] Add downloads for Linux and Windows on ARM. Both pass their checks on real machines, except native programs on Windows ARM, which are not checked yet.
-- [x] Install, update and remove YAVR with [one command](https://yawarazad.github.io/yavr/platforms.html#install). [One check](toolchain/install_check.py) does it on every system.
+- [x] Install, update and remove YAVR with [one command](https://yavr.in/platforms.html#install). [One check](toolchain/install_check.py) does it on every system.
 - [ ] Sign the Windows and macOS downloads. This needs paid certificates.
 - [x] Build [Android apps](SPEC.md#95-apps-and-games) on any system without Android tools. [One check](toolchain/android_check.py) types, leaves, turns the phone, updates and uninstalls on an emulator. [Results](bench/apps/alpha22.json)
 - [x] Write the [format that Google Play needs](SPEC.md#95-apps-and-games). Google's bundletool accepts it, and the app it makes runs on an emulator.
 - [ ] Try Android apps on real phones, and publish one through Google Play.
 - [x] Write [Xcode projects](SPEC.md#95-apps-and-games) for iPhone and iPad on any computer. [One check](toolchain/ios_check.py) builds an app with Xcode and uses it on a simulated iPhone.
 - [ ] Try an iPhone app on a real iPhone. Add permission handling and native APIs when a program needs them.
-- [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Keep the [support table](https://yawarazad.github.io/yavr/platforms.html#checked) up to date.
+- [ ] Test a clean install, offline start, suspend, restore, upgrade and data preservation on real devices. Keep the [support table](https://yavr.in/platforms.html#checked) up to date.
 
 Acceptance requires recorded runs on each claimed configuration. Keep experimental targets explicitly labelled until their checks pass.
 

@@ -1,5 +1,5 @@
 YAVR 0.1.0-alpha.23   ·   macOS
-Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
+Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build needs macOS 11 or later. Use trusted code. Nothing is
 installed. Open Terminal in this folder and try

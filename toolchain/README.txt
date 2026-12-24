@@ -1,5 +1,5 @@
 YAVR 0.1.0-alpha.23   ·   Linux x86-64
-Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
+Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build uses glibc 2.31 or newer. Use trusted code. Run from the extracted directory.
 
@@ -119,7 +119,7 @@ The CLI embeds the precompiled YAVR frontend, QuickJS and wasm3 0.5.0.
 It runs without separate Node.js or Python installations. Records, maps, floats and decimals work in
 scripts and native programs. WebAssembly and shared library exports take
 integer arguments and return Int or Bool. See the guide at
-https://yawarazad.github.io/yavr/verification.html for limits and examples.
+https://yavr.in/verification.html for limits and examples.
 Keep the notices with copies.
 To use the command from other folders in this shell, run
 

@@ -1,5 +1,5 @@
 YAVR 0.1.0-alpha.23   ·   Windows x86-64
-Created by Yawar Azad   ·   https://yawarazad.github.io/yavr/
+Created by Yawar Azad   ·   https://yavr.in/
 
 This experimental build needs Windows 10 or 11. Use trusted code. Nothing is
 installed. Open PowerShell or a command prompt in this folder and try
