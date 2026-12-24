@@ -39,7 +39,7 @@ irm https://yavr.in/install.ps1 | iex
 
 No administrator, Node.js or Python is needed. Run the same command again to update. [Downloads, removal and what works on each system](https://yavr.in/platforms.html)
 
-Open a new terminal and write your first program.
+It is ready at once. Write your first program.
 
 ```sh
 yavr new hello

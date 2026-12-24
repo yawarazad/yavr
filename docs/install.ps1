@@ -94,10 +94,10 @@ param([switch]$Uninstall, [switch]$NoPath)
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
   }
   Write-Host ''
-  Write-Host 'Now try'
+  Write-Host 'It is ready. Try'
   Write-Host ''
   Write-Host '  yavr new hello'
   Write-Host '  yavr hello\main.yavr'
   Write-Host ''
-  Write-Host "Examples are in $place\examples and the guide is at $site/docs.html"
+  Write-Host "Examples are in $place\examples and the guide is at https://yavr.in/docs.html"
 } $Uninstall.IsPresent $NoPath.IsPresent

@@ -56,6 +56,8 @@ def main():
     place = root / ".yavr"
     program = place / "bin" / ("yavr.exe" if WINDOWS else "yavr")
     env = {**os.environ, "HOME": str(root), "YAVR_SITE": site, "SHELL": "/bin/bash"}
+    if not WINDOWS:
+        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
     for name in ("YAVR_HOME", "ZDOTDIR", "XDG_CONFIG_HOME"):
         env.pop(name, None)
     if WINDOWS:
@@ -129,6 +131,46 @@ def main():
                 run("--uninstall", SHELL="/bin/" + name)
                 check(f"cleans up after {name}", not (root / file).read_text(), (root / file).read_text())
             (root / ".profile").unlink()
+            # The same terminal finds yavr at once, through a folder it already searches.
+            folder = root / ".local/bin"
+            folder.mkdir(parents=True)
+            known = {"PATH": f"{folder}:/usr/bin:/bin"}
+            code, out = run(**known)
+            found = subprocess.run(["yavr", "--version"], env={**env, **known}, capture_output=True, text=True)
+            check("works at once in the same terminal", found.stdout.strip() == version and "It is ready" in out, out)
+            run(**known)
+            run("--uninstall", **known)
+            check("removes its link", not (folder / "yavr").is_symlink())
+            (folder / "yavr").write_text("mine")
+            code, out = run(**known)
+            check("leaves another yavr alone", (folder / "yavr").read_text() == "mine", out)
+            run("--uninstall", **known)
+            check("also when it goes", (folder / "yavr").read_text() == "mine")
+            (folder / "yavr").unlink()
+            # Without such a folder a new shell opens in the same terminal.
+            import pty
+            import select
+            pid, terminal = pty.fork()
+            if not pid:
+                os.chdir(root)
+                os.execvpe(shell, [shell, "-c", f"curl -fsSL {site}/install.sh | {shell}"],
+                           {**env, "PATH": "/usr/bin:/bin"})
+            os.write(terminal, b"yavr --version > found.txt; exit\n")
+            seen = b""
+            while select.select([terminal], [], [], 60)[0]:
+                try:
+                    part = os.read(terminal, 4096)
+                except OSError:
+                    break
+                if not part:
+                    break
+                seen += part
+            os.waitpid(pid, 0)
+            result = root / "found.txt"
+            check("or carries on in a new shell", result.exists() and result.read_text().strip() == version, seen.decode(errors="replace"))
+            run("--uninstall")
+            (root / ".bashrc").unlink(missing_ok=True)
+            (root / ".bash_profile").unlink(missing_ok=True)
             code, out = run("--no-path", SHELL="/bin/other")
             check("can leave the settings alone", code == 0 and not (root / ".profile").exists(), out)
     finally:

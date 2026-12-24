@@ -5,6 +5,8 @@
 #   curl -fsSL https://yavr.in/install.sh | sh -s -- --uninstall
 # Everything goes into ~/.yavr and needs no administrator. YAVR_HOME chooses
 # another folder. --no-path leaves the settings of your shell alone.
+# A script cannot change the terminal that starts it. So yavr is also linked
+# from a folder that this terminal already searches, if you may write there.
 set -eu
 
 # The whole script is one function, so a broken download runs nothing.
@@ -62,8 +64,30 @@ settings() {
   esac
 }
 
+# Folders for programs that a terminal may already search.
+places() {
+  printf '%s\n' "$HOME/.local/bin" "$HOME/bin" /usr/local/bin /opt/homebrew/bin
+}
+
+# Only a link to this YAVR is ever replaced or removed.
+ours() {
+  [ -L "$1" ] && [ "$(readlink "$1")" = "$home/bin/yavr" ]
+}
+
+link() {
+  places | while IFS= read -r folder; do
+    case :$PATH: in *":$folder:"*) ;; *) continue ;; esac
+    if ours "$folder/yavr"; then break; fi
+    if [ -e "$folder/yavr" ] || [ -L "$folder/yavr" ]; then continue; fi
+    if [ -d "$folder" ] && [ -w "$folder" ] && ln -s "$home/bin/yavr" "$folder/yavr" 2>/dev/null; then break; fi
+  done
+}
+
 uninstall() {
   [ -d "$home" ] || fail "There is no YAVR in $home."
+  places | while IFS= read -r folder; do
+    if ours "$folder/yavr"; then rm -f "$folder/yavr"; fi
+  done
   rm -rf "$home"
   if [ -f "$file" ] && grep -Fqx "$line" "$file"; then
     # Write into the same file, because it may be a link.
@@ -124,40 +148,48 @@ Build it from source instead: $site/platforms.html#source"
     fail "Cannot write $home"
   fi
 
-  echo "Installed YAVR in $home"
-  first=
-  case :$PATH: in
-    *":$home/bin:"*) ;;
-    *)
-      if [ $change_path = yes ]; then
-        mkdir -p "$(dirname "$file")"
-        if ! grep -Fqx "$line" "$file" 2>/dev/null; then
-          # Do not join a last line that has no end.
-          if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >>"$file"; fi
-          echo "$line" >>"$file"
-        fi
-        echo "New terminals find yavr. For this one, run"
-      else
-        echo "To find yavr from every folder, run"
-      fi
-      first="  export PATH=\"$home/bin:\$PATH\""
-      case ${SHELL:-} in */fish) first="  set -gx PATH \"$home/bin\" \$PATH" ;; esac
-      echo
-      echo "$first"
-      ;;
-  esac
-  other=$(command -v yavr 2>/dev/null || true)
-  if [ -n "$other" ] && [ "$other" != "$home/bin/yavr" ]; then
-    echo
-    echo "Another yavr is in $other and may be found first."
+  if [ $change_path = yes ]; then
+    case :$PATH: in *":$home/bin:"*) ;; *) link ;; esac
+    mkdir -p "$(dirname "$file")"
+    if ! grep -Fqx "$line" "$file" 2>/dev/null; then
+      # Do not join a last line that has no end.
+      if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >>"$file"; fi
+      echo "$line" >>"$file"
+    fi
   fi
+
+  echo "Installed YAVR $version in $home"
   echo
-  echo "Then try"
+  other=$(command -v yavr 2>/dev/null || true)
+  if [ "$other" = "$home/bin/yavr" ] || ours "$other"; then
+    echo "It is ready. Try"
+  else
+    if [ -n "$other" ]; then
+      echo "Another yavr is in $other and may be found first."
+      echo
+    fi
+    if [ $change_path = no ]; then
+      echo "To find yavr from every folder, add $home/bin to PATH. Then try"
+    elif (: </dev/tty >/dev/tty) 2>/dev/null && [ -t 1 ] && [ -x "${SHELL:-}" ]; then
+      fresh=yes
+      echo "It is ready. Try"
+    else
+      echo "Open a new terminal and try"
+    fi
+  fi
   echo
   echo "  yavr new hello"
   echo "  yavr hello/main.yavr"
   echo
-  echo "Examples are in $home/examples and the guide is at $site/docs.html"
+  echo "Examples are in $home/examples and the guide is at https://yavr.in/docs.html"
+  # With no folder to link from, carry on in a new shell that finds yavr.
+  if [ "${fresh:-no}" = yes ]; then
+    rm -rf "$work"
+    trap - EXIT HUP INT TERM
+    PATH=$home/bin:$PATH
+    export PATH
+    exec "$SHELL" </dev/tty
+  fi
 }
 
 get() {
