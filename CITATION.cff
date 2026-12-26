@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use YAVR in research, please cite it as below."
+type: software
+title: "YAVR programming language"
+abstract: "YAVR is an open-source, statically typed, general-purpose programming language with type inference."
+authors:
+  - family-names: Azad
+    given-names: Yawar
+    affiliation: "Government College of Engineering and Technology, Jammu"
+    orcid: "https://orcid.org/0009-0003-6414-8055"
+version: 1.0.0-rc.2
+date-released: 2026-12-24
+doi: 10.5281/zenodo.25651805
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25651804
+    description: "All versions of YAVR"
+license: Apache-2.0
+url: "https://yavr.in/"
+repository-code: "https://github.com/yawarazad/yavr"
+keywords:
+  - programming language
+  - type inference
+  - compiler
+  - large language models

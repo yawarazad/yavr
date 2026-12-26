@@ -2,7 +2,7 @@
 <h1 align="center">YAVR</h1>
 <p align="center"><strong>One language. Every platform.</strong></p>
 <p align="center"><a href="https://yavr.in/playground.html">Playground</a> · <a href="https://yavr.in/docs.html">Guide</a> · <a href="https://yavr.in/platforms.html">Install</a> · <a href="SPEC.md">Specification</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="https://yavr.in/releases.html">Releases</a></p>
-<p align="center"><a href="https://github.com/yawarazad/yavr/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/yawarazad/yavr/actions/workflows/check.yml/badge.svg?branch=main"></a></p>
+<p align="center"><a href="https://github.com/yawarazad/yavr/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/yawarazad/yavr/actions/workflows/check.yml/badge.svg?branch=main"></a> <a href="https://doi.org/10.5281/zenodo.25651804"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25651804.svg"></a></p>
 
 YAVR is an open-source programming language for scripts, tools, web services, apps and games. Start with one line. The compiler infers types, explains mistakes in plain words and carries your tests to every platform.
 
@@ -116,5 +116,11 @@ cd yavr
 node yavr examples/hello.yavr
 node --test
 ```
+
+## Cite YAVR
+
+Azad, Y. (2026). *YAVR programming language* (Version 1.0.0-rc.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25651805
+
+[BibTeX and the DOI for all versions](https://yavr.in/docs.html#cite)
 
 Created by [Yawar Azad](https://www.yawar.in/) · [Apache 2.0](LICENSE) · Includes [QuickJS](toolchain/QuickJS-LICENSE.txt) and [wasm3](toolchain/Wasm3-LICENSE.txt)
